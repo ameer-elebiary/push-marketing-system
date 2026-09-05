@@ -172,7 +172,18 @@ researchRoutes.get("/", requireRole("viewer"), async (c) => {
 researchRoutes.get("/:id", requireRole("viewer"), async (c) => {
   const r = await getReport(c.env.DB, c.get("accountId"), c.req.param("id"));
   if (!r) return c.json({ error: "not found" }, 404);
-  return c.json({ id: r.id, kind: r.kind, title: r.title, input: r.input, content: JSON.parse(r.content), created_at: r.created_at });
+  // `content` is stored JSON written by a model-shaped pipeline, so it is not
+  // guaranteed to parse. The public share route (/r/:token in src/index.tsx)
+  // already falls back to an empty object for exactly this reason; without the
+  // same guard here the identical row renders fine when shared publicly and
+  // 500s the owner's own API.
+  let content = {};
+  try {
+    content = JSON.parse(r.content);
+  } catch {
+    content = {};
+  }
+  return c.json({ id: r.id, kind: r.kind, title: r.title, input: r.input, content, created_at: r.created_at });
 });
 researchRoutes.delete("/:id", requireRole("editor"), async (c) => {
   await deleteReport(c.env.DB, c.get("accountId"), c.req.param("id"));

@@ -47,7 +47,21 @@ authRoutes.post("/accept-invite", rateLimit({ limit: 20, windowSec: 900, keyFn: 
   const raw2 = await c.env.RL.get("invite:" + token);
   if (!raw2) return c.json({ error: "invalid or expired invite" }, 400);
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) return c.json({ error: "invalid input" }, 400);
-  const { userId, accountId } = JSON.parse(raw2);
+  // The app writes this value itself, but a KV read that comes back truncated
+  // or otherwise malformed must fail the invite, not throw: an uncaught throw
+  // here is a 500 that also leaves the invite token undeleted.
+  let invite: any = null;
+  try {
+    invite = JSON.parse(raw2);
+  } catch {
+    invite = null;
+  }
+  const userId = invite?.userId;
+  const accountId = invite?.accountId;
+  if (typeof userId !== "string" || typeof accountId !== "string") {
+    await c.env.RL.delete("invite:" + token);
+    return c.json({ error: "invalid or expired invite" }, 400);
+  }
   const hash = await hashPassword(password);
   const res = await c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND account_id = ?").bind(hash, userId, accountId).run();
   if (res.meta.changes !== 1) {
