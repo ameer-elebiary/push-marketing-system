@@ -44,6 +44,8 @@ export interface Env {
   OPERATOR_KEY?: string;
   SCROLL_ADMIN_KEY?: string;
   ERROR_WEBHOOK_URL?: string;
+  /** Published at /.well-known/security.txt. Unset means the route 404s. */
+  SECURITY_CONTACT?: string;
 }
 
 /** Set by requireAuth/requirePage, read by every route behind them. */

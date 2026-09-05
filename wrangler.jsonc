@@ -51,6 +51,10 @@
     "WORKERS_AI_MODEL": "@cf/meta/llama-3.1-8b-instruct",
     "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-1-schnell",
     "EMAIL_FROM": "onboarding@resend.dev"
+
+    // Set SECURITY_CONTACT to the address vulnerability reports should go to
+    // and /.well-known/security.txt starts serving. Left unset the route 404s,
+    // which is better than publishing a contact nobody reads.
   }
 
   // Secrets — set with `wrangler secret put`, never in this file:

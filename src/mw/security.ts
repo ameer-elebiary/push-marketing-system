@@ -23,11 +23,24 @@ export var securityHeaders = async (c, next) => {
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   h.set("Permissions-Policy", PERMISSIONS_POLICY);
 };
-export function securityTxt(now = Date.now()) {
+/**
+ * RFC 9116 security.txt, or null when there is no contact to publish.
+ *
+ * This used to hard-code `mailto:[SECURITY CONTACT EMAIL]` and production
+ * served it verbatim -- so the one file whose entire purpose is telling a
+ * researcher where to send a vulnerability told them nowhere, while advertising
+ * that the site was unfinished. A missing file is the honest answer: set the
+ * SECURITY_CONTACT var and the route starts serving.
+ */
+export function securityTxt(contact, now = Date.now()) {
+  const value = typeof contact === "string" ? contact.trim() : "";
+  if (!value) return null;
+  // Accept a bare address or an explicit mailto:/https: URI.
+  const uri = /^(mailto:|https:)/i.test(value) ? value : `mailto:${value}`;
   const expires = new Date(now + 365 * 24 * 60 * 60 * 1e3).toISOString();
   return [
     "# PUSH Marketing System \u2014 security contact (RFC 9116)",
-    "Contact: mailto:[SECURITY CONTACT EMAIL]",
+    `Contact: ${uri}`,
     `Expires: ${expires}`,
     "Preferred-Languages: en, ar",
     ""

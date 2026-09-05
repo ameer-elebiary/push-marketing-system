@@ -101,6 +101,10 @@ errors.
 
 Secrets are listed in `.dev.vars.example` and set with `wrangler secret put`.
 
+`SECURITY_CONTACT` is a plain var, not a secret. Set it to the address
+vulnerability reports should reach and `/.well-known/security.txt` starts
+serving; leave it unset and that route 404s, which is the honest answer.
+
 ### Cron triggers — verify before deploying
 
 `wrangler.jsonc` declares three schedules. The two named ones are read straight

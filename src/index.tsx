@@ -74,7 +74,13 @@ async function onAppError(err, c) {
 }
 app.onError(onAppError);
 app.use("*", securityHeaders);
-app.get("/.well-known/security.txt", (c) => c.text(securityTxt(), 200, { "content-type": "text/plain; charset=utf-8" }));
+app.get("/.well-known/security.txt", (c) => {
+  const body = securityTxt(c.env.SECURITY_CONTACT);
+  // No contact configured means no file. Publishing one with a placeholder
+  // address is worse than publishing nothing.
+  if (!body) return c.notFound();
+  return c.text(body, 200, { "content-type": "text/plain; charset=utf-8" });
+});
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/auth", authRoutes);
 app.route("/api/brand", brandRoutes);
