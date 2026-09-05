@@ -1,4 +1,3 @@
-import { jsxDEV } from "hono/jsx/jsx-dev-runtime";
 import { DESIGN_CSS } from "./design";
 
 // src/ui/hq.tsx
@@ -186,140 +185,148 @@ var GATE_JS = `
   });
 })();
 `;
-var KeyGate = () => jsxDEV("div", { class: "pm-wrap", children: [
-  jsxDEV("section", { class: "pm-panel hq-gate", children: [
-    jsxDEV("span", { class: "pm-eyebrow", children: "PUSH HQ" }),
-    jsxDEV("h1", { children: "Operator access" }),
-    jsxDEV("p", { class: "lede", children: "Enter the operator key to view cross-product platform health." }),
-    jsxDEV("form", { id: "gateForm", children: [
-      jsxDEV("label", { for: "k", children: "Operator key" }),
-      jsxDEV("input", { id: "k", type: "password", autocomplete: "off", spellcheck: false, placeholder: "operator key" }),
-      jsxDEV("button", { type: "submit", class: "btn btn-accent", children: "Open dashboard" })
-    ] })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: GATE_JS } })
-] });
-var Dashboard2 = () => jsxDEV("div", { class: "pm-wrap", children: [
-  jsxDEV("header", { class: "hq-top", children: [
-    jsxDEV("div", { children: [
-      jsxDEV("span", { class: "pm-eyebrow", children: "PUSH HQ \u2014 cross-product operator dashboard" }),
-      jsxDEV("h1", { class: "pm-title", children: "Platform health" })
-    ] }),
-    jsxDEV("div", { class: "hq-live", id: "hqLive", children: [
-      jsxDEV("span", { class: "hq-dot", "aria-hidden": "true" }),
-      jsxDEV("span", { id: "updated", children: "connecting\u2026" })
-    ] })
-  ] }),
-  jsxDEV("div", { class: "hq-cols", children: [
-    jsxDEV("section", { class: "pm-panel", children: [
-      jsxDEV("div", { class: "pm-hd", children: jsxDEV("div", { style: "flex:1;min-width:180px", children: [
-        jsxDEV("h2", { children: "Marketing System" }),
-        jsxDEV("p", { class: "pm-sub", children: "Across all accounts" })
-      ] }) }),
-      jsxDEV("div", { class: "pm-stats", children: [
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Accounts" }),
-          jsxDEV("span", { class: "v", id: "m_accounts", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Posts" }),
-          jsxDEV("span", { class: "v", id: "m_posts", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Brands" }),
-          jsxDEV("span", { class: "v", id: "m_brands", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Generations" }),
-          jsxDEV("span", { class: "v", id: "m_gens", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat lead", children: [
-          jsxDEV("span", { class: "k", children: "Revenue" }),
-          jsxDEV("span", { class: "v", id: "m_rev", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "ROI" }),
-          jsxDEV("span", { class: "v", id: "m_roi", children: "\u2014" })
-        ] })
-      ] }),
-      jsxDEV("div", { class: "hq-plans", children: [
-        jsxDEV("span", { class: "pill", children: [
-          "Free ",
-          jsxDEV("b", { id: "p_free", children: "\u2014" })
-        ] }),
-        jsxDEV("span", { class: "pill", children: [
-          "Starter ",
-          jsxDEV("b", { id: "p_starter", children: "\u2014" })
-        ] }),
-        jsxDEV("span", { class: "pill", children: [
-          "Pro ",
-          jsxDEV("b", { id: "p_pro", children: "\u2014" })
-        ] })
-      ] })
-    ] }),
-    jsxDEV("section", { class: "pm-panel", children: [
-      jsxDEV("div", { class: "pm-hd", children: jsxDEV("div", { style: "flex:1;min-width:180px", children: [
-        jsxDEV("h2", { children: "Scroll" }),
-        jsxDEV("p", { class: "pm-sub", children: "Shopping-app platform economics" })
-      ] }) }),
-      jsxDEV("div", { id: "scrollWired", style: "display:none", children: jsxDEV("div", { class: "pm-stats", children: [
-        jsxDEV("div", { class: "pm-stat lead", children: [
-          jsxDEV("span", { class: "k", children: "Revenue" }),
-          jsxDEV("span", { class: "v", id: "s_rev", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Spend" }),
-          jsxDEV("span", { class: "v", id: "s_spend", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Profit" }),
-          jsxDEV("span", { class: "v", id: "s_profit", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "ROI" }),
-          jsxDEV("span", { class: "v", id: "s_roi", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Promos" }),
-          jsxDEV("span", { class: "v", id: "s_promos", children: "\u2014" })
-        ] })
-      ] }) }),
-      jsxDEV("div", { class: "hq-notwired", id: "scrollNotWired", children: [
-        "Scroll not connected \u2014 set ",
-        jsxDEV("code", { children: "SCROLL_ADMIN_KEY" }),
-        " to pull its platform economics."
-      ] })
-    ] })
-  ] }),
-  jsxDEV("section", { class: "pm-panel hq-health", children: [
-    jsxDEV("div", { class: "pm-hd", children: jsxDEV("div", { style: "flex:1;min-width:180px", children: [
-      jsxDEV("h2", { children: "System health" }),
-      jsxDEV("p", { class: "pm-sub", children: "Cron heartbeats and recent errors, across the platform. A stale job is the alarm." })
-    ] }) }),
-    jsxDEV("div", { class: "hq-hb", id: "hbList" }),
-    jsxDEV("div", { class: "hq-errhd", children: "Errors by source" }),
-    jsxDEV("div", { class: "hq-errcounts", id: "errCounts" }),
-    jsxDEV("div", { class: "hq-errhd", children: "Recent errors" }),
-    jsxDEV("div", { id: "errList" })
-  ] }),
-  jsxDEV("div", { class: "hq-foot", children: [
-    jsxDEV("span", { children: [
-      jsxDEV("strong", { children: "PUSH HQ" }),
-      " \u2014 Marketing System + Scroll, one operator view."
-    ] }),
-    jsxDEV("span", { children: "Aggregates only. Auto-refreshes every 30s." })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: HQ_JS } })
-] });
-export var HqPage = ({ hasKey, keyValue }) => jsxDEV("html", { lang: "en", children: [
-  jsxDEV("head", { children: [
-    jsxDEV("meta", { charset: "utf-8" }),
-    jsxDEV("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }),
-    jsxDEV("meta", { name: "color-scheme", content: "light dark" }),
-    jsxDEV("meta", { name: "robots", content: "noindex, nofollow" }),
-    jsxDEV("title", { children: "PUSH HQ" }),
-    jsxDEV("style", { dangerouslySetInnerHTML: { __html: DESIGN_CSS } }),
-    jsxDEV("style", { dangerouslySetInnerHTML: { __html: HQ_CSS } })
-  ] }),
-  jsxDEV("body", { "data-key": hasKey ? String(keyValue) : void 0, children: hasKey ? jsxDEV(Dashboard2, {}) : jsxDEV(KeyGate, {}) })
-] });
+var KeyGate = () => <div class="pm-wrap">
+  <section class="pm-panel hq-gate">
+    <span class="pm-eyebrow">PUSH HQ</span>
+    <h1>Operator access</h1>
+    <p class="lede">Enter the operator key to view cross-product platform health.</p>
+    <form id="gateForm">
+      <label for="k">Operator key</label>
+      <input id="k" type="password" autocomplete="off" spellcheck={false} placeholder="operator key" />
+      <button type="submit" class="btn btn-accent">Open dashboard</button>
+    </form>
+  </section>
+  <script dangerouslySetInnerHTML={{ __html: GATE_JS }} />
+</div>;
+var Dashboard2 = () => <div class="pm-wrap">
+  <header class="hq-top">
+    <div>
+      <span class="pm-eyebrow">{"PUSH HQ \u2014 cross-product operator dashboard"}</span>
+      <h1 class="pm-title">Platform health</h1>
+    </div>
+    <div class="hq-live" id="hqLive">
+      <span class="hq-dot" aria-hidden="true" />
+      <span id="updated">{"connecting\u2026"}</span>
+    </div>
+  </header>
+  <div class="hq-cols">
+    <section class="pm-panel">
+      <div class="pm-hd">
+        <div style="flex:1;min-width:180px">
+          <h2>Marketing System</h2>
+          <p class="pm-sub">Across all accounts</p>
+        </div>
+      </div>
+      <div class="pm-stats">
+        <div class="pm-stat">
+          <span class="k">Accounts</span>
+          <span class="v" id="m_accounts">{"\u2014"}</span>
+        </div>
+        <div class="pm-stat">
+          <span class="k">Posts</span>
+          <span class="v" id="m_posts">{"\u2014"}</span>
+        </div>
+        <div class="pm-stat">
+          <span class="k">Brands</span>
+          <span class="v" id="m_brands">{"\u2014"}</span>
+        </div>
+        <div class="pm-stat">
+          <span class="k">Generations</span>
+          <span class="v" id="m_gens">{"\u2014"}</span>
+        </div>
+        <div class="pm-stat lead">
+          <span class="k">Revenue</span>
+          <span class="v" id="m_rev">{"\u2014"}</span>
+        </div>
+        <div class="pm-stat">
+          <span class="k">ROI</span>
+          <span class="v" id="m_roi">{"\u2014"}</span>
+        </div>
+      </div>
+      <div class="hq-plans">
+        <span class="pill">
+          {"Free "}
+          <b id="p_free">{"\u2014"}</b>
+        </span>
+        <span class="pill">
+          {"Starter "}
+          <b id="p_starter">{"\u2014"}</b>
+        </span>
+        <span class="pill">
+          {"Pro "}
+          <b id="p_pro">{"\u2014"}</b>
+        </span>
+      </div>
+    </section>
+    <section class="pm-panel">
+      <div class="pm-hd">
+        <div style="flex:1;min-width:180px">
+          <h2>Scroll</h2>
+          <p class="pm-sub">Shopping-app platform economics</p>
+        </div>
+      </div>
+      <div id="scrollWired" style="display:none">
+        <div class="pm-stats">
+          <div class="pm-stat lead">
+            <span class="k">Revenue</span>
+            <span class="v" id="s_rev">{"\u2014"}</span>
+          </div>
+          <div class="pm-stat">
+            <span class="k">Spend</span>
+            <span class="v" id="s_spend">{"\u2014"}</span>
+          </div>
+          <div class="pm-stat">
+            <span class="k">Profit</span>
+            <span class="v" id="s_profit">{"\u2014"}</span>
+          </div>
+          <div class="pm-stat">
+            <span class="k">ROI</span>
+            <span class="v" id="s_roi">{"\u2014"}</span>
+          </div>
+          <div class="pm-stat">
+            <span class="k">Promos</span>
+            <span class="v" id="s_promos">{"\u2014"}</span>
+          </div>
+        </div>
+      </div>
+      <div class="hq-notwired" id="scrollNotWired">
+        {"Scroll not connected \u2014 set "}
+        <code>{"SCROLL_ADMIN_KEY"}</code>
+        {" to pull its platform economics."}
+      </div>
+    </section>
+  </div>
+  <section class="pm-panel hq-health">
+    <div class="pm-hd">
+      <div style="flex:1;min-width:180px">
+        <h2>System health</h2>
+        <p class="pm-sub">Cron heartbeats and recent errors, across the platform. A stale job is the alarm.</p>
+      </div>
+    </div>
+    <div class="hq-hb" id="hbList" />
+    <div class="hq-errhd">Errors by source</div>
+    <div class="hq-errcounts" id="errCounts" />
+    <div class="hq-errhd">Recent errors</div>
+    <div id="errList" />
+  </section>
+  <div class="hq-foot">
+    <span>
+      <strong>PUSH HQ</strong>
+      {" \u2014 Marketing System + Scroll, one operator view."}
+    </span>
+    <span>Aggregates only. Auto-refreshes every 30s.</span>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: HQ_JS }} />
+</div>;
+export var HqPage = ({ hasKey, keyValue }) => <html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>PUSH HQ</title>
+    <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
+    <style dangerouslySetInnerHTML={{ __html: HQ_CSS }} />
+  </head>
+  <body data-key={hasKey ? String(keyValue) : void 0}>{hasKey ? <Dashboard2 /> : <KeyGate />}</body>
+</html>;

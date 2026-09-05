@@ -1,4 +1,3 @@
-import { Fragment, jsxDEV } from "hono/jsx/jsx-dev-runtime";
 
 // src/ui/design.tsx
 var CSS_TOKENS = `:root{
@@ -706,74 +705,80 @@ function sparkArea(values,w,h,opts){
 }
 `;
 export var TopNav = ({ current }) => {
-  const tab = (href, label, id) => jsxDEV("a", { class: "pm-tab", href, "aria-current": current === href ? "page" : void 0, children: [
-    label,
-    id ? jsxDEV("span", { class: "count", id }) : null
-  ] });
-  return jsxDEV("nav", { class: "pm-nav", children: jsxDEV("div", { class: "pm-wrap pm-nav-inner", children: [
-    jsxDEV("a", { class: "pm-brand", href: "/app", children: [
-      jsxDEV("span", { class: "pm-mark", children: "P" }),
-      "PUSH ",
-      jsxDEV("span", { class: "pm-brand-sub", children: "Marketing System" })
-    ] }),
-    jsxDEV("div", { class: "pm-tabs", children: [
-      tab("/app", "Studio"),
-      tab("/queue", "Review", "navQueueCount"),
-      tab("/dashboard", "ROI"),
-      tab("/campaigns", "Campaigns"),
-      tab("/calendar", "Calendar"),
-      tab("/research", "Research"),
-      tab("/team", "Team"),
-      jsxDEV("a", { class: "pm-tab", id: "navAudit", href: "/audit", style: "display:none", children: "Audit trail" }),
-      tab("/settings", "Settings")
-    ] }),
-    jsxDEV("div", { class: "pm-nav-end", children: [
-      jsxDEV("a", { class: "btn btn-sm btn-quiet", href: "/notifications", "aria-label": "Notifications", children: [
-        jsxDEV("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", children: [
-          jsxDEV("path", { d: "M18 8A6 6 0 0 0 6 8c0 7-3 8-3 8h18s-3-1-3-8" }),
-          jsxDEV("path", { d: "M13.7 21a2 2 0 0 1-3.4 0" })
-        ] }),
-        jsxDEV("span", { class: "count", id: "navNotifCount" })
-      ] }),
-      jsxDEV("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: "logout()", children: "Log out" })
-    ] })
-  ] }) });
+  const tab = (href, label, id) => <a class="pm-tab" href={href} aria-current={current === href ? "page" : void 0}>
+    {label}
+    {id ? <span class="count" id={id} /> : null}
+  </a>;
+  return <nav class="pm-nav">
+    <div class="pm-wrap pm-nav-inner">
+      <a class="pm-brand" href="/app">
+        <span class="pm-mark">P</span>
+        {"PUSH "}
+        <span class="pm-brand-sub">Marketing System</span>
+      </a>
+      <div class="pm-tabs">
+        {tab("/app", "Studio")}
+        {tab("/queue", "Review", "navQueueCount")}
+        {tab("/dashboard", "ROI")}
+        {tab("/campaigns", "Campaigns")}
+        {tab("/calendar", "Calendar")}
+        {tab("/research", "Research")}
+        {tab("/team", "Team")}
+        <a class="pm-tab" id="navAudit" href="/audit" style="display:none">Audit trail</a>
+        {tab("/settings", "Settings")}
+      </div>
+      <div class="pm-nav-end">
+        <a class="btn btn-sm btn-quiet" href="/notifications" aria-label="Notifications">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 8-3 8h18s-3-1-3-8" />
+            <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+          </svg>
+          <span class="count" id="navNotifCount" />
+        </a>
+        <button type="button" class="btn btn-sm btn-quiet" onclick="logout()">Log out</button>
+      </div>
+    </div>
+  </nav>;
 };
 export var PageHead = ({
   eyebrow,
   title,
   lede,
   children
-}) => jsxDEV("header", { class: "pm-head", children: [
-  eyebrow ? jsxDEV("span", { class: "pm-eyebrow", children: eyebrow }) : null,
-  jsxDEV("h1", { class: "pm-title", children: title }),
-  lede ? jsxDEV("p", { class: "pm-lede", children: lede }) : null,
-  children
-] });
-export var Panel = ({ title, sub, id, style, class: cls, actions, children }) => jsxDEV("section", { id, style, class: "pm-panel" + (cls ? " " + cls : ""), children: [
-  title ? jsxDEV("div", { class: "pm-hd", children: [
-    jsxDEV("div", { style: "flex:1;min-width:180px", children: [
-      jsxDEV("h2", { children: title }),
-      sub ? jsxDEV("p", { class: "pm-sub", children: sub }) : null
-    ] }),
-    actions ? jsxDEV("div", { class: "pm-row", children: actions }) : null
-  ] }) : null,
-  children
-] });
-export var Section = ({ id, title, sub, danger, children }) => jsxDEV("section", { id, class: "pm-sec" + (danger ? " pm-sec-danger" : ""), children: [
-  jsxDEV("div", { class: "pm-sec-hd", children: [
-    jsxDEV("h2", { children: title }),
-    sub ? jsxDEV("p", { children: sub }) : null
-  ] }),
-  children
-] });
-export var SecNav = ({ items }) => jsxDEV("nav", { class: "pm-secnav", "aria-label": "Sections", children: items.map((i) => jsxDEV("a", { href: i.href, class: i.danger ? "danger" : void 0, children: i.label })) });
-export var Skeleton = ({ rows = 3 }) => jsxDEV(Fragment, { children: [
-  jsxDEV("div", { class: "pm-skel", "aria-hidden": "true", children: Array.from({ length: rows }, () => jsxDEV("div", { class: "pm-skel-row", children: [
-    jsxDEV("span", { class: "pm-skel-line" }),
-    jsxDEV("span", { class: "pm-skel-line" }),
-    jsxDEV("span", { class: "pm-skel-line" })
-  ] })) }),
-  jsxDEV("span", { class: "pm-sr", role: "status", children: "Loading\u2026" })
-] });
-export var SkeletonRows = ({ cols, rows = 3 }) => jsxDEV(Fragment, { children: Array.from({ length: rows }, () => jsxDEV("tr", { class: "pm-skel", "aria-hidden": "true", children: jsxDEV("td", { colspan: cols, children: jsxDEV("span", { class: "pm-skel-line" }) }) })) });
+}) => <header class="pm-head">
+  {eyebrow ? <span class="pm-eyebrow">{eyebrow}</span> : null}
+  <h1 class="pm-title">{title}</h1>
+  {lede ? <p class="pm-lede">{lede}</p> : null}
+  {children}
+</header>;
+export var Panel = ({ title, sub, id, style, class: cls, actions, children }) => <section id={id} style={style} class={"pm-panel" + (cls ? " " + cls : "")}>
+  {title ? <div class="pm-hd">
+    <div style="flex:1;min-width:180px">
+      <h2>{title}</h2>
+      {sub ? <p class="pm-sub">{sub}</p> : null}
+    </div>
+    {actions ? <div class="pm-row">{actions}</div> : null}
+  </div> : null}
+  {children}
+</section>;
+export var Section = ({ id, title, sub, danger, children }) => <section id={id} class={"pm-sec" + (danger ? " pm-sec-danger" : "")}>
+  <div class="pm-sec-hd">
+    <h2>{title}</h2>
+    {sub ? <p>{sub}</p> : null}
+  </div>
+  {children}
+</section>;
+export var SecNav = ({ items }) => <nav class="pm-secnav" aria-label="Sections">{items.map((i) => <a href={i.href} class={i.danger ? "danger" : void 0}>{i.label}</a>)}</nav>;
+export var Skeleton = ({ rows = 3 }) => <>
+  <div class="pm-skel" aria-hidden="true">
+    {Array.from({ length: rows }, () => <div class="pm-skel-row">
+      <span class="pm-skel-line" />
+      <span class="pm-skel-line" />
+      <span class="pm-skel-line" />
+    </div>)}
+  </div>
+  <span class="pm-sr" role="status">{"Loading\u2026"}</span>
+</>;
+export var SkeletonRows = ({ cols, rows = 3 }) => <>
+  {Array.from({ length: rows }, () => <tr class="pm-skel" aria-hidden="true"><td colspan={cols}><span class="pm-skel-line" /></td></tr>)}
+</>;

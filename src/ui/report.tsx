@@ -1,4 +1,3 @@
-import { Fragment, jsxDEV } from "hono/jsx/jsx-dev-runtime";
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
 
@@ -10,156 +9,184 @@ function hostOf(url) {
     return url;
   }
 }
-var Section2 = ({ title, children }) => jsxDEV("section", { class: "sec", children: [
-  jsxDEV("h2", { children: title }),
-  children
-] });
+var Section2 = ({ title, children }) => <section class="sec">
+  <h2>{title}</h2>
+  {children}
+</section>;
 var Bullets = ({ items }) => {
   const arr = Array.isArray(items) ? items.filter((x) => x != null && String(x) !== "") : [];
   if (!arr.length) return null;
-  return jsxDEV("ul", { children: arr.map((x) => jsxDEV("li", { children: String(x) })) });
+  return <ul>{arr.map((x) => <li>{String(x)}</li>)}</ul>;
 };
 var SourceList = ({ sources }) => {
   const arr = Array.isArray(sources) ? sources.map(String).filter(Boolean) : [];
   if (!arr.length) return null;
-  return jsxDEV("ul", { class: "src", children: arr.map((s) => jsxDEV("li", { children: jsxDEV("a", { href: s, target: "_blank", rel: "noopener nofollow", children: hostOf(s) }) })) });
+  return <ul class="src">{arr.map((s) => <li><a href={s} target="_blank" rel="noopener nofollow">{hostOf(s)}</a></li>)}</ul>;
 };
-var CompetitorBody = ({ d }) => jsxDEV(Fragment, { children: [
-  d.positioning ? jsxDEV("p", { class: "lede", children: String(d.positioning) }) : null,
-  Array.isArray(d.offerings) && d.offerings.length ? jsxDEV(Section2, { title: "Offerings", children: jsxDEV(Bullets, { items: d.offerings }) }) : null,
-  Array.isArray(d.strengths) && d.strengths.length ? jsxDEV(Section2, { title: "Strengths", children: jsxDEV(Bullets, { items: d.strengths }) }) : null,
-  Array.isArray(d.weaknesses) && d.weaknesses.length ? jsxDEV(Section2, { title: "Weaknesses", children: jsxDEV(Bullets, { items: d.weaknesses }) }) : null,
-  Array.isArray(d.opportunities_for_us) && d.opportunities_for_us.length ? jsxDEV(Section2, { title: "Opportunities for us", children: jsxDEV(Bullets, { items: d.opportunities_for_us }) }) : null
-] });
+var CompetitorBody = ({ d }) => <>
+  {d.positioning ? <p class="lede">{String(d.positioning)}</p> : null}
+  {Array.isArray(d.offerings) && d.offerings.length ? <Section2 title="Offerings"><Bullets items={d.offerings} /></Section2> : null}
+  {Array.isArray(d.strengths) && d.strengths.length ? <Section2 title="Strengths"><Bullets items={d.strengths} /></Section2> : null}
+  {Array.isArray(d.weaknesses) && d.weaknesses.length ? <Section2 title="Weaknesses"><Bullets items={d.weaknesses} /></Section2> : null}
+  {Array.isArray(d.opportunities_for_us) && d.opportunities_for_us.length ? <Section2 title="Opportunities for us"><Bullets items={d.opportunities_for_us} /></Section2> : null}
+</>;
 var MarketBody = ({ d }) => {
   const citations = Array.isArray(d.citations) ? d.citations : [];
-  return jsxDEV(Fragment, { children: [
-    d.overview ? jsxDEV("p", { class: "lede", children: String(d.overview) }) : null,
-    d.size_and_growth ? jsxDEV("div", { class: "stat", children: [
-      jsxDEV("div", { class: "stat-label", children: "Size & growth" }),
-      jsxDEV("div", { class: "stat-value", children: String(d.size_and_growth) })
-    ] }) : null,
-    Array.isArray(d.trends) && d.trends.length ? jsxDEV(Section2, { title: "Trends", children: jsxDEV(Bullets, { items: d.trends }) }) : null,
-    Array.isArray(d.segments) && d.segments.length ? jsxDEV(Section2, { title: "Segments", children: jsxDEV(Bullets, { items: d.segments }) }) : null,
-    Array.isArray(d.opportunities) && d.opportunities.length ? jsxDEV(Section2, { title: "Opportunities", children: jsxDEV(Bullets, { items: d.opportunities }) }) : null,
-    citations.length ? jsxDEV(Section2, { title: "Sources & citations", children: jsxDEV("ul", { class: "src", children: citations.map((c) => jsxDEV("li", { children: [
-      String(c.claim),
-      " \u2014 ",
-      jsxDEV("a", { href: String(c.source), target: "_blank", rel: "noopener nofollow", children: hostOf(String(c.source)) })
-    ] })) }) }) : Array.isArray(d.sources) && d.sources.length ? jsxDEV(Section2, { title: "Sources", children: jsxDEV(SourceList, { sources: d.sources }) }) : null
-  ] });
+  return <>
+    {d.overview ? <p class="lede">{String(d.overview)}</p> : null}
+    {d.size_and_growth ? <div class="stat">
+      <div class="stat-label">{"Size & growth"}</div>
+      <div class="stat-value">{String(d.size_and_growth)}</div>
+    </div> : null}
+    {Array.isArray(d.trends) && d.trends.length ? <Section2 title="Trends"><Bullets items={d.trends} /></Section2> : null}
+    {Array.isArray(d.segments) && d.segments.length ? <Section2 title="Segments"><Bullets items={d.segments} /></Section2> : null}
+    {Array.isArray(d.opportunities) && d.opportunities.length ? <Section2 title="Opportunities"><Bullets items={d.opportunities} /></Section2> : null}
+    {citations.length ? <Section2 title="Sources & citations">
+      <ul class="src">
+        {citations.map((c) => <li>
+          {String(c.claim)}
+          {" \u2014 "}
+          <a href={String(c.source)} target="_blank" rel="noopener nofollow">{hostOf(String(c.source))}</a>
+        </li>)}
+      </ul>
+    </Section2> : Array.isArray(d.sources) && d.sources.length ? <Section2 title="Sources"><SourceList sources={d.sources} /></Section2> : null}
+  </>;
 };
 var PersonasBody = ({ d }) => {
   const personas = Array.isArray(d.personas) ? d.personas : [];
-  if (!personas.length) return jsxDEV("p", { class: "lede", children: "No personas." });
-  return jsxDEV(Fragment, { children: personas.map((p) => jsxDEV("div", { class: "persona", children: [
-    jsxDEV("h2", { children: String(p.name || "Persona") }),
-    p.snapshot ? jsxDEV("p", { class: "lede", children: String(p.snapshot) }) : null,
-    Array.isArray(p.goals) && p.goals.length ? jsxDEV(Fragment, { children: [
-      jsxDEV("h3", { children: "Goals" }),
-      jsxDEV(Bullets, { items: p.goals })
-    ] }) : null,
-    Array.isArray(p.pains) && p.pains.length ? jsxDEV(Fragment, { children: [
-      jsxDEV("h3", { children: "Pains" }),
-      jsxDEV(Bullets, { items: p.pains })
-    ] }) : null,
-    Array.isArray(p.channels) && p.channels.length ? jsxDEV(Fragment, { children: [
-      jsxDEV("h3", { children: "Channels" }),
-      jsxDEV(Bullets, { items: p.channels })
-    ] }) : null,
-    Array.isArray(p.hooks) && p.hooks.length ? jsxDEV(Fragment, { children: [
-      jsxDEV("h3", { children: "Hooks" }),
-      jsxDEV(Bullets, { items: p.hooks })
-    ] }) : null
-  ] })) });
+  if (!personas.length) return <p class="lede">No personas.</p>;
+  return <>
+    {personas.map((p) => <div class="persona">
+      <h2>{String(p.name || "Persona")}</h2>
+      {p.snapshot ? <p class="lede">{String(p.snapshot)}</p> : null}
+      {Array.isArray(p.goals) && p.goals.length ? <>
+        <h3>Goals</h3>
+        <Bullets items={p.goals} />
+      </> : null}
+      {Array.isArray(p.pains) && p.pains.length ? <>
+        <h3>Pains</h3>
+        <Bullets items={p.pains} />
+      </> : null}
+      {Array.isArray(p.channels) && p.channels.length ? <>
+        <h3>Channels</h3>
+        <Bullets items={p.channels} />
+      </> : null}
+      {Array.isArray(p.hooks) && p.hooks.length ? <>
+        <h3>Hooks</h3>
+        <Bullets items={p.hooks} />
+      </> : null}
+    </div>)}
+  </>;
 };
 var BenchmarkBody = ({ d }) => {
   const rows = Array.isArray(d.rows) ? d.rows : [];
-  return jsxDEV(Fragment, { children: [
-    d.summary ? jsxDEV("p", { class: "lede", children: String(d.summary) }) : null,
-    jsxDEV("div", { class: "tbl-wrap", children: jsxDEV("table", { children: [
-      jsxDEV("thead", { children: jsxDEV("tr", { children: [
-        jsxDEV("th", { children: "Metric" }),
-        jsxDEV("th", { children: "You" }),
-        jsxDEV("th", { children: "Typical" }),
-        jsxDEV("th", { children: "Verdict" })
-      ] }) }),
-      jsxDEV("tbody", { children: rows.length ? rows.map((r) => jsxDEV("tr", { children: [
-        jsxDEV("td", { class: "metric", children: String(r.metric ?? "") }),
-        jsxDEV("td", { children: String(r.yours ?? "") }),
-        jsxDEV("td", { children: [
-          String(r.typical ?? ""),
-          r.grounded && r.source ? jsxDEV(Fragment, { children: [
-            " ",
-            jsxDEV("a", { href: String(r.source), target: "_blank", rel: "noopener nofollow", class: "src-link", children: [
-              "(",
-              hostOf(String(r.source)),
-              ")"
-            ] })
-          ] }) : jsxDEV("span", { class: "est", children: "estimate \u2014 no source" }),
-          r.note ? jsxDEV("div", { class: "note", children: String(r.note) }) : null
-        ] }),
-        jsxDEV("td", { children: String(r.verdict ?? "") })
-      ] })) : jsxDEV("tr", { children: jsxDEV("td", { colspan: 4, children: "No rows." }) }) })
-    ] }) }),
-    jsxDEV("p", { class: "fine", children: '"Typical" figures are only marked grounded when they come from a cited source; everything else is flagged as an estimate.' })
-  ] });
+  return <>
+    {d.summary ? <p class="lede">{String(d.summary)}</p> : null}
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>You</th>
+            <th>Typical</th>
+            <th>Verdict</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length ? rows.map((r) => <tr>
+            <td class="metric">{String(r.metric ?? "")}</td>
+            <td>{String(r.yours ?? "")}</td>
+            <td>
+              {String(r.typical ?? "")}
+              {r.grounded && r.source ? <>
+                {" "}
+                <a href={String(r.source)} target="_blank" rel="noopener nofollow" class="src-link">
+                  {"("}
+                  {hostOf(String(r.source))}
+                  {")"}
+                </a>
+              </> : <span class="est">{"estimate \u2014 no source"}</span>}
+              {r.note ? <div class="note">{String(r.note)}</div> : null}
+            </td>
+            <td>{String(r.verdict ?? "")}</td>
+          </tr>) : <tr><td colspan={4}>No rows.</td></tr>}
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">
+      {'"Typical" figures are only marked grounded when they come from a cited source; everything else is flagged as an estimate.'}
+    </p>
+  </>;
 };
 var StrategyBody = ({ d }) => {
   const pillars = Array.isArray(d.pillars) ? d.pillars : [];
   const cadence = Array.isArray(d.cadence) ? d.cadence : [];
   const angles = Array.isArray(d.angles_by_persona) ? d.angles_by_persona : [];
   const cal = Array.isArray(d.starter_calendar) ? d.starter_calendar : [];
-  return jsxDEV(Fragment, { children: [
-    d.positioning_summary ? jsxDEV("div", { class: "posbox", children: [
-      jsxDEV("div", { class: "stat-label light", children: "Positioning" }),
-      jsxDEV("div", { class: "posbox-txt", children: String(d.positioning_summary) })
-    ] }) : null,
-    pillars.length ? jsxDEV(Section2, { title: "Content pillars", children: pillars.map((p) => jsxDEV("div", { class: "pillar", children: [
-      jsxDEV("div", { class: "pillar-theme", children: String(p.theme ?? "") }),
-      p.why ? jsxDEV("div", { class: "pillar-why", children: String(p.why) }) : null
-    ] })) }) : null,
-    cadence.length ? jsxDEV(Section2, { title: "Cadence", children: cadence.map((c) => jsxDEV("div", { class: "cad", children: [
-      jsxDEV("strong", { children: String(c.platform ?? "") }),
-      " \xB7 ",
-      String(c.frequency ?? ""),
-      Array.isArray(c.formats) && c.formats.length ? jsxDEV("div", { class: "cad-fmt", children: c.formats.map(String).join(" \xB7 ") }) : null
-    ] })) }) : null,
-    angles.length ? jsxDEV(Section2, { title: "Angles by persona", children: angles.map((a) => jsxDEV("div", { class: "angle", children: [
-      jsxDEV("h3", { children: String(a.persona || "Persona") }),
-      jsxDEV(Bullets, { items: a.angles })
-    ] })) }) : null,
-    cal.length ? jsxDEV(Section2, { title: "Starter calendar", children: jsxDEV("div", { class: "tbl-wrap", children: jsxDEV("table", { children: [
-      jsxDEV("thead", { children: jsxDEV("tr", { children: [
-        jsxDEV("th", { children: "Week" }),
-        jsxDEV("th", { children: "Platform" }),
-        jsxDEV("th", { children: "Pillar" }),
-        jsxDEV("th", { children: "Idea" }),
-        jsxDEV("th", { children: "Goal" })
-      ] }) }),
-      jsxDEV("tbody", { children: cal.map((it) => jsxDEV("tr", { children: [
-        jsxDEV("td", { class: "metric", children: String(it.week ?? "") }),
-        jsxDEV("td", { children: String(it.platform ?? "") }),
-        jsxDEV("td", { children: String(it.pillar ?? "") }),
-        jsxDEV("td", { children: String(it.idea ?? "") }),
-        jsxDEV("td", { children: String(it.goal ?? "") })
-      ] })) })
-    ] }) }) }) : null
-  ] });
+  return <>
+    {d.positioning_summary ? <div class="posbox">
+      <div class="stat-label light">Positioning</div>
+      <div class="posbox-txt">{String(d.positioning_summary)}</div>
+    </div> : null}
+    {pillars.length ? <Section2 title="Content pillars">
+      {pillars.map((p) => <div class="pillar">
+        <div class="pillar-theme">{String(p.theme ?? "")}</div>
+        {p.why ? <div class="pillar-why">{String(p.why)}</div> : null}
+      </div>)}
+    </Section2> : null}
+    {cadence.length ? <Section2 title="Cadence">
+      {cadence.map((c) => <div class="cad">
+        <strong>{String(c.platform ?? "")}</strong>
+        {" \xB7 "}
+        {String(c.frequency ?? "")}
+        {Array.isArray(c.formats) && c.formats.length ? <div class="cad-fmt">{c.formats.map(String).join(" \xB7 ")}</div> : null}
+      </div>)}
+    </Section2> : null}
+    {angles.length ? <Section2 title="Angles by persona">
+      {angles.map((a) => <div class="angle">
+        <h3>{String(a.persona || "Persona")}</h3>
+        <Bullets items={a.angles} />
+      </div>)}
+    </Section2> : null}
+    {cal.length ? <Section2 title="Starter calendar">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Week</th>
+              <th>Platform</th>
+              <th>Pillar</th>
+              <th>Idea</th>
+              <th>Goal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cal.map((it) => <tr>
+              <td class="metric">{String(it.week ?? "")}</td>
+              <td>{String(it.platform ?? "")}</td>
+              <td>{String(it.pillar ?? "")}</td>
+              <td>{String(it.idea ?? "")}</td>
+              <td>{String(it.goal ?? "")}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+    </Section2> : null}
+  </>;
 };
 var Body = ({ kind, data }) => {
   const d = data || {};
   switch (kind) {
     case "market":
-      return jsxDEV(MarketBody, { d });
+      return <MarketBody d={d} />;
     case "personas":
-      return jsxDEV(PersonasBody, { d });
+      return <PersonasBody d={d} />;
     case "benchmark":
-      return jsxDEV(BenchmarkBody, { d });
+      return <BenchmarkBody d={d} />;
     case "strategy":
-      return jsxDEV(StrategyBody, { d });
+      return <StrategyBody d={d} />;
     default:
-      return jsxDEV(CompetitorBody, { d });
+      return <CompetitorBody d={d} />;
   }
 };
 var KIND_LABEL = {
@@ -292,42 +319,46 @@ export var PublicReport = ({ kind, title, createdAt, data, branding }) => {
   const palette = brandPalette(branding?.accent);
   const logoUrl = branding?.logoUrl || null;
   const whiteLabeled = !!branding?.whiteLabeled;
-  return jsxDEV("html", { lang: "en", style: brandVars(palette), "data-branded": palette.isDefault ? void 0 : "", children: [
-    jsxDEV("head", { children: [
-      jsxDEV("meta", { charset: "utf-8" }),
-      jsxDEV("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }),
-      jsxDEV("meta", { name: "color-scheme", content: "light dark" }),
-      jsxDEV("meta", { name: "robots", content: "noindex, nofollow" }),
-      jsxDEV("title", { children: title }),
-      jsxDEV("style", { dangerouslySetInnerHTML: { __html: DESIGN_CSS } }),
-      jsxDEV("style", { dangerouslySetInnerHTML: { __html: BRAND_CSS } }),
-      jsxDEV("style", { dangerouslySetInnerHTML: { __html: REPORT_CSS } })
-    ] }),
-    jsxDEV("body", { children: [
-      jsxDEV("div", { class: "toolbar", children: jsxDEV("button", { type: "button", class: "btn btn-accent", onclick: "window.print()", children: "Print / Save as PDF" }) }),
-      jsxDEV("div", { class: "pm-wrap", children: jsxDEV("article", { class: "sheet", children: [
-        jsxDEV("header", { class: "rpt-head", children: [
-          logoUrl ? jsxDEV("img", { class: "rpt-logo", src: logoUrl, alt: brandName }) : null,
-          jsxDEV("p", { class: "kicker", children: kindLabel }),
-          jsxDEV("h1", { children: title }),
-          jsxDEV("div", { class: "meta", children: [
-            jsxDEV("span", { children: [
-              "Prepared with ",
-              brandName
-            ] }),
-            jsxDEV("span", { class: "dot", children: "\u2022" }),
-            jsxDEV("span", { children: dateStr })
-          ] })
-        ] }),
-        jsxDEV(Body, { kind, data }),
-        jsxDEV("footer", { class: "rpt-foot", children: [
-          jsxDEV("span", { children: [
-            jsxDEV("strong", { children: brandName }),
-            whiteLabeled ? null : " \u2014 your marketing department, as software."
-          ] }),
-          jsxDEV("span", { children: "Confidential \u2014 prepared for the recipient." })
-        ] })
-      ] }) })
-    ] })
-  ] });
+  return <html lang="en" style={brandVars(palette)} data-branded={palette.isDefault ? void 0 : ""}>
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="color-scheme" content="light dark" />
+      <meta name="robots" content="noindex, nofollow" />
+      <title>{title}</title>
+      <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: BRAND_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: REPORT_CSS }} />
+    </head>
+    <body>
+      <div class="toolbar">
+        <button type="button" class="btn btn-accent" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+      <div class="pm-wrap">
+        <article class="sheet">
+          <header class="rpt-head">
+            {logoUrl ? <img class="rpt-logo" src={logoUrl} alt={brandName} /> : null}
+            <p class="kicker">{kindLabel}</p>
+            <h1>{title}</h1>
+            <div class="meta">
+              <span>
+                {"Prepared with "}
+                {brandName}
+              </span>
+              <span class="dot">{"\u2022"}</span>
+              <span>{dateStr}</span>
+            </div>
+          </header>
+          <Body kind={kind} data={data} />
+          <footer class="rpt-foot">
+            <span>
+              <strong>{brandName}</strong>
+              {whiteLabeled ? null : " \u2014 your marketing department, as software."}
+            </span>
+            <span>{"Confidential \u2014 prepared for the recipient."}</span>
+          </footer>
+        </article>
+      </div>
+    </body>
+  </html>;
 };

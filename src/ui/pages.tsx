@@ -1,24 +1,25 @@
-import { Fragment, jsxDEV } from "hono/jsx/jsx-dev-runtime";
 import { PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav } from "./design";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 
 // src/ui/pages.tsx
-var MarketingNav = ({ home }) => jsxDEV("nav", { class: "mk-nav", children: jsxDEV("div", { class: "pm-wrap", children: [
-  jsxDEV("a", { class: "pm-brand", href: home || "#top", children: [
-    jsxDEV("span", { class: "pm-mark", children: "P" }),
-    "PUSH ",
-    jsxDEV("span", { class: "pm-brand-sub", children: "Marketing System" })
-  ] }),
-  jsxDEV("div", { class: "pm-row", style: "gap:4px", children: [
-    jsxDEV("a", { class: "btn btn-sm btn-quiet", href: "/pricing", children: "Pricing" }),
-    jsxDEV("a", { class: "btn btn-sm btn-quiet", href: home ? "/app" : "#start", onclick: home ? void 0 : "showLogin()", children: "Log in" }),
-    jsxDEV("a", { class: "btn btn-sm btn-accent", href: home ? "/#start" : "#start", children: "Start free" })
-  ] })
-] }) });
-export var Landing = () => jsxDEV(Layout, { title: "PUSH Marketing System \u2014 your marketing department, as software", description: "Fire the agency. PUSH runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand.", wide: true, chrome: jsxDEV(MarketingNav, {}), children: [
-  jsxDEV("div", { class: "lp", children: [
-    jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+var MarketingNav = ({ home }) => <nav class="mk-nav">
+  <div class="pm-wrap">
+    <a class="pm-brand" href={home || "#top"}>
+      <span class="pm-mark">P</span>
+      {"PUSH "}
+      <span class="pm-brand-sub">Marketing System</span>
+    </a>
+    <div class="pm-row" style="gap:4px">
+      <a class="btn btn-sm btn-quiet" href="/pricing">Pricing</a>
+      <a class="btn btn-sm btn-quiet" href={home ? "/app" : "#start"} onclick={home ? void 0 : "showLogin()"}>Log in</a>
+      <a class="btn btn-sm btn-accent" href={home ? "/#start" : "#start"}>Start free</a>
+    </div>
+  </div>
+</nav>;
+export var Landing = () => <Layout title={"PUSH Marketing System \u2014 your marketing department, as software"} description={"Fire the agency. PUSH runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand."} wide chrome={<MarketingNav />}>
+  <div class="lp">
+    <style dangerouslySetInnerHTML={{ __html: `
         .lp-hero .pm-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(32px,5vw,68px);align-items:center}
         .lp-kick{margin:30px 0 0;font-size:14px;color:var(--ink-3);max-width:44ch}
         /* The proof card. A SOLID raised surface in the instrument language \u2014 depth from
@@ -76,227 +77,261 @@ export var Landing = () => jsxDEV(Layout, { title: "PUSH Marketing System \u2014
           .lp-start{margin:0 auto}
           .lp-cmp .cell{padding:12px 14px;font-size:13.5px}
         }
-      ` } }),
-    jsxDEV("section", { id: "top", class: "mk-band tint lp-hero", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("div", { children: [
-        jsxDEV("span", { class: "pm-eyebrow", children: "Your marketing department \u2014 as software" }),
-        jsxDEV("h1", { class: "mk-display", children: [
-          "Fire the agency.",
-          jsxDEV("br", {}),
-          "Install the department."
-        ] }),
-        jsxDEV("p", { class: "mk-sub", children: "PUSH writes it, designs it, and publishes it \u2014 then measures what it made, in money. The only marketing that proves it worked." }),
-        jsxDEV("div", { class: "pm-row", style: "gap:10px", children: [
-          jsxDEV("a", { class: "btn btn-lg btn-accent", href: "#start", children: "Start free" }),
-          jsxDEV("a", { class: "btn btn-lg", href: "#how", children: "See how it works" })
-        ] }),
-        jsxDEV("p", { class: "lp-kick", children: "Teach it your brand once. Run every brand you own from one login." })
-      ] }),
-      jsxDEV("div", { class: "lp-visual", "aria-hidden": "true", children: [
-        jsxDEV("span", { class: "pm-eyebrow", style: "margin-bottom:4px", children: "Live ROI" }),
-        jsxDEV("h3", { children: "Return on this month's spend" }),
-        jsxDEV("div", { class: "lp-bars", children: [
-          jsxDEV("i", { style: "height:38%" }),
-          jsxDEV("i", { style: "height:56%" }),
-          jsxDEV("i", { style: "height:47%" }),
-          jsxDEV("i", { style: "height:72%" }),
-          jsxDEV("i", { class: "hi", style: "height:100%" }),
-          jsxDEV("i", { style: "height:64%" })
-        ] }),
-        jsxDEV("div", { class: "pm-inset", children: [
-          jsxDEV("div", { class: "pm-meta", style: "margin-bottom:8px", children: "EXAMPLE CAMPAIGN" }),
-          jsxDEV("div", { class: "lp-flow", children: [
-            "Spent $40 ",
-            jsxDEV("span", { class: "arw", children: "\u2192" }),
-            " Made $220"
-          ] }),
-          jsxDEV("div", { class: "lp-roi", children: [
-            "450%",
-            jsxDEV("span", { children: "ROI" })
-          ] })
-        ] })
-      ] })
-    ] }) }),
-    jsxDEV("section", { class: "mk-band", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("h2", { class: "mk-h2", style: "max-width:19ch", children: "You're paying either way \u2014 and flying blind." }),
-      jsxDEV("p", { class: "lp-statement", children: [
-        "Agencies are expensive and can't ",
-        jsxDEV("strong", { children: "prove" }),
-        " a single dollar came back. Tools are generic and still leave the work to you. PUSH does the work ",
-        jsxDEV("strong", { children: "and" }),
-        " shows you the money."
-      ] })
-    ] }) }),
-    jsxDEV("section", { id: "how", class: "mk-band tint", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("h2", { class: "mk-h2", children: "How it works" }),
-      jsxDEV("p", { class: "mk-lede", children: "From website URL to published, measured campaigns \u2014 in four moves." }),
-      jsxDEV("div", { class: "mk-grid-3", children: [
-        jsxDEV("div", { class: "pm-panel lp-step", children: [
-          jsxDEV("span", { class: "lp-num", children: "1" }),
-          jsxDEV("h3", { children: "Teach your brand" }),
-          jsxDEV("p", { children: "Paste your website URL and it learns your voice, audience and offer in seconds \u2014 or tell it yourself." })
-        ] }),
-        jsxDEV("div", { class: "pm-panel lp-step", children: [
-          jsxDEV("span", { class: "lp-num", children: "2" }),
-          jsxDEV("h3", { children: "It makes the work" }),
-          jsxDEV("p", { children: "On-brand copy and AI images, ready to run. No brief, no back-and-forth, no waiting on a designer." })
-        ] }),
-        jsxDEV("div", { class: "pm-panel lp-step", children: [
-          jsxDEV("span", { class: "lp-num", children: "3" }),
-          jsxDEV("h3", { children: "Publish or schedule" }),
-          jsxDEV("p", { children: "Auto-publish across your channels, or keep the approval dial on you. You choose how much rope it gets." })
-        ] }),
-        jsxDEV("div", { class: "pm-panel lp-step", children: [
-          jsxDEV("span", { class: "lp-num", children: "4" }),
-          jsxDEV("h3", { children: "See the ROI" }),
-          jsxDEV("p", { children: "Live returns in money, not likes. And it learns from every winner, so next quarter is sharper." })
-        ] })
-      ] })
-    ] }) }),
-    jsxDEV("section", { class: "mk-band", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("h2", { class: "mk-h2", children: "What you're installing" }),
-      jsxDEV("p", { class: "mk-lede", children: "Not another tool. A department that runs, proves, and compounds." }),
-      jsxDEV("div", { class: "mk-grid-3", children: [
-        jsxDEV("div", { class: "pm-panel lp-pillar", children: [
-          jsxDEV("svg", { class: "ico", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round", children: jsxDEV("path", { d: "M4 5h16M4 12h16M4 19h10" }) }),
-          jsxDEV("h3", { children: "Runs it all" }),
-          jsxDEV("p", { children: "Teach your brand once, then it writes, designs, schedules and publishes \u2014 the whole department, on tap." })
-        ] }),
-        jsxDEV("div", { class: "pm-panel lp-pillar", children: [
-          jsxDEV("svg", { class: "ico", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round", children: jsxDEV("path", { d: "M4 20V10M10 20V4M16 20v-7M22 20H2" }) }),
-          jsxDEV("h3", { children: "Proves the return" }),
-          jsxDEV("p", { children: "A live ROI and ROAS dashboard in real money. Every dollar spent is traceable to what it made." })
-        ] }),
-        jsxDEV("div", { class: "pm-panel lp-pillar", children: [
-          jsxDEV("svg", { class: "ico", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round", children: [
-            jsxDEV("path", { d: "M12 3a9 9 0 1 0 9 9" }),
-            jsxDEV("path", { d: "M21 4v5h-5" }),
-            jsxDEV("path", { d: "M14.6 12a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0" })
-          ] }),
-          jsxDEV("h3", { children: "Gets smarter every quarter" }),
-          jsxDEV("p", { children: "A Brand Brain that learns from your edits and your winners. It compounds \u2014 and nobody can copy your brain." })
-        ] })
-      ] })
-    ] }) }),
-    jsxDEV("section", { class: "mk-band ink", children: jsxDEV("div", { class: "pm-wrap", style: "display:flex;gap:44px;align-items:center;flex-wrap:wrap", children: [
-      jsxDEV("div", { style: "flex:1;min-width:280px", children: [
-        jsxDEV("h2", { class: "mk-h2", children: "In money, not vanity metrics." }),
-        jsxDEV("p", { class: "mk-lede", children: "No impressions theatre. PUSH ties spend to revenue and shows you the number that actually matters." })
-      ] }),
-      jsxDEV("div", { style: "min-width:250px;background:rgba(255,255,255,.06);border-radius:var(--r-inner);padding:20px 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)", children: [
-        jsxDEV("div", { class: "pm-meta", style: "margin-bottom:8px;color:#8F9CB3", children: "EXAMPLE CAMPAIGN" }),
-        jsxDEV("div", { class: "lp-flow", style: "color:#fff", children: [
-          "Spent $40 ",
-          jsxDEV("span", { class: "arw", style: "color:var(--accent)", children: "\u2192" }),
-          " Made $220"
-        ] }),
-        jsxDEV("div", { class: "lp-roi", style: "color:#fff", children: [
-          "450%",
-          jsxDEV("span", { style: "color:var(--accent)", children: "ROI" })
-        ] })
-      ] })
-    ] }) }),
-    jsxDEV("section", { class: "mk-band tint", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("h2", { class: "mk-h2", children: "Why not an agency" }),
-      jsxDEV("div", { class: "lp-cmp", children: [
-        jsxDEV("div", { class: "row", children: [
-          jsxDEV("div", { class: "cell head", children: "\xA0" }),
-          jsxDEV("div", { class: "cell head", children: "Agency" }),
-          jsxDEV("div", { class: "cell head ps", children: "PUSH" })
-        ] }),
-        jsxDEV("div", { class: "row", children: [
-          jsxDEV("div", { class: "cell lbl", children: "Cost" }),
-          jsxDEV("div", { class: "cell", children: "Retainer every month" }),
-          jsxDEV("div", { class: "cell ps", children: "A fraction, no headcount" })
-        ] }),
-        jsxDEV("div", { class: "row", children: [
-          jsxDEV("div", { class: "cell lbl", children: "Proof of ROI" }),
-          jsxDEV("div", { class: "cell", children: "Slides and vibes" }),
-          jsxDEV("div", { class: "cell ps", children: "Live ROI in real money" })
-        ] }),
-        jsxDEV("div", { class: "row", children: [
-          jsxDEV("div", { class: "cell lbl", children: "Speed" }),
-          jsxDEV("div", { class: "cell", children: "Days per round" }),
-          jsxDEV("div", { class: "cell ps", children: "Minutes, on demand" })
-        ] }),
-        jsxDEV("div", { class: "row", children: [
-          jsxDEV("div", { class: "cell lbl", children: "Lock-in" }),
-          jsxDEV("div", { class: "cell", children: "Leaves with your knowledge" }),
-          jsxDEV("div", { class: "cell ps", children: "The brain stays yours" })
-        ] }),
-        jsxDEV("div", { class: "row", children: [
-          jsxDEV("div", { class: "cell lbl", children: "Learns over time" }),
-          jsxDEV("div", { class: "cell", children: "Starts over each brief" }),
-          jsxDEV("div", { class: "cell ps", children: "Compounds every quarter" })
-        ] })
-      ] })
-    ] }) }),
-    jsxDEV("section", { id: "start", class: "mk-band paper lp-start-band", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("div", { children: [
-        jsxDEV("h2", { class: "mk-h2", children: "Install your department today." }),
-        jsxDEV("p", { class: "mk-lede", children: "Two minutes to set up. Free to start. It proves itself before you pay for anything." }),
-        jsxDEV("ul", { class: "lp-checks", children: [
-          jsxDEV("li", { children: [
-            jsxDEV("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round", children: jsxDEV("path", { d: "M20 6 9 17l-5-5" }) }),
-            "Learns your brand from your website"
-          ] }),
-          jsxDEV("li", { children: [
-            jsxDEV("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round", children: jsxDEV("path", { d: "M20 6 9 17l-5-5" }) }),
-            "Writes, designs, and publishes on-brand"
-          ] }),
-          jsxDEV("li", { children: [
-            jsxDEV("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round", children: jsxDEV("path", { d: "M20 6 9 17l-5-5" }) }),
-            "Shows live ROI in real money"
-          ] })
-        ] })
-      ] }),
-      jsxDEV("div", { class: "lp-start", children: [
-        jsxDEV("div", { id: "signupBox", children: [
-          jsxDEV("h2", { children: "Start free" }),
-          jsxDEV("p", { class: "pm-sub", style: "margin-bottom:18px", children: "Install your marketing department in two minutes." }),
-          jsxDEV("form", { method: "post", action: "/auth/signup", onsubmit: "return toJson(this)", children: [
-            jsxDEV("label", { for: "su-company", children: "Company name" }),
-            jsxDEV("input", { id: "su-company", name: "accountName", required: true }),
-            jsxDEV("label", { for: "su-email", children: "Email" }),
-            jsxDEV("input", { id: "su-email", type: "email", name: "email", required: true }),
-            jsxDEV("label", { for: "su-password", children: "Password" }),
-            jsxDEV("input", { id: "su-password", type: "password", name: "password", required: true, minlength: 6 }),
-            jsxDEV("button", { type: "submit", class: "btn btn-lg btn-accent submit", children: "Create account" })
-          ] }),
-          jsxDEV("p", { class: "lp-toggle", style: "margin-top:10px;color:var(--ink-3)", children: [
-            "By creating an account you agree to the ",
-            jsxDEV("a", { href: "/terms", children: "Terms" }),
-            " and ",
-            jsxDEV("a", { href: "/privacy", children: "Privacy Policy" }),
-            "."
-          ] }),
-          jsxDEV("p", { class: "lp-toggle", children: [
-            "Already have an account? ",
-            jsxDEV("a", { onclick: "toggleAuth()", children: "Log in" })
-          ] })
-        ] }),
-        jsxDEV("div", { id: "loginBox", style: "display:none", children: [
-          jsxDEV("h2", { children: "Welcome back" }),
-          jsxDEV("p", { class: "pm-sub", style: "margin-bottom:18px", children: "Log in to your marketing department." }),
-          jsxDEV("form", { method: "post", action: "/auth/login", onsubmit: "return toJson(this)", children: [
-            jsxDEV("label", { for: "li-email", children: "Email" }),
-            jsxDEV("input", { id: "li-email", type: "email", name: "email", required: true }),
-            jsxDEV("label", { for: "li-password", children: "Password" }),
-            jsxDEV("input", { id: "li-password", type: "password", name: "password", required: true }),
-            jsxDEV("p", { style: "margin:6px 0 0;text-align:right", children: jsxDEV("a", { href: "/forgot", style: "color:var(--accent-ink);font-weight:600;font-size:13px", children: "Forgot your password?" }) }),
-            jsxDEV("button", { type: "submit", class: "btn btn-lg btn-accent submit", children: "Log in" })
-          ] }),
-          jsxDEV("p", { class: "lp-toggle", children: [
-            "New here? ",
-            jsxDEV("a", { onclick: "toggleAuth()", children: "Create an account" })
-          ] })
-        ] })
-      ] })
-    ] }) }),
-    jsxDEV(Footer, {})
-  ] }),
-  jsxDEV(ConsentBanner, {}),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+      ` }} />
+    <section id="top" class="mk-band tint lp-hero">
+      <div class="pm-wrap">
+        <div>
+          <span class="pm-eyebrow">{"Your marketing department \u2014 as software"}</span>
+          <h1 class="mk-display">
+            {"Fire the agency."}
+            <br />
+            {"Install the department."}
+          </h1>
+          <p class="mk-sub">
+            {"PUSH writes it, designs it, and publishes it \u2014 then measures what it made, in money. The only marketing that proves it worked."}
+          </p>
+          <div class="pm-row" style="gap:10px">
+            <a class="btn btn-lg btn-accent" href="#start">Start free</a>
+            <a class="btn btn-lg" href="#how">See how it works</a>
+          </div>
+          <p class="lp-kick">Teach it your brand once. Run every brand you own from one login.</p>
+        </div>
+        <div class="lp-visual" aria-hidden="true">
+          <span class="pm-eyebrow" style="margin-bottom:4px">Live ROI</span>
+          <h3>Return on this month's spend</h3>
+          <div class="lp-bars">
+            <i style="height:38%" />
+            <i style="height:56%" />
+            <i style="height:47%" />
+            <i style="height:72%" />
+            <i class="hi" style="height:100%" />
+            <i style="height:64%" />
+          </div>
+          <div class="pm-inset">
+            <div class="pm-meta" style="margin-bottom:8px">EXAMPLE CAMPAIGN</div>
+            <div class="lp-flow">
+              {"Spent $40 "}
+              <span class="arw">{"\u2192"}</span>
+              {" Made $220"}
+            </div>
+            <div class="lp-roi">
+              {"450%"}
+              <span>ROI</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="mk-band">
+      <div class="pm-wrap">
+        <h2 class="mk-h2" style="max-width:19ch">{"You're paying either way \u2014 and flying blind."}</h2>
+        <p class="lp-statement">
+          {"Agencies are expensive and can't "}
+          <strong>prove</strong>
+          {" a single dollar came back. Tools are generic and still leave the work to you. PUSH does the work "}
+          <strong>and</strong>
+          {" shows you the money."}
+        </p>
+      </div>
+    </section>
+    <section id="how" class="mk-band tint">
+      <div class="pm-wrap">
+        <h2 class="mk-h2">How it works</h2>
+        <p class="mk-lede">{"From website URL to published, measured campaigns \u2014 in four moves."}</p>
+        <div class="mk-grid-3">
+          <div class="pm-panel lp-step">
+            <span class="lp-num">1</span>
+            <h3>Teach your brand</h3>
+            <p>
+              {"Paste your website URL and it learns your voice, audience and offer in seconds \u2014 or tell it yourself."}
+            </p>
+          </div>
+          <div class="pm-panel lp-step">
+            <span class="lp-num">2</span>
+            <h3>It makes the work</h3>
+            <p>
+              On-brand copy and AI images, ready to run. No brief, no back-and-forth, no waiting on a designer.
+            </p>
+          </div>
+          <div class="pm-panel lp-step">
+            <span class="lp-num">3</span>
+            <h3>Publish or schedule</h3>
+            <p>
+              Auto-publish across your channels, or keep the approval dial on you. You choose how much rope it gets.
+            </p>
+          </div>
+          <div class="pm-panel lp-step">
+            <span class="lp-num">4</span>
+            <h3>See the ROI</h3>
+            <p>
+              Live returns in money, not likes. And it learns from every winner, so next quarter is sharper.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="mk-band">
+      <div class="pm-wrap">
+        <h2 class="mk-h2">What you're installing</h2>
+        <p class="mk-lede">Not another tool. A department that runs, proves, and compounds.</p>
+        <div class="mk-grid-3">
+          <div class="pm-panel lp-pillar">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10" /></svg>
+            <h3>Runs it all</h3>
+            <p>
+              {"Teach your brand once, then it writes, designs, schedules and publishes \u2014 the whole department, on tap."}
+            </p>
+          </div>
+          <div class="pm-panel lp-pillar">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+            <h3>Proves the return</h3>
+            <p>
+              A live ROI and ROAS dashboard in real money. Every dollar spent is traceable to what it made.
+            </p>
+          </div>
+          <div class="pm-panel lp-pillar">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a9 9 0 1 0 9 9" />
+              <path d="M21 4v5h-5" />
+              <path d="M14.6 12a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0" />
+            </svg>
+            <h3>Gets smarter every quarter</h3>
+            <p>
+              {"A Brand Brain that learns from your edits and your winners. It compounds \u2014 and nobody can copy your brain."}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="mk-band ink">
+      <div class="pm-wrap" style="display:flex;gap:44px;align-items:center;flex-wrap:wrap">
+        <div style="flex:1;min-width:280px">
+          <h2 class="mk-h2">In money, not vanity metrics.</h2>
+          <p class="mk-lede">
+            No impressions theatre. PUSH ties spend to revenue and shows you the number that actually matters.
+          </p>
+        </div>
+        <div style="min-width:250px;background:rgba(255,255,255,.06);border-radius:var(--r-inner);padding:20px 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)">
+          <div class="pm-meta" style="margin-bottom:8px;color:#8F9CB3">EXAMPLE CAMPAIGN</div>
+          <div class="lp-flow" style="color:#fff">
+            {"Spent $40 "}
+            <span class="arw" style="color:var(--accent)">{"\u2192"}</span>
+            {" Made $220"}
+          </div>
+          <div class="lp-roi" style="color:#fff">
+            {"450%"}
+            <span style="color:var(--accent)">ROI</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="mk-band tint">
+      <div class="pm-wrap">
+        <h2 class="mk-h2">Why not an agency</h2>
+        <div class="lp-cmp">
+          <div class="row">
+            <div class="cell head">{"\xA0"}</div>
+            <div class="cell head">Agency</div>
+            <div class="cell head ps">PUSH</div>
+          </div>
+          <div class="row">
+            <div class="cell lbl">Cost</div>
+            <div class="cell">Retainer every month</div>
+            <div class="cell ps">A fraction, no headcount</div>
+          </div>
+          <div class="row">
+            <div class="cell lbl">Proof of ROI</div>
+            <div class="cell">Slides and vibes</div>
+            <div class="cell ps">Live ROI in real money</div>
+          </div>
+          <div class="row">
+            <div class="cell lbl">Speed</div>
+            <div class="cell">Days per round</div>
+            <div class="cell ps">Minutes, on demand</div>
+          </div>
+          <div class="row">
+            <div class="cell lbl">Lock-in</div>
+            <div class="cell">Leaves with your knowledge</div>
+            <div class="cell ps">The brain stays yours</div>
+          </div>
+          <div class="row">
+            <div class="cell lbl">Learns over time</div>
+            <div class="cell">Starts over each brief</div>
+            <div class="cell ps">Compounds every quarter</div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="start" class="mk-band paper lp-start-band">
+      <div class="pm-wrap">
+        <div>
+          <h2 class="mk-h2">Install your department today.</h2>
+          <p class="mk-lede">Two minutes to set up. Free to start. It proves itself before you pay for anything.</p>
+          <ul class="lp-checks">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+              {"Learns your brand from your website"}
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+              {"Writes, designs, and publishes on-brand"}
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+              {"Shows live ROI in real money"}
+            </li>
+          </ul>
+        </div>
+        <div class="lp-start">
+          <div id="signupBox">
+            <h2>Start free</h2>
+            <p class="pm-sub" style="margin-bottom:18px">Install your marketing department in two minutes.</p>
+            <form method="post" action="/auth/signup" onsubmit="return toJson(this)">
+              <label for="su-company">Company name</label>
+              <input id="su-company" name="accountName" required />
+              <label for="su-email">Email</label>
+              <input id="su-email" type="email" name="email" required />
+              <label for="su-password">Password</label>
+              <input id="su-password" type="password" name="password" required minlength={6} />
+              <button type="submit" class="btn btn-lg btn-accent submit">Create account</button>
+            </form>
+            <p class="lp-toggle" style="margin-top:10px;color:var(--ink-3)">
+              {"By creating an account you agree to the "}
+              <a href="/terms">Terms</a>
+              {" and "}
+              <a href="/privacy">Privacy Policy</a>
+              {"."}
+            </p>
+            <p class="lp-toggle">
+              {"Already have an account? "}
+              <a onclick="toggleAuth()">Log in</a>
+            </p>
+          </div>
+          <div id="loginBox" style="display:none">
+            <h2>Welcome back</h2>
+            <p class="pm-sub" style="margin-bottom:18px">Log in to your marketing department.</p>
+            <form method="post" action="/auth/login" onsubmit="return toJson(this)">
+              <label for="li-email">Email</label>
+              <input id="li-email" type="email" name="email" required />
+              <label for="li-password">Password</label>
+              <input id="li-password" type="password" name="password" required />
+              <p style="margin:6px 0 0;text-align:right">
+                <a href="/forgot" style="color:var(--accent-ink);font-weight:600;font-size:13px">Forgot your password?</a>
+              </p>
+              <button type="submit" class="btn btn-lg btn-accent submit">Log in</button>
+            </form>
+            <p class="lp-toggle">
+              {"New here? "}
+              <a onclick="toggleAuth()">Create an account</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <Footer />
+  </div>
+  <ConsentBanner />
+  <script dangerouslySetInnerHTML={{ __html: `
       async function toJson(f){ event.preventDefault();
         const d=Object.fromEntries(new FormData(f).entries());
         const r=await fetch(f.action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
@@ -305,11 +340,11 @@ export var Landing = () => jsxDEV(Layout, { title: "PUSH Marketing System \u2014
         var showLogin=(l.style.display==='none'); l.style.display=showLogin?'block':'none'; s.style.display=showLogin?'none':'block'; }
       function showLogin(){ var s=document.getElementById('signupBox'), l=document.getElementById('loginBox');
         l.style.display='block'; s.style.display='none'; }
-    ` } })
-] });
-export var Pricing = () => jsxDEV(Layout, { title: "Pricing \u2014 PUSH Marketing System", description: "Simple plans for solo brands to full agencies. Start free.", wide: true, chrome: jsxDEV(MarketingNav, { home: "/" }), children: [
-  jsxDEV("div", { class: "lp", children: [
-    jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Pricing = () => <Layout title={"Pricing \u2014 PUSH Marketing System"} description="Simple plans for solo brands to full agencies. Start free." wide chrome={<MarketingNav home="/" />}>
+  <div class="lp">
+    <style dangerouslySetInnerHTML={{ __html: `
         .lp-price-hero{text-align:center}
         .lp-price-hero .pm-eyebrow{margin-bottom:14px}
         .lp-price-hero h1{max-width:19ch;margin:0 auto}
@@ -341,26 +376,38 @@ export var Pricing = () => jsxDEV(Layout, { title: "Pricing \u2014 PUSH Marketin
         .lp-trust{text-align:center}
         .lp-trust p{margin:0 auto 10px;color:var(--ink-2);max-width:56ch}
         @media (max-width:860px){ .lp-grid{grid-template-columns:1fr} }
-      ` } }),
-    jsxDEV("section", { class: "mk-band tint lp-price-hero", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("span", { class: "pm-eyebrow", children: "Pricing" }),
-      jsxDEV("h1", { class: "mk-h2", children: "Simple pricing. Start free, upgrade when it pays for itself." }),
-      jsxDEV("p", { class: "mk-lede", style: "max-width:52ch", children: "Solo brand or full agency \u2014 same engine, higher limits as you grow. No card to start." })
-    ] }) }),
-    jsxDEV("section", { class: "mk-band", style: "padding-top:0", children: jsxDEV("div", { class: "pm-wrap", children: jsxDEV("div", { id: "planGrid", class: "lp-grid", "aria-live": "polite", children: jsxDEV("noscript", { children: [
-      "Enable JavaScript to see live plans, or start free at ",
-      jsxDEV("a", { href: "/#start", children: "the signup page" }),
-      "."
-    ] }) }) }) }),
-    jsxDEV("section", { class: "mk-band paper lp-trust", children: jsxDEV("div", { class: "pm-wrap", children: [
-      jsxDEV("h2", { class: "mk-h2", style: "max-width:24ch;margin-left:auto;margin-right:auto", children: "No lock-in. Cancel anytime. Your data stays yours." }),
-      jsxDEV("p", { children: "All plans run on the same engine \u2014 higher tiers just lift the limits." }),
-      jsxDEV("p", { children: "Start free and upgrade in-app from Settings whenever a plan pays for itself." })
-    ] }) }),
-    jsxDEV(Footer, {})
-  ] }),
-  jsxDEV(ConsentBanner, {}),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+      ` }} />
+    <section class="mk-band tint lp-price-hero">
+      <div class="pm-wrap">
+        <span class="pm-eyebrow">Pricing</span>
+        <h1 class="mk-h2">Simple pricing. Start free, upgrade when it pays for itself.</h1>
+        <p class="mk-lede" style="max-width:52ch">
+          {"Solo brand or full agency \u2014 same engine, higher limits as you grow. No card to start."}
+        </p>
+      </div>
+    </section>
+    <section class="mk-band" style="padding-top:0">
+      <div class="pm-wrap">
+        <div id="planGrid" class="lp-grid" aria-live="polite">
+          <noscript>
+            {"Enable JavaScript to see live plans, or start free at "}
+            <a href="/#start">the signup page</a>
+            {"."}
+          </noscript>
+        </div>
+      </div>
+    </section>
+    <section class="mk-band paper lp-trust">
+      <div class="pm-wrap">
+        <h2 class="mk-h2" style="max-width:24ch;margin-left:auto;margin-right:auto">No lock-in. Cancel anytime. Your data stays yours.</h2>
+        <p>{"All plans run on the same engine \u2014 higher tiers just lift the limits."}</p>
+        <p>Start free and upgrade in-app from Settings whenever a plan pays for itself.</p>
+      </div>
+    </section>
+    <Footer />
+  </div>
+  <ConsentBanner />
+  <script dangerouslySetInnerHTML={{ __html: `
       (function(){
         var POP = { starter: 1, pro: 1 };
         function lim(n){ return n === -1 ? 'Unlimited' : String(n); }
@@ -393,10 +440,10 @@ export var Pricing = () => jsxDEV(Layout, { title: "Pricing \u2014 PUSH Marketin
           grid.innerHTML = '<p class="pm-empty" style="grid-column:1/-1">Couldn\\'t load plans. <a href="/#start">Start free</a> and pick a plan in-app.</p>';
         });
       })();
-    ` } })
-] });
-export var AppShell = () => jsxDEV(Layout, { title: "Studio \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/app" }), children: [
-  jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"} chrome={<TopNav current="/app" />}>
+  <style dangerouslySetInnerHTML={{ __html: `
       /* Studio composition. Two columns on a real screen: the WORK on the left,
          the brand CONTEXT on a rail to the right. The review list spans both,
          because it is the thing this page is actually for. */
@@ -439,269 +486,256 @@ export var AppShell = () => jsxDEV(Layout, { title: "Studio \u2014 PUSH Marketin
       .st-fact:first-child{border-top:0}
       .st-kind{min-width:74px;font-size:11px;font-weight:640;letter-spacing:.06em;
         text-transform:uppercase;color:var(--ink-3)}
-    ` } }),
-  jsxDEV(PageHead, { eyebrow: "Studio", title: "Make the work", lede: "Teach the brand once, then generate, review and ship. Everything this account has made lives below.", children: jsxDEV("div", { class: "pm-row", style: "margin-top:18px", children: [
-    jsxDEV("a", { class: "btn btn-accent", href: "#genCard", children: "Generate posts" }),
-    jsxDEV("a", { class: "btn", href: "/queue", children: "Review queue" }),
-    jsxDEV("a", { class: "btn btn-quiet", href: "/dashboard", children: "See the ROI" }),
-    jsxDEV("a", { class: "btn btn-quiet", href: "#recurringCard", children: "Recurring" })
-  ] }) }),
-  jsxDEV("div", { class: "pm-stack", children: [
-    jsxDEV("div", { id: "firstRunHero", class: "st-hero", style: "display:none", children: [
-      jsxDEV("span", { class: "pm-eyebrow", style: "color:var(--accent-ink)", children: "Start here \xB7 first run" }),
-      jsxDEV("h2", { children: "Set up your brand in 30 seconds" }),
-      jsxDEV("p", { children: "Paste your website \u2014 we'll draft your brand, voice and audience for you." }),
-      jsxDEV("div", { class: "pm-row", style: "max-width:520px;gap:8px", children: [
-        jsxDEV("input", { id: "heroImportUrl", placeholder: "https://yourbrand.com", style: "flex:1;min-width:210px;margin:0" }),
-        jsxDEV("button", { type: "button", class: "btn btn-accent", id: "heroImportBtn", onclick: "importSite(true)", children: "Read my site" })
-      ] }),
-      jsxDEV("p", { id: "heroImportNote", "aria-live": "polite", style: "font-size:12.5px;color:var(--ink-3);margin:10px 0 0;min-height:1em" }),
-      jsxDEV("p", { class: "pm-row", style: "margin:16px 0 0;gap:20px", children: [
-        jsxDEV("a", { onclick: "scrollToTeach()", children: "or set it up manually \u2193" }),
-        jsxDEV("a", { id: "heroDemoBtn", onclick: "seedDemo(this)", style: "color:var(--ink-3)", children: "or load demo data \u2192" })
-      ] })
-    ] }),
-    jsxDEV("section", { id: "activationChecklist", class: "pm-panel pm-panel-tight", style: "display:none", children: [
-      jsxDEV("div", { class: "pm-row", style: "margin-bottom:11px", children: [
-        jsxDEV("strong", { id: "actTitle", style: "font-size:13.5px;letter-spacing:-.01em", children: "Getting started" }),
-        jsxDEV("span", { class: "pm-spacer" }),
-        jsxDEV("span", { id: "actCount", class: "pm-meta", children: "0 of 5 done" }),
-        jsxDEV("a", { "data-act-dismiss": true, class: "pm-meta", style: "cursor:pointer;color:var(--ink-3);margin-left:12px", children: "Dismiss" })
-      ] }),
-      jsxDEV("div", { id: "actPips", class: "pm-pips", style: "margin-bottom:12px" }),
-      jsxDEV("div", { id: "actSteps", class: "pm-row", style: "gap:7px" }),
-      jsxDEV("p", { id: "actNext", class: "pm-note", style: "margin:12px 0 0" })
-    ] }),
-    jsxDEV("div", { class: "st-grid", children: [
-      jsxDEV("div", { class: "pm-stack", children: [
-        jsxDEV(Panel, { id: "teachCard", title: "Teach your brand", sub: "Import it from your site, or write it yourself. Everything the generator says starts here.", children: [
-          jsxDEV("div", { class: "pm-inset", style: "margin-bottom:16px", children: [
-            jsxDEV("label", { children: "Import from your website" }),
-            jsxDEV("div", { class: "pm-row", style: "gap:8px", children: [
-              jsxDEV("input", { id: "importUrl", placeholder: "https://yourbrand.com", style: "flex:1;min-width:190px;margin:0" }),
-              jsxDEV("button", { type: "button", class: "btn", id: "importBtn", onclick: "importSite()", children: "Read my site" })
-            ] }),
-            jsxDEV("p", { id: "importNote", class: "pm-note", "aria-live": "polite" })
-          ] }),
-          jsxDEV("form", { onsubmit: "return saveBrand(this)", children: [
-            jsxDEV("label", { for: "f_name", children: "Brand name" }),
-            jsxDEV("input", { id: "f_name", name: "name", required: true }),
-            jsxDEV("label", { for: "f_voice", children: "Voice" }),
-            jsxDEV("input", { id: "f_voice", name: "voice", placeholder: "warm, playful, no jargon" }),
-            jsxDEV("label", { for: "f_audience", children: "Audience" }),
-            jsxDEV("input", { id: "f_audience", name: "audience", placeholder: "Cairo cafe-goers 20-35" }),
-            jsxDEV("label", { for: "f_dont", children: "A rule it must never break (DONT)" }),
-            jsxDEV("input", { id: "f_dont", name: "dont", placeholder: "never discount below 10%" }),
-            jsxDEV("div", { class: "pm-row", style: "margin-top:14px", children: [
-              jsxDEV("button", { type: "submit", class: "btn btn-solid", children: "Save brand" }),
-              jsxDEV("small", { id: "brandLoaded", class: "pill pill-ok", style: "display:none", children: "Brand loaded" })
-            ] })
-          ] })
-        ] }),
-        jsxDEV(
-          Panel,
-          {
-            id: "genCard",
-            title: "Generate posts",
-            sub: "On-brand drafts, in a batch, in seconds.",
-            actions: jsxDEV("small", { id: "genHint", class: "pill pill-accent", style: "display:none", children: "Generate your first batch" }),
-            children: jsxDEV("form", { onsubmit: "return gen(this)", children: [
-              jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:12px", children: [
-                jsxDEV("div", { style: "flex:1;min-width:150px", children: [
-                  jsxDEV("label", { children: "Platform" }),
-                  jsxDEV("select", { name: "platform", children: [
-                    jsxDEV("option", { children: "instagram" }),
-                    jsxDEV("option", { children: "linkedin" }),
-                    jsxDEV("option", { children: "tiktok" })
-                  ] })
-                ] }),
-                jsxDEV("div", { style: "flex:2;min-width:200px", children: [
-                  jsxDEV("label", { children: "Goal" }),
-                  jsxDEV("input", { name: "goal", placeholder: "drive foot traffic this weekend" })
-                ] }),
-                jsxDEV("div", { style: "width:104px", children: [
-                  jsxDEV("label", { children: "How many" }),
-                  jsxDEV("input", { type: "number", name: "count", value: "3", min: "1", max: "10" })
-                ] })
-              ] }),
-              jsxDEV("button", { type: "submit", class: "btn btn-accent", id: "genBtn", style: "margin-top:14px", children: "Generate" })
-            ] })
-          }
-        ),
-        jsxDEV(Panel, { id: "repurposeCard", title: "Repurpose", sub: "One idea \u2192 a tailored post for every channel.", children: [
-          jsxDEV("label", { children: "Paste an idea or post to repurpose" }),
-          jsxDEV("textarea", { id: "rpSource", placeholder: "e.g. Weekend sale on all coffee beans" }),
-          jsxDEV("label", { style: "display:block;margin-top:10px", children: "Repurpose to" }),
-          jsxDEV("div", { id: "rpPlatforms", class: "pm-row", style: "gap:14px;margin:8px 0 14px", children: [
-            jsxDEV("label", { class: "pm-row", style: "gap:6px", children: [
-              jsxDEV("input", { type: "checkbox", value: "instagram", checked: true }),
-              "instagram"
-            ] }),
-            jsxDEV("label", { class: "pm-row", style: "gap:6px", children: [
-              jsxDEV("input", { type: "checkbox", value: "linkedin", checked: true }),
-              "linkedin"
-            ] }),
-            jsxDEV("label", { class: "pm-row", style: "gap:6px", children: [
-              jsxDEV("input", { type: "checkbox", value: "tiktok" }),
-              "tiktok"
-            ] }),
-            jsxDEV("label", { class: "pm-row", style: "gap:6px", children: [
-              jsxDEV("input", { type: "checkbox", value: "facebook" }),
-              "facebook"
-            ] }),
-            jsxDEV("label", { class: "pm-row", style: "gap:6px", children: [
-              jsxDEV("input", { type: "checkbox", value: "x" }),
-              "x"
-            ] }),
-            jsxDEV("label", { class: "pm-row", style: "gap:6px", children: [
-              jsxDEV("input", { type: "checkbox", value: "threads" }),
-              "threads"
-            ] })
-          ] }),
-          jsxDEV("button", { type: "button", class: "btn", id: "rpBtn", onclick: "repurpose()", children: "Repurpose to selected" })
-        ] }),
-        jsxDEV(Panel, { id: "recurringCard", title: "Recurring content", sub: "Set it once \u2014 it drafts on a schedule and the drafts wait in your review list.", children: [
-          jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:10px;margin-bottom:14px", children: [
-            jsxDEV("div", { children: [
-              jsxDEV("label", { children: "Platform" }),
-              jsxDEV("select", { id: "recPlatform", style: "width:auto;margin:0", children: [
-                jsxDEV("option", { value: "instagram", children: "instagram" }),
-                jsxDEV("option", { value: "linkedin", children: "linkedin" }),
-                jsxDEV("option", { value: "tiktok", children: "tiktok" }),
-                jsxDEV("option", { value: "facebook", children: "facebook" }),
-                jsxDEV("option", { value: "x", children: "x" }),
-                jsxDEV("option", { value: "threads", children: "threads" }),
-                jsxDEV("option", { value: "telegram", children: "telegram" })
-              ] })
-            ] }),
-            jsxDEV("div", { style: "flex:1;min-width:170px", children: [
-              jsxDEV("label", { children: "Goal" }),
-              jsxDEV("input", { id: "recGoal", placeholder: "weekly promo", style: "margin:0" })
-            ] }),
-            jsxDEV("div", { children: [
-              jsxDEV("label", { children: "How many" }),
-              jsxDEV("input", { type: "number", id: "recCount", value: "3", min: "1", max: "10", style: "width:76px;margin:0" })
-            ] }),
-            jsxDEV("div", { children: [
-              jsxDEV("label", { children: "Cadence" }),
-              jsxDEV("select", { id: "recCadence", style: "width:auto;margin:0", children: [
-                jsxDEV("option", { value: "weekly", children: "weekly" }),
-                jsxDEV("option", { value: "daily", children: "daily" })
-              ] })
-            ] }),
-            jsxDEV("button", { type: "button", class: "btn", id: "recBtn", onclick: "addRecurring()", children: "Schedule" })
-          ] }),
-          jsxDEV("div", { id: "recurringList", children: jsxDEV(Skeleton, { rows: 2 }) })
-        ] })
-      ] }),
-      jsxDEV("div", { class: "st-rail", children: [
-        jsxDEV(Panel, { title: "Brand", sub: "Switch the brand everything on this page is about.", children: [
-          jsxDEV("h3", { id: "activeBrandName", style: "font-size:20px;letter-spacing:-.024em;margin:2px 0 12px", children: "\u2014" }),
-          jsxDEV("div", { class: "pm-row", children: [
-            jsxDEV("select", { id: "brandSwitcher", onchange: "switchBrand(this)", style: "flex:1;min-width:150px;margin:0" }),
-            jsxDEV("button", { type: "button", class: "btn btn-sm", onclick: "newBrand()", children: "\uFF0B New brand" })
-          ] })
-        ] }),
-        jsxDEV(Panel, { title: "Brand Brain", sub: "Everything your marketing knows about this brand.", children: [
-          jsxDEV("div", { id: "facts", children: jsxDEV(Skeleton, { rows: 2 }) }),
-          jsxDEV("hr", { class: "pm-rule" }),
-          jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:8px", children: [
-            jsxDEV("div", { children: [
-              jsxDEV("label", { children: "Kind" }),
-              jsxDEV("select", { id: "factKind", style: "width:auto;margin:0", children: [
-                jsxDEV("option", { value: "voice", children: "voice" }),
-                jsxDEV("option", { value: "audience", children: "audience" }),
-                jsxDEV("option", { value: "offer", children: "offer" }),
-                jsxDEV("option", { value: "do", children: "do" }),
-                jsxDEV("option", { value: "dont", children: "dont" }),
-                jsxDEV("option", { value: "sample", children: "sample" })
-              ] })
-            ] }),
-            jsxDEV("div", { style: "flex:1;min-width:140px", children: [
-              jsxDEV("label", { children: "Content" }),
-              jsxDEV("input", { id: "factContent", placeholder: "add something to the brain", style: "margin:0" })
-            ] }),
-            jsxDEV("button", { type: "button", class: "btn btn-sm", onclick: "addFact()", children: "Add" })
-          ] })
-        ] }),
-        jsxDEV(Panel, { title: "Autonomy", sub: "How much rope the system gets before something goes out.", children: [
-          jsxDEV("label", { class: "pm-row", style: "gap:10px;font-size:14px;color:var(--ink)", children: [
-            jsxDEV("input", { type: "checkbox", id: "approvalToggle", onchange: "saveApproval(this)" }),
-            "Require my approval before posts go out"
-          ] }),
-          jsxDEV("div", { id: "policyBox", style: "display:none", children: [
-            jsxDEV("hr", { class: "pm-rule" }),
-            jsxDEV("label", { children: "How many approvals a post needs" }),
-            jsxDEV("select", { id: "approvalsRequired", onchange: "savePolicy()", style: "margin:6px 0 12px", children: [
-              jsxDEV("option", { value: "1", children: "1 \u2014 one approver signs off" }),
-              jsxDEV("option", { value: "2", children: "2 \u2014 two different people must sign off" })
-            ] }),
-            jsxDEV("label", { class: "pm-row", style: "gap:10px;font-size:14px;color:var(--ink)", children: [
-              jsxDEV("input", { type: "checkbox", id: "allowSelfApprove", onchange: "savePolicy()" }),
-              "Let people approve their own posts"
-            ] }),
-            jsxDEV("p", { class: "pm-note", children: "Turn this off and whoever submitted a post cannot be the one who approves it." })
-          ] })
-        ] })
-      ] })
-    ] }),
-    jsxDEV(
-      Panel,
-      {
-        title: "Review & export",
-        sub: "Everything this brand has made. Filter it, act on it, take it with you.",
-        actions: jsxDEV("a", { class: "btn btn-sm", href: "/api/studio/export", children: "Export approved as CSV" }),
-        children: [
-          jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:10px;margin-bottom:12px", children: [
-            jsxDEV("div", { children: [
-              jsxDEV("label", { children: "Status" }),
-              jsxDEV("select", { id: "fltStatus", onchange: "render()", style: "width:auto;margin:0", children: [
-                jsxDEV("option", { value: "all", children: "all statuses" }),
-                jsxDEV("option", { value: "draft", children: "draft" }),
-                jsxDEV("option", { value: "pending_review", children: "pending_review" }),
-                jsxDEV("option", { value: "approved", children: "approved" }),
-                jsxDEV("option", { value: "rejected", children: "rejected" }),
-                jsxDEV("option", { value: "ready", children: "ready" }),
-                jsxDEV("option", { value: "scheduled", children: "scheduled" }),
-                jsxDEV("option", { value: "published", children: "published" }),
-                jsxDEV("option", { value: "failed", children: "failed" })
-              ] })
-            ] }),
-            jsxDEV("div", { children: [
-              jsxDEV("label", { children: "Platform" }),
-              jsxDEV("select", { id: "fltPlatform", onchange: "render()", style: "width:auto;margin:0", children: [
-                jsxDEV("option", { value: "all", children: "all platforms" }),
-                jsxDEV("option", { value: "instagram", children: "instagram" }),
-                jsxDEV("option", { value: "linkedin", children: "linkedin" }),
-                jsxDEV("option", { value: "tiktok", children: "tiktok" }),
-                jsxDEV("option", { value: "facebook", children: "facebook" }),
-                jsxDEV("option", { value: "x", children: "x" }),
-                jsxDEV("option", { value: "threads", children: "threads" })
-              ] })
-            ] }),
-            jsxDEV("div", { style: "flex:1;min-width:160px", children: [
-              jsxDEV("label", { children: "Search" }),
-              jsxDEV("input", { id: "fltSearch", placeholder: "search post text", oninput: "render()", style: "margin:0" })
-            ] })
-          ] }),
-          jsxDEV("div", { id: "bulkBar", class: "pm-inset", style: "display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px", children: [
-            jsxDEV("label", { class: "pm-row", style: "gap:7px;color:var(--ink)", children: [
-              jsxDEV("input", { type: "checkbox", id: "selectAll", onchange: "toggleAll(this)" }),
-              "Select all (filtered)"
-            ] }),
-            jsxDEV("span", { id: "selCount", class: "pm-meta" }),
-            jsxDEV("span", { class: "pm-spacer" }),
-            jsxDEV("button", { type: "button", class: "btn btn-sm", id: "bulkApprove", onclick: "bulk('approve')", style: "display:none", children: "Approve selected" }),
-            jsxDEV("button", { type: "button", class: "btn btn-sm", id: "bulkReject", onclick: "bulk('reject')", style: "display:none", children: "Reject selected" }),
-            jsxDEV("button", { type: "button", class: "btn btn-sm btn-danger", onclick: "bulk('delete')", children: "Delete selected" })
-          ] }),
-          jsxDEV("div", { id: "posts", children: jsxDEV(Skeleton, { rows: 3 }) })
-        ]
-      }
-    )
-  ] }),
-  jsxDEV(Footer, { compact: true }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+  <PageHead eyebrow="Studio" title="Make the work" lede="Teach the brand once, then generate, review and ship. Everything this account has made lives below.">
+    <div class="pm-row" style="margin-top:18px">
+      <a class="btn btn-accent" href="#genCard">Generate posts</a>
+      <a class="btn" href="/queue">Review queue</a>
+      <a class="btn btn-quiet" href="/dashboard">See the ROI</a>
+      <a class="btn btn-quiet" href="#recurringCard">Recurring</a>
+    </div>
+  </PageHead>
+  <div class="pm-stack">
+    <div id="firstRunHero" class="st-hero" style="display:none">
+      <span class="pm-eyebrow" style="color:var(--accent-ink)">{"Start here \xB7 first run"}</span>
+      <h2>Set up your brand in 30 seconds</h2>
+      <p>{"Paste your website \u2014 we'll draft your brand, voice and audience for you."}</p>
+      <div class="pm-row" style="max-width:520px;gap:8px">
+        <input id="heroImportUrl" placeholder="https://yourbrand.com" style="flex:1;min-width:210px;margin:0" />
+        <button type="button" class="btn btn-accent" id="heroImportBtn" onclick="importSite(true)">Read my site</button>
+      </div>
+      <p id="heroImportNote" aria-live="polite" style="font-size:12.5px;color:var(--ink-3);margin:10px 0 0;min-height:1em" />
+      <p class="pm-row" style="margin:16px 0 0;gap:20px">
+        <a onclick="scrollToTeach()">{"or set it up manually \u2193"}</a>
+        <a id="heroDemoBtn" onclick="seedDemo(this)" style="color:var(--ink-3)">{"or load demo data \u2192"}</a>
+      </p>
+    </div>
+    <section id="activationChecklist" class="pm-panel pm-panel-tight" style="display:none">
+      <div class="pm-row" style="margin-bottom:11px">
+        <strong id="actTitle" style="font-size:13.5px;letter-spacing:-.01em">Getting started</strong>
+        <span class="pm-spacer" />
+        <span id="actCount" class="pm-meta">0 of 5 done</span>
+        <a data-act-dismiss class="pm-meta" style="cursor:pointer;color:var(--ink-3);margin-left:12px">Dismiss</a>
+      </div>
+      <div id="actPips" class="pm-pips" style="margin-bottom:12px" />
+      <div id="actSteps" class="pm-row" style="gap:7px" />
+      <p id="actNext" class="pm-note" style="margin:12px 0 0" />
+    </section>
+    <div class="st-grid">
+      <div class="pm-stack">
+        <Panel id="teachCard" title="Teach your brand" sub="Import it from your site, or write it yourself. Everything the generator says starts here.">
+          <div class="pm-inset" style="margin-bottom:16px">
+            <label>Import from your website</label>
+            <div class="pm-row" style="gap:8px">
+              <input id="importUrl" placeholder="https://yourbrand.com" style="flex:1;min-width:190px;margin:0" />
+              <button type="button" class="btn" id="importBtn" onclick="importSite()">Read my site</button>
+            </div>
+            <p id="importNote" class="pm-note" aria-live="polite" />
+          </div>
+          <form onsubmit="return saveBrand(this)">
+            <label for="f_name">Brand name</label>
+            <input id="f_name" name="name" required />
+            <label for="f_voice">Voice</label>
+            <input id="f_voice" name="voice" placeholder="warm, playful, no jargon" />
+            <label for="f_audience">Audience</label>
+            <input id="f_audience" name="audience" placeholder="Cairo cafe-goers 20-35" />
+            <label for="f_dont">A rule it must never break (DONT)</label>
+            <input id="f_dont" name="dont" placeholder="never discount below 10%" />
+            <div class="pm-row" style="margin-top:14px">
+              <button type="submit" class="btn btn-solid">Save brand</button>
+              <small id="brandLoaded" class="pill pill-ok" style="display:none">Brand loaded</small>
+            </div>
+          </form>
+        </Panel>
+        <Panel id="genCard" title="Generate posts" sub="On-brand drafts, in a batch, in seconds." actions={<small id="genHint" class="pill pill-accent" style="display:none">Generate your first batch</small>}>
+          <form onsubmit="return gen(this)">
+            <div class="pm-row" style="align-items:flex-end;gap:12px">
+              <div style="flex:1;min-width:150px">
+                <label>Platform</label>
+                <select name="platform">
+                  <option>instagram</option>
+                  <option>linkedin</option>
+                  <option>tiktok</option>
+                </select>
+              </div>
+              <div style="flex:2;min-width:200px">
+                <label>Goal</label>
+                <input name="goal" placeholder="drive foot traffic this weekend" />
+              </div>
+              <div style="width:104px">
+                <label>How many</label>
+                <input type="number" name="count" value="3" min="1" max="10" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-accent" id="genBtn" style="margin-top:14px">Generate</button>
+          </form>
+        </Panel>
+        <Panel id="repurposeCard" title="Repurpose" sub={"One idea \u2192 a tailored post for every channel."}>
+          <label>Paste an idea or post to repurpose</label>
+          <textarea id="rpSource" placeholder="e.g. Weekend sale on all coffee beans" />
+          <label style="display:block;margin-top:10px">Repurpose to</label>
+          <div id="rpPlatforms" class="pm-row" style="gap:14px;margin:8px 0 14px">
+            <label class="pm-row" style="gap:6px">
+              <input type="checkbox" value="instagram" checked />
+              {"instagram"}
+            </label>
+            <label class="pm-row" style="gap:6px">
+              <input type="checkbox" value="linkedin" checked />
+              {"linkedin"}
+            </label>
+            <label class="pm-row" style="gap:6px">
+              <input type="checkbox" value="tiktok" />
+              {"tiktok"}
+            </label>
+            <label class="pm-row" style="gap:6px">
+              <input type="checkbox" value="facebook" />
+              {"facebook"}
+            </label>
+            <label class="pm-row" style="gap:6px">
+              <input type="checkbox" value="x" />
+              {"x"}
+            </label>
+            <label class="pm-row" style="gap:6px">
+              <input type="checkbox" value="threads" />
+              {"threads"}
+            </label>
+          </div>
+          <button type="button" class="btn" id="rpBtn" onclick="repurpose()">Repurpose to selected</button>
+        </Panel>
+        <Panel id="recurringCard" title="Recurring content" sub={"Set it once \u2014 it drafts on a schedule and the drafts wait in your review list."}>
+          <div class="pm-row" style="align-items:flex-end;gap:10px;margin-bottom:14px">
+            <div>
+              <label>Platform</label>
+              <select id="recPlatform" style="width:auto;margin:0">
+                <option value="instagram">instagram</option>
+                <option value="linkedin">linkedin</option>
+                <option value="tiktok">tiktok</option>
+                <option value="facebook">facebook</option>
+                <option value="x">x</option>
+                <option value="threads">threads</option>
+                <option value="telegram">telegram</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:170px">
+              <label>Goal</label>
+              <input id="recGoal" placeholder="weekly promo" style="margin:0" />
+            </div>
+            <div>
+              <label>How many</label>
+              <input type="number" id="recCount" value="3" min="1" max="10" style="width:76px;margin:0" />
+            </div>
+            <div>
+              <label>Cadence</label>
+              <select id="recCadence" style="width:auto;margin:0">
+                <option value="weekly">weekly</option>
+                <option value="daily">daily</option>
+              </select>
+            </div>
+            <button type="button" class="btn" id="recBtn" onclick="addRecurring()">Schedule</button>
+          </div>
+          <div id="recurringList"><Skeleton rows={2} /></div>
+        </Panel>
+      </div>
+      <div class="st-rail">
+        <Panel title="Brand" sub="Switch the brand everything on this page is about.">
+          <h3 id="activeBrandName" style="font-size:20px;letter-spacing:-.024em;margin:2px 0 12px">{"\u2014"}</h3>
+          <div class="pm-row">
+            <select id="brandSwitcher" onchange="switchBrand(this)" style="flex:1;min-width:150px;margin:0" />
+            <button type="button" class="btn btn-sm" onclick="newBrand()">{"\uFF0B New brand"}</button>
+          </div>
+        </Panel>
+        <Panel title="Brand Brain" sub="Everything your marketing knows about this brand.">
+          <div id="facts"><Skeleton rows={2} /></div>
+          <hr class="pm-rule" />
+          <div class="pm-row" style="align-items:flex-end;gap:8px">
+            <div>
+              <label>Kind</label>
+              <select id="factKind" style="width:auto;margin:0">
+                <option value="voice">voice</option>
+                <option value="audience">audience</option>
+                <option value="offer">offer</option>
+                <option value="do">do</option>
+                <option value="dont">dont</option>
+                <option value="sample">sample</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:140px">
+              <label>Content</label>
+              <input id="factContent" placeholder="add something to the brain" style="margin:0" />
+            </div>
+            <button type="button" class="btn btn-sm" onclick="addFact()">Add</button>
+          </div>
+        </Panel>
+        <Panel title="Autonomy" sub="How much rope the system gets before something goes out.">
+          <label class="pm-row" style="gap:10px;font-size:14px;color:var(--ink)">
+            <input type="checkbox" id="approvalToggle" onchange="saveApproval(this)" />
+            {"Require my approval before posts go out"}
+          </label>
+          <div id="policyBox" style="display:none">
+            <hr class="pm-rule" />
+            <label>How many approvals a post needs</label>
+            <select id="approvalsRequired" onchange="savePolicy()" style="margin:6px 0 12px">
+              <option value="1">{"1 \u2014 one approver signs off"}</option>
+              <option value="2">{"2 \u2014 two different people must sign off"}</option>
+            </select>
+            <label class="pm-row" style="gap:10px;font-size:14px;color:var(--ink)">
+              <input type="checkbox" id="allowSelfApprove" onchange="savePolicy()" />
+              {"Let people approve their own posts"}
+            </label>
+            <p class="pm-note">Turn this off and whoever submitted a post cannot be the one who approves it.</p>
+          </div>
+        </Panel>
+      </div>
+    </div>
+    <Panel title="Review & export" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<a class="btn btn-sm" href="/api/studio/export">Export approved as CSV</a>}>
+      <div class="pm-row" style="align-items:flex-end;gap:10px;margin-bottom:12px">
+        <div>
+          <label>Status</label>
+          <select id="fltStatus" onchange="render()" style="width:auto;margin:0">
+            <option value="all">all statuses</option>
+            <option value="draft">draft</option>
+            <option value="pending_review">{"pending_review"}</option>
+            <option value="approved">approved</option>
+            <option value="rejected">rejected</option>
+            <option value="ready">ready</option>
+            <option value="scheduled">scheduled</option>
+            <option value="published">published</option>
+            <option value="failed">failed</option>
+          </select>
+        </div>
+        <div>
+          <label>Platform</label>
+          <select id="fltPlatform" onchange="render()" style="width:auto;margin:0">
+            <option value="all">all platforms</option>
+            <option value="instagram">instagram</option>
+            <option value="linkedin">linkedin</option>
+            <option value="tiktok">tiktok</option>
+            <option value="facebook">facebook</option>
+            <option value="x">x</option>
+            <option value="threads">threads</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:160px">
+          <label>Search</label>
+          <input id="fltSearch" placeholder="search post text" oninput="render()" style="margin:0" />
+        </div>
+      </div>
+      <div id="bulkBar" class="pm-inset" style="display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <label class="pm-row" style="gap:7px;color:var(--ink)">
+          <input type="checkbox" id="selectAll" onchange="toggleAll(this)" />
+          {"Select all (filtered)"}
+        </label>
+        <span id="selCount" class="pm-meta" />
+        <span class="pm-spacer" />
+        <button type="button" class="btn btn-sm" id="bulkApprove" onclick="bulk('approve')" style="display:none">Approve selected</button>
+        <button type="button" class="btn btn-sm" id="bulkReject" onclick="bulk('reject')" style="display:none">Reject selected</button>
+        <button type="button" class="btn btn-sm btn-danger" onclick="bulk('delete')">Delete selected</button>
+      </div>
+      <div id="posts"><Skeleton rows={3} /></div>
+    </Panel>
+  </div>
+  <Footer compact />
+  <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper (& < > " ') from src/ui/design.tsx, injected
       // once in <head>. Rows here are drawn client-side, so it is the whole defence.
       var activeBrandId=null;
@@ -1468,10 +1502,10 @@ export var AppShell = () => jsxDEV(Layout, { title: "Studio \u2014 PUSH Marketin
       // (loadQueueCount / loadNotifCount), so they work on every page that renders the
       // toolbar rather than only here.
       loadBrands(); loadFacts(); prefillBrand(); loadApproval(); loadRole(); loadMemberEmails(); load(); loadActivation(); prefillGen(); loadRecurring();
-    ` } })
-] });
-export var Dashboard = () => jsxDEV(Layout, { title: "ROI Dashboard \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/dashboard" }), children: [
-  jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Dashboard = () => <Layout title={"ROI Dashboard \u2014 PUSH Marketing System"} chrome={<TopNav current="/dashboard" />}>
+  <style dangerouslySetInnerHTML={{ __html: `
       /* The bottom line is the screen: one figure \u2014 ROI \u2014 dominates, on a solid raised
          feature surface (no gradient), with a proportional bar that proves money-in beat
          money-out and a considered grid of supporting figures deferring to it. This is
@@ -1484,123 +1518,138 @@ export var Dashboard = () => jsxDEV(Layout, { title: "ROI Dashboard \u2014 PUSH 
       .rrow:first-child{border-top:0}
       .rrow .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;align-items:end;margin-top:8px}
       .rrow input{margin:2px 0}
-    ` } }),
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Measurement",
-      title: "What the marketing made",
-      lede: "Money in, money out, per post and per channel. Everything here is a number you recorded or a number a channel reported \u2014 nothing is modelled."
-    }
-  ),
-  jsxDEV("div", { class: "pm-stack", children: [
-    jsxDEV("div", { id: "roiNudge", class: "pm-panel", style: "display:none", children: jsxDEV("p", { style: "margin:0", children: "No results recorded yet \u2014 publish a post, then record how it did. That's how the system proves ROI." }) }),
-    jsxDEV("section", { class: "pm-feature accent-top db-hero", children: jsxDEV("div", { class: "pm-feature-grid", children: [
-      jsxDEV("div", { class: "db-lead", children: [
-        jsxDEV("div", { class: "pm-figure", children: [
-          jsxDEV("span", { class: "lbl", children: "Return on spend" }),
-          jsxDEV("span", { class: "val", id: "k_roi", children: "\u2014" }),
-          jsxDEV("span", { class: "sub", id: "roiSub", children: "What every dollar of marketing spend brought back." })
-        ] }),
-        jsxDEV("div", { class: "pm-bar", style: "margin-top:20px", "aria-hidden": "true", children: [
-          jsxDEV("i", { class: "base", id: "barSpend", style: "width:0" }),
-          jsxDEV("i", { class: "gain", id: "barGain", style: "width:0" })
-        ] }),
-        jsxDEV("div", { class: "pm-bar-key", children: [
-          jsxDEV("span", { class: "k-spend", children: [
-            jsxDEV("span", { class: "dot base" }),
-            "Spend ",
-            jsxDEV("b", { id: "k_spend", children: "\u2014" })
-          ] }),
-          jsxDEV("span", { class: "k-gain", children: [
-            jsxDEV("span", { class: "dot gain" }),
-            "Revenue ",
-            jsxDEV("b", { id: "k_revenue", children: "\u2014" })
-          ] })
-        ] })
-      ] }),
-      jsxDEV("div", { class: "db-support", children: jsxDEV("div", { class: "pm-stats", children: [
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Profit" }),
-          jsxDEV("strong", { class: "v", id: "k_profit", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "ROAS" }),
-          jsxDEV("strong", { class: "v", id: "k_roas", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Interactions" }),
-          jsxDEV("strong", { class: "v", id: "k_interactions", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Engagement" }),
-          jsxDEV("strong", { class: "v", id: "k_engagement", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Published" }),
-          jsxDEV("strong", { class: "v", id: "k_published", children: "\u2014" })
-        ] })
-      ] }) })
-    ] }) }),
-    jsxDEV(Panel, { title: "Revenue vs spend over time", sub: "Every day in the last 30, money in against money out. The gold line is revenue; the dotted line is spend. Widening gold is widening profit \u2014 and it is drawn only from what you recorded.", children: jsxDEV("div", { id: "trendBox", class: "pm-spark", children: jsxDEV(Skeleton, { rows: 2 }) }) }),
-    jsxDEV(Panel, { title: "Per-post performance", sub: "Which posts actually made money. Sorted by revenue \u2014 the best is marked, and anything that lost money is called out.", children: jsxDEV("div", { class: "pm-scroll", children: jsxDEV("table", { class: "pm-tbl", children: [
-      jsxDEV("thead", { children: jsxDEV("tr", { children: [
-        jsxDEV("th", { children: "Post" }),
-        jsxDEV("th", { children: "Platform" }),
-        jsxDEV("th", { class: "num", children: "Spend" }),
-        jsxDEV("th", { class: "num", children: "Revenue" }),
-        jsxDEV("th", { class: "num", children: "ROI %" }),
-        jsxDEV("th", { class: "num", children: "ROAS" }),
-        jsxDEV("th", {})
-      ] }) }),
-      jsxDEV("tbody", { id: "byPostBody", children: jsxDEV(SkeletonRows, { cols: 7, rows: 3 }) })
-    ] }) }) }),
-    jsxDEV(Panel, { title: "By platform", sub: "Which channels return the most, in money.", children: jsxDEV("div", { class: "pm-scroll", children: jsxDEV("table", { class: "pm-tbl", children: [
-      jsxDEV("thead", { children: jsxDEV("tr", { children: [
-        jsxDEV("th", { children: "Platform" }),
-        jsxDEV("th", { class: "num", children: "Spend" }),
-        jsxDEV("th", { class: "num", children: "Revenue" }),
-        jsxDEV("th", { class: "num", children: "ROI %" }),
-        jsxDEV("th", { class: "num", children: "ROAS" })
-      ] }) }),
-      jsxDEV("tbody", { id: "byPlatformBody", children: jsxDEV(SkeletonRows, { cols: 5, rows: 3 }) })
-    ] }) }) }),
-    jsxDEV("section", { class: "pm-panel", children: [
-      jsxDEV("div", { class: "pm-hd", children: [
-        jsxDEV("div", { style: "flex:1;min-width:180px", children: [
-          jsxDEV("h2", { id: "audienceTitle", children: "Audience" }),
-          jsxDEV("p", { class: "pm-sub", children: "Enter your follower counts to track growth. When you connect a platform, this fills in automatically." })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", style: "min-width:150px", children: [
-          jsxDEV("span", { class: "k", children: "Total followers" }),
-          jsxDEV("strong", { class: "v", id: "audTotal", children: "\u2014" })
-        ] })
-      ] }),
-      jsxDEV("div", { id: "audienceList", children: jsxDEV(Skeleton, { rows: 2 }) }),
-      jsxDEV("hr", { class: "pm-rule" }),
-      jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:8px", children: [
-        jsxDEV("div", { children: [
-          jsxDEV("label", { children: "Platform" }),
-          jsxDEV("select", { id: "audPlatform", style: "width:auto;margin:0", children: [
-            jsxDEV("option", { value: "instagram", children: "instagram" }),
-            jsxDEV("option", { value: "linkedin", children: "linkedin" }),
-            jsxDEV("option", { value: "tiktok", children: "tiktok" }),
-            jsxDEV("option", { value: "facebook", children: "facebook" }),
-            jsxDEV("option", { value: "x", children: "x" }),
-            jsxDEV("option", { value: "threads", children: "threads" }),
-            jsxDEV("option", { value: "telegram", children: "telegram" })
-          ] })
-        ] }),
-        jsxDEV("div", { children: [
-          jsxDEV("label", { children: "Followers" }),
-          jsxDEV("input", { type: "number", min: "0", id: "audFollowers", style: "margin:0" })
-        ] }),
-        jsxDEV("button", { type: "button", class: "btn", onclick: "recordFollowers()", children: "Save" })
-      ] })
-    ] }),
-    jsxDEV(Panel, { title: "Record results per post", sub: "Enter the numbers each post brought in. (Auto-pulled from platform insights later.)", children: jsxDEV("div", { id: "postList", children: jsxDEV(Skeleton, { rows: 3 }) }) })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+  <PageHead eyebrow="Measurement" title="What the marketing made" lede={"Money in, money out, per post and per channel. Everything here is a number you recorded or a number a channel reported \u2014 nothing is modelled."} />
+  <div class="pm-stack">
+    <div id="roiNudge" class="pm-panel" style="display:none">
+      <p style="margin:0">
+        {"No results recorded yet \u2014 publish a post, then record how it did. That's how the system proves ROI."}
+      </p>
+    </div>
+    <section class="pm-feature accent-top db-hero">
+      <div class="pm-feature-grid">
+        <div class="db-lead">
+          <div class="pm-figure">
+            <span class="lbl">Return on spend</span>
+            <span class="val" id="k_roi">{"\u2014"}</span>
+            <span class="sub" id="roiSub">What every dollar of marketing spend brought back.</span>
+          </div>
+          <div class="pm-bar" style="margin-top:20px" aria-hidden="true">
+            <i class="base" id="barSpend" style="width:0" />
+            <i class="gain" id="barGain" style="width:0" />
+          </div>
+          <div class="pm-bar-key">
+            <span class="k-spend">
+              <span class="dot base" />
+              {"Spend "}
+              <b id="k_spend">{"\u2014"}</b>
+            </span>
+            <span class="k-gain">
+              <span class="dot gain" />
+              {"Revenue "}
+              <b id="k_revenue">{"\u2014"}</b>
+            </span>
+          </div>
+        </div>
+        <div class="db-support">
+          <div class="pm-stats">
+            <div class="pm-stat">
+              <span class="k">Profit</span>
+              <strong class="v" id="k_profit">{"\u2014"}</strong>
+            </div>
+            <div class="pm-stat">
+              <span class="k">ROAS</span>
+              <strong class="v" id="k_roas">{"\u2014"}</strong>
+            </div>
+            <div class="pm-stat">
+              <span class="k">Interactions</span>
+              <strong class="v" id="k_interactions">{"\u2014"}</strong>
+            </div>
+            <div class="pm-stat">
+              <span class="k">Engagement</span>
+              <strong class="v" id="k_engagement">{"\u2014"}</strong>
+            </div>
+            <div class="pm-stat">
+              <span class="k">Published</span>
+              <strong class="v" id="k_published">{"\u2014"}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <Panel title="Revenue vs spend over time" sub={"Every day in the last 30, money in against money out. The gold line is revenue; the dotted line is spend. Widening gold is widening profit \u2014 and it is drawn only from what you recorded."}><div id="trendBox" class="pm-spark"><Skeleton rows={2} /></div></Panel>
+    <Panel title="Per-post performance" sub={"Which posts actually made money. Sorted by revenue \u2014 the best is marked, and anything that lost money is called out."}>
+      <div class="pm-scroll">
+        <table class="pm-tbl">
+          <thead>
+            <tr>
+              <th>Post</th>
+              <th>Platform</th>
+              <th class="num">Spend</th>
+              <th class="num">Revenue</th>
+              <th class="num">ROI %</th>
+              <th class="num">ROAS</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody id="byPostBody"><SkeletonRows cols={7} rows={3} /></tbody>
+        </table>
+      </div>
+    </Panel>
+    <Panel title="By platform" sub="Which channels return the most, in money.">
+      <div class="pm-scroll">
+        <table class="pm-tbl">
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th class="num">Spend</th>
+              <th class="num">Revenue</th>
+              <th class="num">ROI %</th>
+              <th class="num">ROAS</th>
+            </tr>
+          </thead>
+          <tbody id="byPlatformBody"><SkeletonRows cols={5} rows={3} /></tbody>
+        </table>
+      </div>
+    </Panel>
+    <section class="pm-panel">
+      <div class="pm-hd">
+        <div style="flex:1;min-width:180px">
+          <h2 id="audienceTitle">Audience</h2>
+          <p class="pm-sub">
+            Enter your follower counts to track growth. When you connect a platform, this fills in automatically.
+          </p>
+        </div>
+        <div class="pm-stat" style="min-width:150px">
+          <span class="k">Total followers</span>
+          <strong class="v" id="audTotal">{"\u2014"}</strong>
+        </div>
+      </div>
+      <div id="audienceList"><Skeleton rows={2} /></div>
+      <hr class="pm-rule" />
+      <div class="pm-row" style="align-items:flex-end;gap:8px">
+        <div>
+          <label>Platform</label>
+          <select id="audPlatform" style="width:auto;margin:0">
+            <option value="instagram">instagram</option>
+            <option value="linkedin">linkedin</option>
+            <option value="tiktok">tiktok</option>
+            <option value="facebook">facebook</option>
+            <option value="x">x</option>
+            <option value="threads">threads</option>
+            <option value="telegram">telegram</option>
+          </select>
+        </div>
+        <div>
+          <label>Followers</label>
+          <input type="number" min="0" id="audFollowers" style="margin:0" />
+        </div>
+        <button type="button" class="btn" onclick="recordFollowers()">Save</button>
+      </div>
+    </section>
+    <Panel title="Record results per post" sub="Enter the numbers each post brought in. (Auto-pulled from platform insights later.)"><div id="postList"><Skeleton rows={3} /></div></Panel>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: `
       const money = c => '$'+(c/100).toFixed(2);
       const numOr0 = v => { const n=Number(v); return Number.isFinite(n)?n:0; };
       async function loadSummary(){
@@ -1811,10 +1860,10 @@ export var Dashboard = () => jsxDEV(Layout, { title: "ROI Dashboard \u2014 PUSH 
         await loadAudience();
       }
       loadSummary(); loadPosts(); loadByPost(); loadByPlatform(); loadTrend(); loadAudienceBrand(); loadAudience();
-    ` } })
-] });
-export var Calendar = () => jsxDEV(Layout, { title: "Content Calendar \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/calendar" }), children: [
-  jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Calendar = () => <Layout title={"Content Calendar \u2014 PUSH Marketing System"} chrome={<TopNav current="/calendar" />}>
+  <style dangerouslySetInnerHTML={{ __html: `
       .legend-dot{display:inline-block;width:10px;height:10px;border-radius:4px}
       .cal-legend{display:flex;gap:16px;align-items:center;font-size:12.5px;color:var(--ink-3);flex-wrap:wrap}
       .cal-legend span span{margin-right:6px}
@@ -1836,53 +1885,46 @@ export var Calendar = () => jsxDEV(Layout, { title: "Content Calendar \u2014 PUS
       .cal-chip.retrying{outline:2px dashed #C05A2A;outline-offset:-2px}
       .cal-chip-link{text-decoration:none;display:block}
       .cal-month{margin:0;min-width:186px;text-align:center;font-variant-numeric:tabular-nums}
-    ` } }),
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Calendar",
-      title: "What goes out, and when",
-      lede: "Every scheduled and published post on one month grid. A post the publisher gave up on is marked, and links straight to the fix."
-    }
-  ),
-  jsxDEV("section", { class: "pm-panel", children: [
-    jsxDEV("div", { class: "pm-hd", style: "align-items:center", children: [
-      jsxDEV("div", { class: "pm-row", style: "gap:8px", children: [
-        jsxDEV("button", { type: "button", class: "btn btn-sm", id: "prevMonth", "aria-label": "Previous month", children: "\u2039" }),
-        jsxDEV("h2", { id: "monthLabel", class: "cal-month", children: "\u2014" }),
-        jsxDEV("button", { type: "button", class: "btn btn-sm", id: "nextMonth", "aria-label": "Next month", children: "\u203A" })
-      ] }),
-      jsxDEV("div", { class: "cal-legend", children: [
-        jsxDEV("span", { children: [
-          jsxDEV("span", { class: "legend-dot", style: "background:#E0A03C" }),
-          "scheduled"
-        ] }),
-        jsxDEV("span", { children: [
-          jsxDEV("span", { class: "legend-dot", style: "background:#2E9E5B" }),
-          "published"
-        ] }),
-        jsxDEV("span", { children: [
-          jsxDEV("span", { class: "legend-dot", style: "background:#C05A2A" }),
-          "failed"
-        ] })
-      ] })
-    ] }),
-    jsxDEV("div", { class: "cal-dow", children: [
-      jsxDEV("div", { children: "Sun" }),
-      jsxDEV("div", { children: "Mon" }),
-      jsxDEV("div", { children: "Tue" }),
-      jsxDEV("div", { children: "Wed" }),
-      jsxDEV("div", { children: "Thu" }),
-      jsxDEV("div", { children: "Fri" }),
-      jsxDEV("div", { children: "Sat" })
-    ] }),
-    jsxDEV("div", { id: "calGrid", class: "cal-grid" }),
-    jsxDEV("p", { id: "calEmpty", class: "pm-note", style: "display:none", children: [
-      "Nothing scheduled this month. ",
-      jsxDEV("a", { href: "/app", children: "Go to Studio" })
-    ] })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+  <PageHead eyebrow="Calendar" title="What goes out, and when" lede="Every scheduled and published post on one month grid. A post the publisher gave up on is marked, and links straight to the fix." />
+  <section class="pm-panel">
+    <div class="pm-hd" style="align-items:center">
+      <div class="pm-row" style="gap:8px">
+        <button type="button" class="btn btn-sm" id="prevMonth" aria-label="Previous month">{"\u2039"}</button>
+        <h2 id="monthLabel" class="cal-month">{"\u2014"}</h2>
+        <button type="button" class="btn btn-sm" id="nextMonth" aria-label="Next month">{"\u203A"}</button>
+      </div>
+      <div class="cal-legend">
+        <span>
+          <span class="legend-dot" style="background:#E0A03C" />
+          {"scheduled"}
+        </span>
+        <span>
+          <span class="legend-dot" style="background:#2E9E5B" />
+          {"published"}
+        </span>
+        <span>
+          <span class="legend-dot" style="background:#C05A2A" />
+          {"failed"}
+        </span>
+      </div>
+    </div>
+    <div class="cal-dow">
+      <div>Sun</div>
+      <div>Mon</div>
+      <div>Tue</div>
+      <div>Wed</div>
+      <div>Thu</div>
+      <div>Fri</div>
+      <div>Sat</div>
+    </div>
+    <div id="calGrid" class="cal-grid" />
+    <p id="calEmpty" class="pm-note" style="display:none">
+      {"Nothing scheduled this month. "}
+      <a href="/app">Go to Studio</a>
+    </p>
+  </section>
+  <script dangerouslySetInnerHTML={{ __html: `
       // esc() is the shared FULL escaper (& < > " ') from the design module, injected
       // once in <head>. It has to be the full one here: \`it.snippet\` goes into a
       // title="" ATTRIBUTE below, and in an attribute it is a bare QUOTE, not a tag,
@@ -1968,48 +2010,43 @@ export var Calendar = () => jsxDEV(Layout, { title: "Content Calendar \u2014 PUS
       document.getElementById('prevMonth').onclick=function(){ view.setMonth(view.getMonth()-1); render(); };
       document.getElementById('nextMonth').onclick=function(){ view.setMonth(view.getMonth()+1); render(); };
       render(); loadItems();
-    ` } })
-] });
-export var Team = () => jsxDEV(Layout, { title: "Team \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/team" }), children: [
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Team",
-      title: "Who can do what",
-      lede: "Everyone with access to this account, and the role that decides what the API will let them do."
-    }
-  ),
-  jsxDEV("div", { class: "pm-stack", children: [
-    jsxDEV(Panel, { title: "Members", sub: "viewer = read only \xB7 editor = create & edit \xB7 approver = approve & publish \xB7 admin = manage team", children: jsxDEV("div", { id: "members", children: jsxDEV(Skeleton, { rows: 3 }) }) }),
-    jsxDEV(Panel, { title: "Invite a teammate", sub: "Create an invite link and send it to your teammate.", children: [
-      jsxDEV("form", { onsubmit: "return invite(this)", children: jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:10px", children: [
-        jsxDEV("div", { style: "flex:2;min-width:200px", children: [
-          jsxDEV("label", { children: "Email" }),
-          jsxDEV("input", { type: "email", name: "email", required: true, style: "margin:2px 0" })
-        ] }),
-        jsxDEV("div", { style: "min-width:140px", children: [
-          jsxDEV("label", { children: "Role" }),
-          jsxDEV("select", { name: "role", style: "margin:2px 0", children: [
-            jsxDEV("option", { value: "viewer", children: "viewer" }),
-            jsxDEV("option", { value: "editor", children: "editor" }),
-            jsxDEV("option", { value: "approver", children: "approver" }),
-            jsxDEV("option", { value: "admin", children: "admin" })
-          ] })
-        ] }),
-        jsxDEV("button", { type: "submit", class: "btn btn-solid", id: "inviteBtn", children: "Create invite" })
-      ] }) }),
-      jsxDEV("div", { id: "inviteResult", style: "display:none", children: [
-        jsxDEV("hr", { class: "pm-rule" }),
-        jsxDEV("label", { children: "Invite link" }),
-        jsxDEV("div", { class: "pm-row", style: "gap:8px", children: [
-          jsxDEV("input", { id: "inviteLink", readonly: true, class: "mono", style: "flex:1;min-width:200px;margin:0" }),
-          jsxDEV("button", { type: "button", class: "btn", onclick: "copyInvite()", children: "Copy" })
-        ] }),
-        jsxDEV("p", { class: "pm-note", children: "Send this link to your teammate \u2014 it works once, expires in 7 days." })
-      ] })
-    ] })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Team = () => <Layout title={"Team \u2014 PUSH Marketing System"} chrome={<TopNav current="/team" />}>
+  <PageHead eyebrow="Team" title="Who can do what" lede="Everyone with access to this account, and the role that decides what the API will let them do." />
+  <div class="pm-stack">
+    <Panel title="Members" sub={"viewer = read only \xB7 editor = create & edit \xB7 approver = approve & publish \xB7 admin = manage team"}><div id="members"><Skeleton rows={3} /></div></Panel>
+    <Panel title="Invite a teammate" sub="Create an invite link and send it to your teammate.">
+      <form onsubmit="return invite(this)">
+        <div class="pm-row" style="align-items:flex-end;gap:10px">
+          <div style="flex:2;min-width:200px">
+            <label>Email</label>
+            <input type="email" name="email" required style="margin:2px 0" />
+          </div>
+          <div style="min-width:140px">
+            <label>Role</label>
+            <select name="role" style="margin:2px 0">
+              <option value="viewer">viewer</option>
+              <option value="editor">editor</option>
+              <option value="approver">approver</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-solid" id="inviteBtn">Create invite</button>
+        </div>
+      </form>
+      <div id="inviteResult" style="display:none">
+        <hr class="pm-rule" />
+        <label>Invite link</label>
+        <div class="pm-row" style="gap:8px">
+          <input id="inviteLink" readonly class="mono" style="flex:1;min-width:200px;margin:0" />
+          <button type="button" class="btn" onclick="copyInvite()">Copy</button>
+        </div>
+        <p class="pm-note">{"Send this link to your teammate \u2014 it works once, expires in 7 days."}</p>
+      </div>
+    </Panel>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper. No value is spliced into an inline handler
       // any more (see the delegated listener below), so the upgrade is safe.
       var ROLES=['viewer','editor','approver','admin'];
@@ -2072,16 +2109,11 @@ export var Team = () => jsxDEV(Layout, { title: "Team \u2014 PUSH Marketing Syst
         if(navigator.clipboard){ navigator.clipboard.writeText(el.value); } else { document.execCommand('copy'); }
       }
       loadMembers();
-    ` } })
-] });
-export var Settings = () => jsxDEV(Layout, { title: "Settings \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/settings" }), children: [
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Settings",
-      title: "How this account behaves",
-      lede: "Sign-in, plan, approval policy, branding and connected channels. Admin-only controls stay hidden until the API says you are one.",
-      children: jsxDEV(SecNav, { items: [
+    ` }} />
+</Layout>;
+export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing System"} chrome={<TopNav current="/settings" />}>
+  <PageHead eyebrow="Settings" title="How this account behaves" lede="Sign-in, plan, approval policy, branding and connected channels. Admin-only controls stay hidden until the API says you are one.">
+    <SecNav items={[
         { href: "#s-account", label: "Account" },
         { href: "#s-approvals", label: "Approvals" },
         { href: "#s-notifications", label: "Notifications" },
@@ -2090,214 +2122,232 @@ export var Settings = () => jsxDEV(Layout, { title: "Settings \u2014 PUSH Market
         { href: "#s-billing", label: "Plan & billing" },
         { href: "#s-clients", label: "Client-facing" },
         { href: "#s-danger", label: "Danger zone", danger: true }
-      ] })
-    }
-  ),
-  jsxDEV(Section, { id: "s-account", title: "Account & sign-in", sub: "Who you are on this account, and the password you get in with.", children: [
-    jsxDEV("div", { class: "card", children: [
-      jsxDEV("h2", { children: "Account" }),
-      jsxDEV("p", { class: "pm-sub", children: "Your account and sign-in." }),
-      jsxDEV("div", { id: "acctInfo", class: "pm-stats", style: "margin-top:14px", children: [
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Account" }),
-          jsxDEV("strong", { class: "v", id: "a_name", style: "font-size:17px", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Email" }),
-          jsxDEV("strong", { class: "v", id: "a_email", style: "font-size:17px", children: "\u2014" })
-        ] }),
-        jsxDEV("div", { class: "pm-stat", children: [
-          jsxDEV("span", { class: "k", children: "Your role" }),
-          jsxDEV("strong", { class: "v", id: "a_role", style: "font-size:17px", children: "\u2014" })
-        ] })
-      ] })
-    ] }),
-    jsxDEV("div", { class: "card", children: [
-      jsxDEV("h2", { children: "Change password" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Enter your current password, then a new one (at least 6 characters)." }),
-      jsxDEV("form", { onsubmit: "return changePw(this)", children: [
-        jsxDEV("label", { children: "Current password" }),
-        jsxDEV("input", { type: "password", name: "oldPassword", required: true }),
-        jsxDEV("label", { children: "New password" }),
-        jsxDEV("input", { type: "password", name: "newPassword", required: true, minlength: 6 }),
-        jsxDEV("button", { type: "submit", id: "pwBtn", children: "Update password" })
-      ] })
-    ] })
-  ] }),
-  jsxDEV(Section, { id: "s-approvals", title: "Approval policy & autonomy", sub: "What has to be signed off before it goes out, and how much money can move without a second pair of eyes. Admins and owners only.", children: [
-    jsxDEV("div", { id: "approvalCard", class: "card", style: "display:none", children: [
-      jsxDEV("h2", { children: "Approval policy" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Who has to sign off before a post can go out." }),
-      jsxDEV("label", { style: "font-size:13px;color:var(--ink-3)", children: "Approvals required" }),
-      jsxDEV("select", { id: "s_approvalsRequired", onchange: "saveApprovalPolicy()", style: "width:auto;margin:0 0 12px", children: [
-        jsxDEV("option", { value: "1", children: "1 \u2014 one approver signs off" }),
-        jsxDEV("option", { value: "2", children: "2 \u2014 two different people must sign off" })
-      ] }),
-      jsxDEV("label", { style: "display:flex;align-items:center;gap:10px;font-weight:600;margin:0", children: [
-        jsxDEV("input", { type: "checkbox", id: "s_allowSelfApprove", onchange: "saveApprovalPolicy()", style: "width:auto;margin:0" }),
-        "Let people approve their own posts"
-      ] }),
-      jsxDEV("p", { style: "font-size:12px;color:var(--ink-3);margin:6px 0 0", children: "Turn this off and whoever submitted a post cannot be the one who approves it. Rejecting your own post is always allowed." }),
-      jsxDEV("p", { id: "s_policyMsg", style: "font-size:12px;color:var(--accent-ink);margin:8px 0 0" })
-    ] }),
-    jsxDEV("div", { id: "budgetCard", class: "card", style: "display:none", children: [
-      jsxDEV("h2", { children: "Budget approval" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Campaign budgets above this amount need sign-off before they take effect. Until then the campaign keeps its current budget \u2014 the requested amount is never spent against." }),
-      jsxDEV("label", { style: "font-size:13px;color:var(--ink-3)", children: "Require approval above" }),
-      jsxDEV("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap", children: [
-        jsxDEV("span", { style: "font-size:18px;color:var(--ink-3)", children: "$" }),
-        jsxDEV(
-          "input",
-          {
-            id: "s_budgetThreshold",
-            type: "number",
-            min: "0",
-            step: "0.01",
-            placeholder: "0.00",
-            onchange: "saveBudgetThreshold()",
-            style: "max-width:180px;margin:0"
-          }
-        )
-      ] }),
-      jsxDEV("p", { style: "font-size:12px;color:var(--ink-3);margin:6px 0 0", children: [
-        "Leave at ",
-        jsxDEV("strong", { children: "0" }),
-        " to let anyone with edit access set any budget \u2014 this is the default and matches how the product has always behaved. Decreases never need approval."
-      ] }),
-      jsxDEV("p", { id: "s_budgetMsg", style: "font-size:12px;color:var(--accent-ink);margin:8px 0 0" })
-    ] })
-  ] }),
-  jsxDEV(Section, { id: "s-notifications", title: "Notifications", sub: "Yours alone. Nobody else on the account can change these for you.", children: jsxDEV("div", { class: "card", children: [
-    jsxDEV("h2", { children: "Notifications" }),
-    jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "These settings are yours alone \u2014 nobody else can change them for you." }),
-    jsxDEV("label", { style: "display:flex;align-items:center;gap:10px;font-weight:600;margin:0", children: [
-      jsxDEV("input", { type: "checkbox", id: "n_approvalDigest", onchange: "saveNotifyPrefs()", style: "width:auto;margin:0" }),
-      "Email me a daily summary when posts are waiting for my review"
-    ] }),
-    jsxDEV("p", { id: "n_prefMsg", style: "font-size:12px;color:var(--accent-ink);margin:8px 0 0" })
-  ] }) }),
-  jsxDEV(Section, { id: "s-clients", title: "What your clients see", sub: "The read-only link you hand a client, and the brand it wears. Admins and owners only.", children: [
-    jsxDEV("div", { id: "dashShareCard", class: "card", style: "display:none", children: [
-      jsxDEV("h2", { children: "Client dashboard" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Share a live, read-only link to your results \u2014 ROI, followers, per-platform, and top posts. Anyone with this link sees your live numbers, read-only. No login needed." }),
-      jsxDEV("div", { id: "dashNoLink", children: jsxDEV("button", { type: "button", id: "dashShareBtn", onclick: "createDashLink(this)", children: "Share a live link" }) }),
-      jsxDEV("div", { id: "dashHasLink", style: "display:none", children: [
-        jsxDEV("label", { style: "font-size:13px;color:var(--ink-3)", children: "Live link" }),
-        jsxDEV("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center", children: [
-          jsxDEV("input", { id: "dashUrl", readonly: true, onclick: "this.select()", style: "flex:1;min-width:240px;font-family:monospace;font-size:13px" }),
-          jsxDEV("button", { type: "button", onclick: "copyDashLink()", children: "Copy" }),
-          jsxDEV("a", { id: "dashOpen", href: "#", target: "_blank", rel: "noopener", children: jsxDEV("button", { type: "button", children: "Open" }) }),
-          jsxDEV("button", { type: "button", onclick: "revokeDashLink()", style: "background:var(--bad)", children: "Revoke" })
-        ] }),
-        jsxDEV("p", { style: "font-size:12px;color:var(--ink-3);margin:8px 0 0", children: "Revoking disables the link immediately." })
-      ] })
-    ] }),
-    jsxDEV("div", { id: "wlCard", class: "card", style: "display:none", children: [
-      jsxDEV("h2", { children: "White-label (your brand)" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Your clients will see this brand on shared dashboards & reports instead of PUSH. Leave the name blank to keep the default PUSH branding." }),
-      jsxDEV("form", { onsubmit: "return saveWhiteLabel(this)", children: [
-        jsxDEV("label", { children: "Brand name" }),
-        jsxDEV("input", { name: "brand_name", id: "wl_name", maxlength: 60, placeholder: "e.g. Acme Agency" }),
-        jsxDEV("label", { children: "Accent color" }),
-        jsxDEV("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap", children: [
-          jsxDEV("input", { type: "color", id: "wl_accent_picker", value: "var(--ink)", onchange: "document.getElementById('wl_accent').value=this.value", style: "width:52px;height:38px;padding:2px" }),
-          jsxDEV("input", { name: "accent", id: "wl_accent", placeholder: "var(--ink)", style: "max-width:140px;font-family:monospace", oninput: "if(/^#[0-9a-fA-F]{6}$/.test(this.value)) document.getElementById('wl_accent_picker').value=this.value" })
-        ] }),
-        jsxDEV("button", { type: "submit", id: "wlBtn", style: "margin-top:12px", children: "Save branding" })
-      ] }),
-      jsxDEV("div", { style: "border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px", children: [
-        jsxDEV("h3", { style: "margin:0 0 4px", children: "Logo" }),
-        jsxDEV("p", { style: "margin:0 0 10px;font-size:13px;color:var(--ink-3)", children: "Shown on your clients' shared pages. Image up to 1MB." }),
-        jsxDEV("div", { id: "wl_logo_current", style: "display:none;margin-bottom:10px", children: [
-          jsxDEV("img", { id: "wl_logo_img", alt: "Current logo", style: "max-height:44px;max-width:200px;background:#f4f2ee;border-radius:8px;padding:4px" }),
-          " ",
-          jsxDEV("button", { type: "button", onclick: "removeWlLogo()", style: "background:var(--bad);vertical-align:middle", children: "Remove" })
-        ] }),
-        jsxDEV("form", { onsubmit: "return uploadWlLogo(this)", children: [
-          jsxDEV("input", { type: "file", name: "logo", accept: "image/*", required: true }),
-          jsxDEV("button", { type: "submit", id: "wlLogoBtn", children: "Upload logo" })
-        ] })
-      ] })
-    ] })
-  ] }),
-  jsxDEV(Section, { id: "s-channels", title: "Connected channels", sub: "Where this account can actually publish. Until something is connected, publishing writes a placeholder instead of a post.", children: jsxDEV("div", { class: "card", children: [
-    jsxDEV("h2", { children: "Connected channels" }),
-    jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Connect a channel to publish for real. Once connected, publishing a Telegram post sends it for real. Other platforms are coming (they need each platform's API approval)." }),
-    jsxDEV("div", { id: "connList", children: jsxDEV(Skeleton, { rows: 2 }) }),
-    jsxDEV("div", { style: "border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px", children: [
-      jsxDEV("h3", { style: "margin:0 0 4px", children: "Connect Telegram" }),
-      jsxDEV("p", { style: "margin:0 0 10px;font-size:13px;color:var(--ink-3)", children: "Create a bot with @BotFather, add it to your channel as admin, and use the channel @username or numeric chat id." }),
-      jsxDEV("form", { onsubmit: "return connectTelegram(this)", children: [
-        jsxDEV("label", { children: "Bot token" }),
-        jsxDEV("input", { name: "botToken", required: true, placeholder: "123456:ABC-DEF..." }),
-        jsxDEV("label", { children: "Channel / chat id" }),
-        jsxDEV("input", { name: "chatId", required: true, placeholder: "@mychannel or -1001234567890" }),
-        jsxDEV("button", { type: "submit", id: "tgBtn", children: "Connect" })
-      ] })
-    ] }),
-    jsxDEV("div", { style: "border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px", children: [
-      jsxDEV("h3", { style: "margin:0 0 4px", children: "Connect Scroll" }),
-      jsxDEV("p", { style: "margin:0 0 10px;font-size:13px;color:var(--ink-3)", children: "Push promos into your Scroll shopping feed (pending review). Needs a video generator to be configured before it can auto-post." }),
-      jsxDEV("form", { onsubmit: "return connectScroll(this)", children: [
-        jsxDEV("label", { children: "Ingest URL" }),
-        jsxDEV("input", { name: "ingestUrl", required: true, placeholder: "https://scroll-feed.example.com/api/ingest" }),
-        jsxDEV("label", { children: "Ingest key" }),
-        jsxDEV("input", { name: "ingestKey", required: true, placeholder: "your Scroll ingest key" }),
-        jsxDEV("label", { children: "Merchant handle (optional)" }),
-        jsxDEV("input", { name: "merchantHandle", placeholder: "@yourbrand" }),
-        jsxDEV("button", { type: "submit", id: "scrBtn", children: "Connect" })
-      ] })
-    ] })
-  ] }) }),
-  jsxDEV(Section, { id: "s-brands", title: "Brands", sub: "Every brand this account runs, and the sample data you can explore the product with.", children: [
-    jsxDEV("div", { class: "card", children: [
-      jsxDEV("h2", { children: "Your brands" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Deleting a brand also removes its posts and their recorded results. This cannot be undone." }),
-      jsxDEV("div", { id: "brandList", children: jsxDEV(Skeleton, { rows: 2 }) })
-    ] }),
-    jsxDEV("div", { id: "demoCard", class: "card", style: "display:none", children: [
-      jsxDEV("h2", { children: "Explore with demo data" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Adds a sample brand + posts + results so you can explore the product. Great for a quick tour or a demo." }),
-      jsxDEV("button", { type: "button", id: "demoBtn", onclick: "seedDemo(this)", children: "Load demo data" })
-    ] })
-  ] }),
-  jsxDEV(Section, { id: "s-billing", title: "Plan & billing", sub: "What you are on, what you have used this month, and what the next tier lifts.", children: jsxDEV("div", { class: "card", children: [
-    jsxDEV("h2", { children: "Plan & billing" }),
-    jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Your subscription and monthly usage." }),
-    jsxDEV("div", { id: "billingBanner" }),
-    jsxDEV("div", { id: "billingBox", style: "display:grid;gap:14px", children: [
-      jsxDEV("div", { children: [
-        jsxDEV("span", { style: "color:var(--ink-3)", children: "Current plan:" }),
-        " ",
-        jsxDEV("strong", { id: "b_plan", children: "\u2014" }),
-        " ",
-        jsxDEV("span", { id: "b_status", class: "pill", style: "display:none" })
-      ] }),
-      jsxDEV("div", { id: "usageMeters", class: "pm-usage", children: jsxDEV(Skeleton, { rows: 2 }) })
-    ] }),
-    jsxDEV("div", { id: "billingActions", class: "pm-row", style: "margin-top:14px", children: [
-      jsxDEV("button", { type: "button", id: "manageBtn", onclick: "openPortal()", style: "display:none", children: "Manage subscription" }),
-      jsxDEV("span", { id: "billingNote", class: "pm-note", style: "display:none", children: "Billing isn't enabled on this workspace yet." })
-    ] }),
-    jsxDEV("div", { id: "upgradeWrap", style: "display:none;margin-top:4px", children: [
-      jsxDEV("hr", { class: "pm-rule" }),
-      jsxDEV("h3", { style: "margin:0 0 4px", children: "Upgrade" }),
-      jsxDEV("p", { style: "margin:0 0 10px;font-size:13px;color:var(--ink-3)", children: "Move to a higher tier \u2014 you'll go to secure checkout." }),
-      jsxDEV("div", { id: "planCards", style: "display:grid;gap:10px", children: jsxDEV(Skeleton, { rows: 2 }) })
-    ] })
-  ] }) }),
-  jsxDEV(Section, { id: "s-danger", title: "Danger zone", sub: "Permanent, immediate, and not undoable. Owners only.", danger: true, children: jsxDEV("div", { id: "dangerZone", class: "card", style: "display:none;box-shadow:var(--spec),inset 0 0 0 1px var(--bad);background:var(--bad-wash)", children: [
-    jsxDEV("h2", { style: "color:var(--bad)", children: "Delete this account" }),
-    jsxDEV("p", { style: "margin-top:6px;color:var(--ink-2)", children: "Deleting your account permanently removes every brand, post, result, and teammate. This cannot be undone." }),
-    jsxDEV("p", { style: "font-size:14px;color:var(--ink-2)", children: [
-      "To confirm, type your account name ",
-      jsxDEV("strong", { id: "dz_name", children: "\u2014" }),
-      " below."
-    ] }),
-    jsxDEV("input", { id: "dzConfirm", placeholder: "account name", style: "max-width:320px", oninput: "dzGate()" }),
-    jsxDEV("div", { children: jsxDEV("button", { type: "button", class: "btn btn-danger", id: "dzBtn", onclick: "deleteAccount()", disabled: true, children: "Delete account permanently" }) })
-  ] }) }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+      ]} />
+  </PageHead>
+  <Section id="s-account" title="Account & sign-in" sub="Who you are on this account, and the password you get in with.">
+    <div class="card">
+      <h2>Account</h2>
+      <p class="pm-sub">Your account and sign-in.</p>
+      <div id="acctInfo" class="pm-stats" style="margin-top:14px">
+        <div class="pm-stat">
+          <span class="k">Account</span>
+          <strong class="v" id="a_name" style="font-size:17px">{"\u2014"}</strong>
+        </div>
+        <div class="pm-stat">
+          <span class="k">Email</span>
+          <strong class="v" id="a_email" style="font-size:17px">{"\u2014"}</strong>
+        </div>
+        <div class="pm-stat">
+          <span class="k">Your role</span>
+          <strong class="v" id="a_role" style="font-size:17px">{"\u2014"}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Change password</h2>
+      <p style="margin-top:0;color:var(--ink-3)">Enter your current password, then a new one (at least 6 characters).</p>
+      <form onsubmit="return changePw(this)">
+        <label>Current password</label>
+        <input type="password" name="oldPassword" required />
+        <label>New password</label>
+        <input type="password" name="newPassword" required minlength={6} />
+        <button type="submit" id="pwBtn">Update password</button>
+      </form>
+    </div>
+  </Section>
+  <Section id="s-approvals" title="Approval policy & autonomy" sub="What has to be signed off before it goes out, and how much money can move without a second pair of eyes. Admins and owners only.">
+    <div id="approvalCard" class="card" style="display:none">
+      <h2>Approval policy</h2>
+      <p style="margin-top:0;color:var(--ink-3)">Who has to sign off before a post can go out.</p>
+      <label style="font-size:13px;color:var(--ink-3)">Approvals required</label>
+      <select id="s_approvalsRequired" onchange="saveApprovalPolicy()" style="width:auto;margin:0 0 12px">
+        <option value="1">{"1 \u2014 one approver signs off"}</option>
+        <option value="2">{"2 \u2014 two different people must sign off"}</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0">
+        <input type="checkbox" id="s_allowSelfApprove" onchange="saveApprovalPolicy()" style="width:auto;margin:0" />
+        {"Let people approve their own posts"}
+      </label>
+      <p style="font-size:12px;color:var(--ink-3);margin:6px 0 0">
+        Turn this off and whoever submitted a post cannot be the one who approves it. Rejecting your own post is always allowed.
+      </p>
+      <p id="s_policyMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
+    </div>
+    <div id="budgetCard" class="card" style="display:none">
+      <h2>Budget approval</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Campaign budgets above this amount need sign-off before they take effect. Until then the campaign keeps its current budget \u2014 the requested amount is never spent against."}
+      </p>
+      <label style="font-size:13px;color:var(--ink-3)">Require approval above</label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:18px;color:var(--ink-3)">{"$"}</span>
+        <input id="s_budgetThreshold" type="number" min="0" step="0.01" placeholder="0.00" onchange="saveBudgetThreshold()" style="max-width:180px;margin:0" />
+      </div>
+      <p style="font-size:12px;color:var(--ink-3);margin:6px 0 0">
+        {"Leave at "}
+        <strong>0</strong>
+        {" to let anyone with edit access set any budget \u2014 this is the default and matches how the product has always behaved. Decreases never need approval."}
+      </p>
+      <p id="s_budgetMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
+    </div>
+  </Section>
+  <Section id="s-notifications" title="Notifications" sub="Yours alone. Nobody else on the account can change these for you.">
+    <div class="card">
+      <h2>Notifications</h2>
+      <p style="margin-top:0;color:var(--ink-3)">{"These settings are yours alone \u2014 nobody else can change them for you."}</p>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0">
+        <input type="checkbox" id="n_approvalDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
+        {"Email me a daily summary when posts are waiting for my review"}
+      </label>
+      <p id="n_prefMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
+    </div>
+  </Section>
+  <Section id="s-clients" title="What your clients see" sub="The read-only link you hand a client, and the brand it wears. Admins and owners only.">
+    <div id="dashShareCard" class="card" style="display:none">
+      <h2>Client dashboard</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Share a live, read-only link to your results \u2014 ROI, followers, per-platform, and top posts. Anyone with this link sees your live numbers, read-only. No login needed."}
+      </p>
+      <div id="dashNoLink">
+        <button type="button" id="dashShareBtn" onclick="createDashLink(this)">Share a live link</button>
+      </div>
+      <div id="dashHasLink" style="display:none">
+        <label style="font-size:13px;color:var(--ink-3)">Live link</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="dashUrl" readonly onclick="this.select()" style="flex:1;min-width:240px;font-family:monospace;font-size:13px" />
+          <button type="button" onclick="copyDashLink()">Copy</button>
+          <a id="dashOpen" href="#" target="_blank" rel="noopener"><button type="button">Open</button></a>
+          <button type="button" onclick="revokeDashLink()" style="background:var(--bad)">Revoke</button>
+        </div>
+        <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">Revoking disables the link immediately.</p>
+      </div>
+    </div>
+    <div id="wlCard" class="card" style="display:none">
+      <h2>White-label (your brand)</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Your clients will see this brand on shared dashboards & reports instead of PUSH. Leave the name blank to keep the default PUSH branding."}
+      </p>
+      <form onsubmit="return saveWhiteLabel(this)">
+        <label>Brand name</label>
+        <input name="brand_name" id="wl_name" maxlength={60} placeholder="e.g. Acme Agency" />
+        <label>Accent color</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="color" id="wl_accent_picker" value="var(--ink)" onchange="document.getElementById('wl_accent').value=this.value" style="width:52px;height:38px;padding:2px" />
+          <input name="accent" id="wl_accent" placeholder="var(--ink)" style="max-width:140px;font-family:monospace" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)) document.getElementById('wl_accent_picker').value=this.value" />
+        </div>
+        <button type="submit" id="wlBtn" style="margin-top:12px">Save branding</button>
+      </form>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Logo</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">Shown on your clients' shared pages. Image up to 1MB.</p>
+        <div id="wl_logo_current" style="display:none;margin-bottom:10px">
+          <img id="wl_logo_img" alt="Current logo" style="max-height:44px;max-width:200px;background:#f4f2ee;border-radius:8px;padding:4px" />
+          {" "}
+          <button type="button" onclick="removeWlLogo()" style="background:var(--bad);vertical-align:middle">Remove</button>
+        </div>
+        <form onsubmit="return uploadWlLogo(this)">
+          <input type="file" name="logo" accept="image/*" required />
+          <button type="submit" id="wlLogoBtn">Upload logo</button>
+        </form>
+      </div>
+    </div>
+  </Section>
+  <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Until something is connected, publishing writes a placeholder instead of a post.">
+    <div class="card">
+      <h2>Connected channels</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        Connect a channel to publish for real. Once connected, publishing a Telegram post sends it for real. Other platforms are coming (they need each platform's API approval).
+      </p>
+      <div id="connList"><Skeleton rows={2} /></div>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect Telegram</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          {"Create a bot with @BotFather, add it to your channel as admin, and use the channel @username or numeric chat id."}
+        </p>
+        <form onsubmit="return connectTelegram(this)">
+          <label>Bot token</label>
+          <input name="botToken" required placeholder="123456:ABC-DEF..." />
+          <label>Channel / chat id</label>
+          <input name="chatId" required placeholder="@mychannel or -1001234567890" />
+          <button type="submit" id="tgBtn">Connect</button>
+        </form>
+      </div>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect Scroll</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          Push promos into your Scroll shopping feed (pending review). Needs a video generator to be configured before it can auto-post.
+        </p>
+        <form onsubmit="return connectScroll(this)">
+          <label>Ingest URL</label>
+          <input name="ingestUrl" required placeholder="https://scroll-feed.example.com/api/ingest" />
+          <label>Ingest key</label>
+          <input name="ingestKey" required placeholder="your Scroll ingest key" />
+          <label>Merchant handle (optional)</label>
+          <input name="merchantHandle" placeholder="@yourbrand" />
+          <button type="submit" id="scrBtn">Connect</button>
+        </form>
+      </div>
+    </div>
+  </Section>
+  <Section id="s-brands" title="Brands" sub="Every brand this account runs, and the sample data you can explore the product with.">
+    <div class="card">
+      <h2>Your brands</h2>
+      <p style="margin-top:0;color:var(--ink-3)">Deleting a brand also removes its posts and their recorded results. This cannot be undone.</p>
+      <div id="brandList"><Skeleton rows={2} /></div>
+    </div>
+    <div id="demoCard" class="card" style="display:none">
+      <h2>Explore with demo data</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Adds a sample brand + posts + results so you can explore the product. Great for a quick tour or a demo."}
+      </p>
+      <button type="button" id="demoBtn" onclick="seedDemo(this)">Load demo data</button>
+    </div>
+  </Section>
+  <Section id="s-billing" title="Plan & billing" sub="What you are on, what you have used this month, and what the next tier lifts.">
+    <div class="card">
+      <h2>{"Plan & billing"}</h2>
+      <p style="margin-top:0;color:var(--ink-3)">Your subscription and monthly usage.</p>
+      <div id="billingBanner" />
+      <div id="billingBox" style="display:grid;gap:14px">
+        <div>
+          <span style="color:var(--ink-3)">Current plan:</span>
+          {" "}
+          <strong id="b_plan">{"\u2014"}</strong>
+          {" "}
+          <span id="b_status" class="pill" style="display:none" />
+        </div>
+        <div id="usageMeters" class="pm-usage"><Skeleton rows={2} /></div>
+      </div>
+      <div id="billingActions" class="pm-row" style="margin-top:14px">
+        <button type="button" id="manageBtn" onclick="openPortal()" style="display:none">Manage subscription</button>
+        <span id="billingNote" class="pm-note" style="display:none">Billing isn't enabled on this workspace yet.</span>
+      </div>
+      <div id="upgradeWrap" style="display:none;margin-top:4px">
+        <hr class="pm-rule" />
+        <h3 style="margin:0 0 4px">Upgrade</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">{"Move to a higher tier \u2014 you'll go to secure checkout."}</p>
+        <div id="planCards" style="display:grid;gap:10px"><Skeleton rows={2} /></div>
+      </div>
+    </div>
+  </Section>
+  <Section id="s-danger" title="Danger zone" sub="Permanent, immediate, and not undoable. Owners only." danger>
+    <div id="dangerZone" class="card" style="display:none;box-shadow:var(--spec),inset 0 0 0 1px var(--bad);background:var(--bad-wash)">
+      <h2 style="color:var(--bad)">Delete this account</h2>
+      <p style="margin-top:6px;color:var(--ink-2)">
+        Deleting your account permanently removes every brand, post, result, and teammate. This cannot be undone.
+      </p>
+      <p style="font-size:14px;color:var(--ink-2)">
+        {"To confirm, type your account name "}
+        <strong id="dz_name">{"\u2014"}</strong>
+        {" below."}
+      </p>
+      <input id="dzConfirm" placeholder="account name" style="max-width:320px" oninput="dzGate()" />
+      <div>
+        <button type="button" class="btn btn-danger" id="dzBtn" onclick="deleteAccount()" disabled>Delete account permanently</button>
+      </div>
+    </div>
+  </Section>
+  <script dangerouslySetInnerHTML={{ __html: `
       // THE ESCAPER TRAP, AND HOW IT WAS CLOSED.
       //
       // This page deliberately shipped a '<'-only escaper, because its output was
@@ -2721,23 +2771,23 @@ export var Settings = () => jsxDEV(Layout, { title: "Settings \u2014 PUSH Market
         alert((await r.json()).error||'Could not delete account');
       }
       loadAccount(); loadBilling(); loadBrands(); loadConnections(); loadNotifyPrefs();
-    ` } })
-] });
-export var Join = () => jsxDEV(Layout, { title: "Join your team \u2014 PUSH Marketing System", children: [
-  jsxDEV("div", { class: "pm-panel", style: "max-width:420px;margin:clamp(40px,9vh,96px) auto", children: [
-    jsxDEV("span", { class: "pm-eyebrow", children: "Invitation" }),
-    jsxDEV("h2", { children: "Set your password to join" }),
-    jsxDEV("div", { id: "joinForm", children: [
-      jsxDEV("p", { class: "pm-sub", style: "margin-bottom:16px", children: "Choose a password to accept your invite." }),
-      jsxDEV("form", { onsubmit: "return accept(this)", children: [
-        jsxDEV("label", { for: "join-password", children: "Password" }),
-        jsxDEV("input", { id: "join-password", type: "password", name: "password", required: true, minlength: 6, placeholder: "at least 6 characters" }),
-        jsxDEV("button", { type: "submit", class: "btn btn-lg btn-accent", id: "joinBtn", style: "width:100%;margin-top:12px", children: "Join" })
-      ] })
-    ] }),
-    jsxDEV("div", { id: "joinInvalid", class: "pm-note", style: "display:none", children: "Invalid or missing invite link." })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Join = () => <Layout title={"Join your team \u2014 PUSH Marketing System"}>
+  <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
+    <span class="pm-eyebrow">Invitation</span>
+    <h2>Set your password to join</h2>
+    <div id="joinForm">
+      <p class="pm-sub" style="margin-bottom:16px">Choose a password to accept your invite.</p>
+      <form onsubmit="return accept(this)">
+        <label for="join-password">Password</label>
+        <input id="join-password" type="password" name="password" required minlength={6} placeholder="at least 6 characters" />
+        <button type="submit" class="btn btn-lg btn-accent" id="joinBtn" style="width:100%;margin-top:12px">Join</button>
+      </form>
+    </div>
+    <div id="joinInvalid" class="pm-note" style="display:none">Invalid or missing invite link.</div>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: `
       var token=new URLSearchParams(location.search).get('token');
       if(!token){
         document.getElementById('joinForm').style.display='none';
@@ -2753,27 +2803,29 @@ export var Join = () => jsxDEV(Layout, { title: "Join your team \u2014 PUSH Mark
           alert((await r.json()).error||'Could not accept invite');
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
-    ` } })
-] });
-export var Login = () => jsxDEV(Layout, { title: "Log in \u2014 PUSH Marketing System", children: [
-  jsxDEV("div", { class: "pm-panel", style: "max-width:420px;margin:clamp(40px,9vh,96px) auto", children: [
-    jsxDEV("span", { class: "pm-eyebrow", children: "Welcome back" }),
-    jsxDEV("h2", { children: "Log in to your marketing department" }),
-    jsxDEV("form", { method: "post", action: "/auth/login", onsubmit: "return doLogin(this)", children: [
-      jsxDEV("label", { for: "login-email", children: "Email" }),
-      jsxDEV("input", { id: "login-email", type: "email", name: "email", required: true, placeholder: "you@company.com" }),
-      jsxDEV("label", { for: "login-password", children: "Password" }),
-      jsxDEV("input", { id: "login-password", type: "password", name: "password", required: true }),
-      jsxDEV("p", { style: "margin:8px 0 0", children: jsxDEV("a", { href: "/forgot", style: "color:var(--accent-ink);font-weight:600;font-size:13px", children: "Forgot your password?" }) }),
-      jsxDEV("button", { type: "submit", class: "btn btn-lg btn-accent", id: "loginBtn", style: "width:100%;margin-top:14px", children: "Log in" })
-    ] }),
-    jsxDEV("p", { id: "loginErr", class: "pm-note", "aria-live": "polite", style: "color:var(--bad);display:none;margin-top:10px" }),
-    jsxDEV("p", { style: "margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)", children: [
-      "New here? ",
-      jsxDEV("a", { href: "/#start", style: "color:var(--accent-ink);font-weight:600", children: "Create an account" })
-    ] })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Login = () => <Layout title={"Log in \u2014 PUSH Marketing System"}>
+  <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
+    <span class="pm-eyebrow">Welcome back</span>
+    <h2>Log in to your marketing department</h2>
+    <form method="post" action="/auth/login" onsubmit="return doLogin(this)">
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" name="email" required placeholder="you@company.com" />
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" name="password" required />
+      <p style="margin:8px 0 0">
+        <a href="/forgot" style="color:var(--accent-ink);font-weight:600;font-size:13px">Forgot your password?</a>
+      </p>
+      <button type="submit" class="btn btn-lg btn-accent" id="loginBtn" style="width:100%;margin-top:14px">Log in</button>
+    </form>
+    <p id="loginErr" class="pm-note" aria-live="polite" style="color:var(--bad);display:none;margin-top:10px" />
+    <p style="margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)">
+      {"New here? "}
+      <a href="/#start" style="color:var(--accent-ink);font-weight:600">Create an account</a>
+    </p>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: `
       async function doLogin(f){ event.preventDefault();
         var err=document.getElementById('loginErr'); err.style.display='none'; err.textContent='';
         var btn=document.getElementById('loginBtn'); var label=btn.textContent;
@@ -2789,30 +2841,32 @@ export var Login = () => jsxDEV(Layout, { title: "Log in \u2014 PUSH Marketing S
         }catch(e){ err.textContent='Could not reach the server. Try again.'; err.style.display='block'; }
         finally{ btn.disabled=false; btn.textContent=label; }
         return false; }
-    ` } })
-] });
-export var Forgot = () => jsxDEV(Layout, { title: "Reset your password \u2014 PUSH Marketing System", children: [
-  jsxDEV("div", { class: "pm-panel", style: "max-width:420px;margin:clamp(40px,9vh,96px) auto", children: [
-    jsxDEV("span", { class: "pm-eyebrow", children: "Password reset" }),
-    jsxDEV("h2", { children: "Forgot your password?" }),
-    jsxDEV("div", { id: "fpForm", children: [
-      jsxDEV("p", { class: "pm-sub", style: "margin-bottom:16px", children: "Enter your email and we'll send you a link to set a new one." }),
-      jsxDEV("form", { onsubmit: "return requestReset(this)", children: [
-        jsxDEV("label", { for: "fp-email", children: "Email" }),
-        jsxDEV("input", { id: "fp-email", type: "email", name: "email", required: true, placeholder: "you@company.com" }),
-        jsxDEV("button", { type: "submit", class: "btn btn-lg btn-accent", id: "fpBtn", style: "width:100%;margin-top:12px", children: "Send reset link" })
-      ] }),
-      jsxDEV("p", { style: "margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)", children: [
-        "Remembered it? ",
-        jsxDEV("a", { href: "/login", style: "color:var(--accent-ink);font-weight:600", children: "Log in" })
-      ] })
-    ] }),
-    jsxDEV("div", { id: "fpDone", style: "display:none", children: [
-      jsxDEV("p", { class: "pm-sub", style: "margin-bottom:16px", children: "If that email has an account, we've sent a reset link \u2014 check your inbox. The link expires shortly, so use it soon." }),
-      jsxDEV("a", { class: "btn btn-lg", href: "/login", style: "width:100%", children: "Back to log in" })
-    ] })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Forgot = () => <Layout title={"Reset your password \u2014 PUSH Marketing System"}>
+  <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
+    <span class="pm-eyebrow">Password reset</span>
+    <h2>Forgot your password?</h2>
+    <div id="fpForm">
+      <p class="pm-sub" style="margin-bottom:16px">Enter your email and we'll send you a link to set a new one.</p>
+      <form onsubmit="return requestReset(this)">
+        <label for="fp-email">Email</label>
+        <input id="fp-email" type="email" name="email" required placeholder="you@company.com" />
+        <button type="submit" class="btn btn-lg btn-accent" id="fpBtn" style="width:100%;margin-top:12px">Send reset link</button>
+      </form>
+      <p style="margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)">
+        {"Remembered it? "}
+        <a href="/login" style="color:var(--accent-ink);font-weight:600">Log in</a>
+      </p>
+    </div>
+    <div id="fpDone" style="display:none">
+      <p class="pm-sub" style="margin-bottom:16px">
+        {"If that email has an account, we've sent a reset link \u2014 check your inbox. The link expires shortly, so use it soon."}
+      </p>
+      <a class="btn btn-lg" href="/login" style="width:100%">Back to log in</a>
+    </div>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: `
       async function requestReset(f){ event.preventDefault();
         var btn=document.getElementById('fpBtn'); btn.disabled=true; btn.textContent='Sending\u2026';
         var email=new FormData(f).get('email');
@@ -2826,34 +2880,36 @@ export var Forgot = () => jsxDEV(Layout, { title: "Reset your password \u2014 PU
         document.getElementById('fpForm').style.display='none';
         document.getElementById('fpDone').style.display='block';
         return false; }
-    ` } })
-] });
-export var Reset = () => jsxDEV(Layout, { title: "Set a new password \u2014 PUSH Marketing System", children: [
-  jsxDEV("div", { class: "pm-panel", style: "max-width:420px;margin:clamp(40px,9vh,96px) auto", children: [
-    jsxDEV("span", { class: "pm-eyebrow", children: "Password reset" }),
-    jsxDEV("h2", { children: "Set a new password" }),
-    jsxDEV("div", { id: "rsForm", children: [
-      jsxDEV("p", { class: "pm-sub", style: "margin-bottom:16px", children: "Choose a new password for your account." }),
-      jsxDEV("form", { onsubmit: "return submitReset(this)", children: [
-        jsxDEV("label", { for: "rs-password", children: "New password" }),
-        jsxDEV("input", { id: "rs-password", type: "password", name: "password", required: true, minlength: 6, placeholder: "at least 6 characters" }),
-        jsxDEV("label", { for: "rs-confirm", children: "Confirm password" }),
-        jsxDEV("input", { id: "rs-confirm", type: "password", name: "confirm", required: true, minlength: 6, placeholder: "re-enter it" }),
-        jsxDEV("p", { id: "rsErr", class: "pm-note", "aria-live": "polite", style: "color:var(--bad);display:none;margin-top:8px" }),
-        jsxDEV("button", { type: "submit", class: "btn btn-lg btn-accent", id: "rsBtn", style: "width:100%;margin-top:12px", children: "Set new password" })
-      ] })
-    ] }),
-    jsxDEV("div", { id: "rsDone", style: "display:none", children: [
-      jsxDEV("p", { class: "pm-sub", style: "margin-bottom:16px", children: "Your password is changed, and every other session was signed out. Log in with your new password." }),
-      jsxDEV("a", { class: "btn btn-lg btn-accent", href: "/login", style: "width:100%", children: "Go to log in" })
-    ] }),
-    jsxDEV("div", { id: "rsInvalid", class: "pm-note", style: "display:none", children: [
-      "This reset link is invalid or missing. ",
-      jsxDEV("a", { href: "/forgot", style: "color:var(--accent-ink);font-weight:600", children: "Request a new one" }),
-      "."
-    ] })
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Reset = () => <Layout title={"Set a new password \u2014 PUSH Marketing System"}>
+  <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
+    <span class="pm-eyebrow">Password reset</span>
+    <h2>Set a new password</h2>
+    <div id="rsForm">
+      <p class="pm-sub" style="margin-bottom:16px">Choose a new password for your account.</p>
+      <form onsubmit="return submitReset(this)">
+        <label for="rs-password">New password</label>
+        <input id="rs-password" type="password" name="password" required minlength={6} placeholder="at least 6 characters" />
+        <label for="rs-confirm">Confirm password</label>
+        <input id="rs-confirm" type="password" name="confirm" required minlength={6} placeholder="re-enter it" />
+        <p id="rsErr" class="pm-note" aria-live="polite" style="color:var(--bad);display:none;margin-top:8px" />
+        <button type="submit" class="btn btn-lg btn-accent" id="rsBtn" style="width:100%;margin-top:12px">Set new password</button>
+      </form>
+    </div>
+    <div id="rsDone" style="display:none">
+      <p class="pm-sub" style="margin-bottom:16px">
+        Your password is changed, and every other session was signed out. Log in with your new password.
+      </p>
+      <a class="btn btn-lg btn-accent" href="/login" style="width:100%">Go to log in</a>
+    </div>
+    <div id="rsInvalid" class="pm-note" style="display:none">
+      {"This reset link is invalid or missing. "}
+      <a href="/forgot" style="color:var(--accent-ink);font-weight:600">Request a new one</a>
+      {"."}
+    </div>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: `
       // The token is read from the URL and kept in a closure variable \u2014 it never touches
       // the markup. A missing token is a dead page, so say so instead of posting nothing.
       var token=new URLSearchParams(location.search).get('token');
@@ -2885,87 +2941,97 @@ export var Reset = () => jsxDEV(Layout, { title: "Set a new password \u2014 PUSH
         }catch(e){ err.textContent='Could not reach the server. Try again.'; err.style.display='block'; }
         finally{ btn.disabled=false; btn.textContent=label; }
         return false; }
-    ` } })
-] });
-export var Research = () => jsxDEV(Layout, { title: "Research \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/research" }), children: [
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Research",
-      title: "Know before you write",
-      lede: "Market reports, competitor teardowns, personas, benchmarks and a content strategy \u2014 every one grounded in a real source or in your own numbers.",
-      children: jsxDEV(SecNav, { items: [
+    ` }} />
+</Layout>;
+export var Research = () => <Layout title={"Research \u2014 PUSH Marketing System"} chrome={<TopNav current="/research" />}>
+  <PageHead eyebrow="Research" title="Know before you write" lede={"Market reports, competitor teardowns, personas, benchmarks and a content strategy \u2014 every one grounded in a real source or in your own numbers."}>
+    <SecNav items={[
         { href: "#r-market", label: "The market" },
         { href: "#r-buyer", label: "The buyer" },
         { href: "#r-plan", label: "The plan" },
         { href: "#r-library", label: "Saved reports" }
-      ] })
-    }
-  ),
-  jsxDEV(Section, { id: "r-market", title: "Understand the market", sub: "Where you are playing, who else is on the pitch, and how your own numbers compare. Every figure here is traced to a source you gave it.", children: [
-    jsxDEV("div", { class: "card", children: [
-      jsxDEV("h2", { children: "Market Report" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Give it a topic plus your own source links, and it writes a cited market report. Every figure is pulled from a real source and cited \u2014 nothing is invented." }),
-      jsxDEV("input", { id: "mktTopic", placeholder: "Topic \u2014 e.g. Cooking sprays in Saudi Arabia", style: "width:100%;margin:0 0 8px" }),
-      jsxDEV("textarea", { id: "mktUrls", placeholder: "Source URLs \u2014 one per line (reports, articles, data pages)", rows: 4, style: "width:100%;margin:0 0 8px" }),
-      jsxDEV("label", { style: "display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2);margin:0 0 8px", children: [
-        jsxDEV("input", { type: "checkbox", id: "mktSearch", style: "margin:0;width:auto" }),
-        " No links handy? Search the web instead"
-      ] }),
-      jsxDEV("button", { type: "button", id: "mktBtn", onclick: "buildMarket()", children: "Build market report" }),
-      jsxDEV("p", { id: "mktNote", style: "font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" }),
-      jsxDEV("p", { style: "font-size:12px;color:var(--ink-3);margin:10px 0 0", children: "Grounded & cited: every number links back to the source it came from. That's the credibility." }),
-      jsxDEV("div", { id: "marketReport" })
-    ] }),
-    jsxDEV("div", { class: "card", children: [
-      jsxDEV("h2", { children: "Competitor Insights" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Point it at a competitor's website. It reads the real page and produces a grounded teardown." }),
-      jsxDEV("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center", children: [
-        jsxDEV("input", { id: "compUrl", placeholder: "https://competitor.com", style: "flex:1;min-width:220px;margin:0" }),
-        jsxDEV("button", { type: "button", id: "compBtn", onclick: "analyze()", children: "Analyze competitor" })
-      ] }),
-      jsxDEV("p", { id: "compNote", style: "font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" }),
-      jsxDEV("p", { style: "font-size:12px;color:var(--ink-3);margin:10px 0 0", children: "Analysis is based on the competitor's public website \u2014 grounded, not guessed." }),
-      jsxDEV("div", { id: "compReport" })
-    ] }),
-    jsxDEV("div", { class: "card", children: [
-      jsxDEV("h2", { children: "Benchmarks" }),
-      jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Your REAL numbers (followers, ROI, ROAS, CTR from your own data) against industry norms." }),
-      jsxDEV("input", { id: "bmTopic", placeholder: "Industry / topic \u2014 e.g. Cooking sprays in Saudi Arabia", style: "width:100%;margin:0 0 8px" }),
-      jsxDEV("textarea", { id: "bmUrls", placeholder: "Industry source URLs \u2014 one per line (benchmark reports, articles with real figures)", rows: 3, style: "width:100%;margin:0 0 8px" }),
-      jsxDEV("button", { type: "button", id: "bmBtn", onclick: "buildBenchmark()", children: "Benchmark me" }),
-      jsxDEV("p", { id: "bmNote", style: "font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" }),
-      jsxDEV("p", { style: "font-size:12px;color:var(--bad);margin:10px 0 0", children: [
-        jsxDEV("strong", { children: "Add industry source URLs for grounded benchmarks;" }),
-        ' without sources, "typical" values are rough estimates, clearly flagged.'
-      ] }),
-      jsxDEV("div", { id: "benchmarkReport" })
-    ] })
-  ] }),
-  jsxDEV(Section, { id: "r-buyer", title: "Understand the buyer", sub: "Who you are writing for. Built from this brand's own Brain rather than from a generic template.", children: jsxDEV("div", { class: "card", children: [
-    jsxDEV("h2", { children: "Audience Personas" }),
-    jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Turns your brand's own Brain (audience, voice, offers) into 2-4 realistic buyer personas. Grounded in what you've told us about this brand \u2014 not generic guesses." }),
-    jsxDEV("textarea", { id: "perNotes", placeholder: "Optional notes \u2014 anything to steer the personas (e.g. focus on B2B caf\xE9 owners, or a new product line)", rows: 3, style: "width:100%;margin:0 0 8px" }),
-    jsxDEV("button", { type: "button", id: "perBtn", onclick: "buildPersonas()", children: "Generate personas" }),
-    jsxDEV("p", { id: "perNote", style: "font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" }),
-    jsxDEV("p", { style: "font-size:12px;color:var(--ink-3);margin:10px 0 0", children: "Uses your active brand's Brain \u2014 set it up under Brand for sharper personas." }),
-    jsxDEV("div", { id: "personasReport" })
-  ] }) }),
-  jsxDEV(Section, { id: "r-plan", title: "Turn it into a plan", sub: "The strategist above the generator: everything above, resolved into pillars, cadence and a calendar you can generate straight from.", children: jsxDEV("div", { class: "card", children: [
-    jsxDEV("h2", { children: "Content Strategy" }),
-    jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "The strategist above the generator. Turns your brand's Brain and its top ROI performers into a plan \u2014 positioning, content pillars, cadence, angles, and a starter calendar you can generate from." }),
-    jsxDEV("textarea", { id: "stratNotes", placeholder: "Optional notes / goals \u2014 anything to steer the strategy (e.g. push weekend brunch, launch a new product line)", rows: 3, style: "width:100%;margin:0 0 8px" }),
-    jsxDEV("button", { type: "button", id: "stratBtn", onclick: "buildStrategy()", children: "Build my strategy" }),
-    jsxDEV("p", { id: "stratNote", style: "font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" }),
-    jsxDEV("p", { style: "font-size:12px;color:var(--ink-3);margin:10px 0 0", children: "Grounded in your active brand's Brain and its real ROI winners \u2014 every calendar idea feeds straight into the post generator." }),
-    jsxDEV("div", { id: "strategyReport" })
-  ] }) }),
-  jsxDEV(Section, { id: "r-library", title: "Saved reports", sub: "Everything this account has already run. Open one, share it as a read-only link, or delete it.", children: jsxDEV("div", { class: "card", children: [
-    jsxDEV("h2", { children: "Saved reports" }),
-    jsxDEV("p", { style: "margin-top:0;color:var(--ink-3)", children: "Every teardown you've run." }),
-    jsxDEV("div", { id: "reportList", children: jsxDEV(Skeleton, { rows: 3 }) })
-  ] }) }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+      ]} />
+  </PageHead>
+  <Section id="r-market" title="Understand the market" sub="Where you are playing, who else is on the pitch, and how your own numbers compare. Every figure here is traced to a source you gave it.">
+    <div class="card">
+      <h2>Market Report</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Give it a topic plus your own source links, and it writes a cited market report. Every figure is pulled from a real source and cited \u2014 nothing is invented."}
+      </p>
+      <input id="mktTopic" placeholder={"Topic \u2014 e.g. Cooking sprays in Saudi Arabia"} style="width:100%;margin:0 0 8px" />
+      <textarea id="mktUrls" placeholder={"Source URLs \u2014 one per line (reports, articles, data pages)"} rows={4} style="width:100%;margin:0 0 8px" />
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2);margin:0 0 8px">
+        <input type="checkbox" id="mktSearch" style="margin:0;width:auto" />
+        {" No links handy? Search the web instead"}
+      </label>
+      <button type="button" id="mktBtn" onclick="buildMarket()">Build market report</button>
+      <p id="mktNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
+      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">
+        {"Grounded & cited: every number links back to the source it came from. That's the credibility."}
+      </p>
+      <div id="marketReport" />
+    </div>
+    <div class="card">
+      <h2>Competitor Insights</h2>
+      <p style="margin-top:0;color:var(--ink-3)">Point it at a competitor's website. It reads the real page and produces a grounded teardown.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="compUrl" placeholder="https://competitor.com" style="flex:1;min-width:220px;margin:0" />
+        <button type="button" id="compBtn" onclick="analyze()">Analyze competitor</button>
+      </div>
+      <p id="compNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
+      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">{"Analysis is based on the competitor's public website \u2014 grounded, not guessed."}</p>
+      <div id="compReport" />
+    </div>
+    <div class="card">
+      <h2>Benchmarks</h2>
+      <p style="margin-top:0;color:var(--ink-3)">Your REAL numbers (followers, ROI, ROAS, CTR from your own data) against industry norms.</p>
+      <input id="bmTopic" placeholder={"Industry / topic \u2014 e.g. Cooking sprays in Saudi Arabia"} style="width:100%;margin:0 0 8px" />
+      <textarea id="bmUrls" placeholder={"Industry source URLs \u2014 one per line (benchmark reports, articles with real figures)"} rows={3} style="width:100%;margin:0 0 8px" />
+      <button type="button" id="bmBtn" onclick="buildBenchmark()">Benchmark me</button>
+      <p id="bmNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
+      <p style="font-size:12px;color:var(--bad);margin:10px 0 0">
+        <strong>Add industry source URLs for grounded benchmarks;</strong>
+        {' without sources, "typical" values are rough estimates, clearly flagged.'}
+      </p>
+      <div id="benchmarkReport" />
+    </div>
+  </Section>
+  <Section id="r-buyer" title="Understand the buyer" sub="Who you are writing for. Built from this brand's own Brain rather than from a generic template.">
+    <div class="card">
+      <h2>Audience Personas</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Turns your brand's own Brain (audience, voice, offers) into 2-4 realistic buyer personas. Grounded in what you've told us about this brand \u2014 not generic guesses."}
+      </p>
+      <textarea id="perNotes" placeholder={"Optional notes \u2014 anything to steer the personas (e.g. focus on B2B caf\xE9 owners, or a new product line)"} rows={3} style="width:100%;margin:0 0 8px" />
+      <button type="button" id="perBtn" onclick="buildPersonas()">Generate personas</button>
+      <p id="perNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
+      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">{"Uses your active brand's Brain \u2014 set it up under Brand for sharper personas."}</p>
+      <div id="personasReport" />
+    </div>
+  </Section>
+  <Section id="r-plan" title="Turn it into a plan" sub="The strategist above the generator: everything above, resolved into pillars, cadence and a calendar you can generate straight from.">
+    <div class="card">
+      <h2>Content Strategy</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"The strategist above the generator. Turns your brand's Brain and its top ROI performers into a plan \u2014 positioning, content pillars, cadence, angles, and a starter calendar you can generate from."}
+      </p>
+      <textarea id="stratNotes" placeholder={"Optional notes / goals \u2014 anything to steer the strategy (e.g. push weekend brunch, launch a new product line)"} rows={3} style="width:100%;margin:0 0 8px" />
+      <button type="button" id="stratBtn" onclick="buildStrategy()">Build my strategy</button>
+      <p id="stratNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
+      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">
+        {"Grounded in your active brand's Brain and its real ROI winners \u2014 every calendar idea feeds straight into the post generator."}
+      </p>
+      <div id="strategyReport" />
+    </div>
+  </Section>
+  <Section id="r-library" title="Saved reports" sub="Everything this account has already run. Open one, share it as a read-only link, or delete it.">
+    <div class="card">
+      <h2>Saved reports</h2>
+      <p style="margin-top:0;color:var(--ink-3)">Every teardown you've run.</p>
+      <div id="reportList"><Skeleton rows={3} /></div>
+    </div>
+  </Section>
+  <script dangerouslySetInnerHTML={{ __html: `
       // THE ESCAPER TRAP, AND HOW IT WAS CLOSED \u2014 the same story as Settings.
       //
       // This page shipped a '<'-only escaper because esc(d.url) and report ids were
@@ -3272,67 +3338,62 @@ export var Research = () => jsxDEV(Layout, { title: "Research \u2014 PUSH Market
         await loadReports();
       }
       loadReports();
-    ` } })
-] });
-export var Campaigns = () => jsxDEV(Layout, { title: "Campaigns \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/campaigns" }), children: [
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Campaigns",
-      title: "Money, grouped",
-      lede: "Group posts into a campaign and watch its budget, goal and ROI in one place \u2014 including any budget change still waiting for sign-off."
-    }
-  ),
-  jsxDEV("div", { class: "pm-stack", children: [
-    jsxDEV(Panel, { title: "New campaign", sub: "Group posts into a campaign and track its budget, goal and ROI in one place.", children: jsxDEV("form", { onsubmit: "return createCampaign(this)", children: [
-      jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:10px", children: [
-        jsxDEV("div", { style: "flex:2;min-width:200px", children: [
-          jsxDEV("label", { children: "Name" }),
-          jsxDEV("input", { name: "name", required: true, placeholder: "e.g. Ramadan Launch", style: "margin:2px 0" })
-        ] }),
-        jsxDEV("div", { style: "flex:2;min-width:180px", children: [
-          jsxDEV("label", { children: "Goal" }),
-          jsxDEV("input", { name: "goal", placeholder: "e.g. awareness, sales", style: "margin:2px 0" })
-        ] }),
-        jsxDEV("div", { style: "flex:1;min-width:120px", children: [
-          jsxDEV("label", { children: "Budget ($)" }),
-          jsxDEV("input", { name: "budget", type: "number", min: "0", step: "0.01", placeholder: "0.00", style: "margin:2px 0" })
-        ] })
-      ] }),
-      jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:10px;margin-top:10px", children: [
-        jsxDEV("div", { style: "flex:1;min-width:150px", children: [
-          jsxDEV("label", { children: "Starts" }),
-          jsxDEV("input", { name: "starts", type: "date", style: "margin:2px 0" })
-        ] }),
-        jsxDEV("div", { style: "flex:1;min-width:150px", children: [
-          jsxDEV("label", { children: "Ends" }),
-          jsxDEV("input", { name: "ends", type: "date", style: "margin:2px 0" })
-        ] }),
-        jsxDEV("button", { type: "submit", class: "btn btn-solid", id: "createBtn", children: "Create campaign" })
-      ] })
-    ] }) }),
-    jsxDEV(Panel, { title: "Your campaigns", children: jsxDEV("div", { id: "campList", children: jsxDEV(Skeleton, { rows: 3 }) }) }),
-    jsxDEV(Panel, { id: "detailCard", style: "display:none", children: [
-      jsxDEV("div", { class: "pm-hd", style: "align-items:center", children: [
-        jsxDEV("h2", { id: "d_name", style: "flex:1;min-width:180px", children: "\u2014" }),
-        jsxDEV("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: "closeDetail()", children: "Close" })
-      ] }),
-      jsxDEV("p", { id: "d_meta", class: "pm-meta", style: "margin:0 0 14px" }),
-      jsxDEV("div", { id: "d_kpis", class: "pm-stats", style: "margin-bottom:14px" }),
-      jsxDEV("div", { id: "d_budgetwrap", style: "margin-bottom:16px" }),
-      jsxDEV("hr", { class: "pm-rule" }),
-      jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:8px", children: [
-        jsxDEV("div", { style: "flex:1;min-width:200px", children: [
-          jsxDEV("label", { children: "Assign a post" }),
-          jsxDEV("select", { id: "assignSelect", style: "margin:2px 0" })
-        ] }),
-        jsxDEV("button", { type: "button", class: "btn", onclick: "assignPost()", children: "Assign" })
-      ] }),
-      jsxDEV("h3", { style: "margin:18px 0 6px", children: "Posts in this campaign" }),
-      jsxDEV("div", { id: "d_posts" })
-    ] })
-  ] }),
-  jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Campaigns = () => <Layout title={"Campaigns \u2014 PUSH Marketing System"} chrome={<TopNav current="/campaigns" />}>
+  <PageHead eyebrow="Campaigns" title="Money, grouped" lede={"Group posts into a campaign and watch its budget, goal and ROI in one place \u2014 including any budget change still waiting for sign-off."} />
+  <div class="pm-stack">
+    <Panel title="New campaign" sub="Group posts into a campaign and track its budget, goal and ROI in one place.">
+      <form onsubmit="return createCampaign(this)">
+        <div class="pm-row" style="align-items:flex-end;gap:10px">
+          <div style="flex:2;min-width:200px">
+            <label>Name</label>
+            <input name="name" required placeholder="e.g. Ramadan Launch" style="margin:2px 0" />
+          </div>
+          <div style="flex:2;min-width:180px">
+            <label>Goal</label>
+            <input name="goal" placeholder="e.g. awareness, sales" style="margin:2px 0" />
+          </div>
+          <div style="flex:1;min-width:120px">
+            <label>{"Budget ($)"}</label>
+            <input name="budget" type="number" min="0" step="0.01" placeholder="0.00" style="margin:2px 0" />
+          </div>
+        </div>
+        <div class="pm-row" style="align-items:flex-end;gap:10px;margin-top:10px">
+          <div style="flex:1;min-width:150px">
+            <label>Starts</label>
+            <input name="starts" type="date" style="margin:2px 0" />
+          </div>
+          <div style="flex:1;min-width:150px">
+            <label>Ends</label>
+            <input name="ends" type="date" style="margin:2px 0" />
+          </div>
+          <button type="submit" class="btn btn-solid" id="createBtn">Create campaign</button>
+        </div>
+      </form>
+    </Panel>
+    <Panel title="Your campaigns"><div id="campList"><Skeleton rows={3} /></div></Panel>
+    <Panel id="detailCard" style="display:none">
+      <div class="pm-hd" style="align-items:center">
+        <h2 id="d_name" style="flex:1;min-width:180px">{"\u2014"}</h2>
+        <button type="button" class="btn btn-sm btn-quiet" onclick="closeDetail()">Close</button>
+      </div>
+      <p id="d_meta" class="pm-meta" style="margin:0 0 14px" />
+      <div id="d_kpis" class="pm-stats" style="margin-bottom:14px" />
+      <div id="d_budgetwrap" style="margin-bottom:16px" />
+      <hr class="pm-rule" />
+      <div class="pm-row" style="align-items:flex-end;gap:8px">
+        <div style="flex:1;min-width:200px">
+          <label>Assign a post</label>
+          <select id="assignSelect" style="margin:2px 0" />
+        </div>
+        <button type="button" class="btn" onclick="assignPost()">Assign</button>
+      </div>
+      <h3 style="margin:18px 0 6px">Posts in this campaign</h3>
+      <div id="d_posts" />
+    </Panel>
+  </div>
+  <style dangerouslySetInnerHTML={{ __html: `
       .cmp-card{border-top:1px solid var(--hairline-2);padding:16px 0;display:flex;gap:14px;
         justify-content:space-between;align-items:center;flex-wrap:wrap}
       .cmp-card:first-child{border-top:none}
@@ -3350,8 +3411,8 @@ export var Campaigns = () => jsxDEV(Layout, { title: "Campaigns \u2014 PUSH Mark
       .bbar > i.over{background:var(--bad)}
       .prow{border-top:1px solid var(--hairline-2);padding:11px 0;display:flex;gap:10px;
         justify-content:space-between;align-items:flex-start}
-    ` } }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+  <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper. Campaign names land in a quoted ATTRIBUTE
       // (the budget bar's title) as well as in text, where '<'-only is not escaping.
       var money=c=>'$'+((Number(c)||0)/100).toFixed(2);
@@ -3501,10 +3562,10 @@ export var Campaigns = () => jsxDEV(Layout, { title: "Campaigns \u2014 PUSH Mark
         await loadCampaigns();
       }
       loadCampaigns();
-    ` } })
-] });
-export var Queue = () => jsxDEV(Layout, { title: "Review queue \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/queue" }), children: [
-  jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Queue = () => <Layout title={"Review queue \u2014 PUSH Marketing System"} chrome={<TopNav current="/queue" />}>
+  <style dangerouslySetInnerHTML={{ __html: `
       /* THE FLAGSHIP: a review inbox a professional lives in. One decision per row.
          The post body is the hero \u2014 it gets the reading size and the room; the metadata
          that helps you decide sits in one quiet line above it, and the verdict lands
@@ -3546,44 +3607,19 @@ export var Queue = () => jsxDEV(Layout, { title: "Review queue \u2014 PUSH Marke
       .q-money .now{font-size:26px;font-weight:680;color:var(--accent-ink);letter-spacing:-.025em}
       .st-cmt{border-left:2px solid var(--hairline);padding:3px 0 3px 11px;margin:7px 0}
       .st-cmt.decision{border-left-color:var(--accent)}
-    ` } }),
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Review queue",
-      title: "What is waiting on you",
-      lede: "Longest-waiting first \u2014 whatever is holding someone up sits at the top. Posts and money, in one inbox."
-    }
-  ),
-  jsxDEV("div", { class: "pm-stack", children: [
-    jsxDEV(
-      Panel,
-      {
-        title: "Waiting for review",
-        sub: "Nothing here is live yet. Approve it and it moves on; reject it and the writer gets your note.",
-        actions: jsxDEV(Fragment, { children: [
-          jsxDEV("span", { id: "qCount", class: "pill pill-accent", style: "display:none" }),
-          jsxDEV("select", { id: "qBrand", onchange: "loadQueue()", style: "width:auto;margin:0", "aria-label": "Filter by brand", children: jsxDEV("option", { value: "", children: "all brands" }) })
-        ] }),
-        children: [
-          jsxDEV("div", { id: "queueList", children: jsxDEV(Skeleton, { rows: 3 }) }),
-          jsxDEV("p", { id: "qReadOnly", class: "pm-note", style: "display:none", children: "You have read-only access \u2014 an approver decides on these." })
-        ]
-      }
-    ),
-    jsxDEV(
-      Panel,
-      {
-        id: "budgetCard",
-        style: "display:none",
-        title: "Budget approvals",
-        sub: "Campaign budgets waiting for sign-off. The new amount is not being spent against until it is approved.",
-        actions: jsxDEV("span", { id: "bCount", class: "pm-meta" }),
-        children: jsxDEV("div", { id: "budgetList" })
-      }
-    )
-  ] }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+  <PageHead eyebrow="Review queue" title="What is waiting on you" lede={"Longest-waiting first \u2014 whatever is holding someone up sits at the top. Posts and money, in one inbox."} />
+  <div class="pm-stack">
+    <Panel title="Waiting for review" sub="Nothing here is live yet. Approve it and it moves on; reject it and the writer gets your note." actions={<>
+        <span id="qCount" class="pill pill-accent" style="display:none" />
+        <select id="qBrand" onchange="loadQueue()" style="width:auto;margin:0" aria-label="Filter by brand"><option value="">all brands</option></select>
+      </>}>
+      <div id="queueList"><Skeleton rows={3} /></div>
+      <p id="qReadOnly" class="pm-note" style="display:none">{"You have read-only access \u2014 an approver decides on these."}</p>
+    </Panel>
+    <Panel id="budgetCard" style="display:none" title="Budget approvals" sub="Campaign budgets waiting for sign-off. The new amount is not being spent against until it is approved." actions={<span id="bCount" class="pm-meta" />}><div id="budgetList" /></Panel>
+  </div>
+  <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper from src/ui/design.tsx. Every id here travels
       // in a data-* attribute, never an inline handler \u2014 that is what makes it safe.
       var __canReview=false;
@@ -3961,34 +3997,19 @@ export var Queue = () => jsxDEV(Layout, { title: "Review queue \u2014 PUSH Marke
         await loadQueue();
       }
       loadRole(); loadBrandList(); loadQueue();
-    ` } })
-] });
-export var Notifications = () => jsxDEV(Layout, { title: "Notifications \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, {}), children: [
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Notifications",
-      title: "What's happened",
-      lede: "Decisions on your posts, and anything waiting on you. These are yours alone \u2014 nobody else sees them."
-    }
-  ),
-  jsxDEV(
-    Panel,
-    {
-      title: "Your notifications",
-      sub: "Newest first. Every one links straight to the thing it is about.",
-      actions: jsxDEV(Fragment, { children: [
-        jsxDEV("span", { id: "nCount", class: "pm-meta" }),
-        jsxDEV("label", { class: "pm-row", style: "gap:7px;font-size:13px;color:var(--ink)", children: [
-          jsxDEV("input", { type: "checkbox", id: "nUnreadOnly", onchange: "loadNotifs()" }),
-          "Unread only"
-        ] }),
-        jsxDEV("button", { type: "button", class: "btn btn-sm", onclick: "markAll()", children: "Mark all read" })
-      ] }),
-      children: jsxDEV("div", { id: "notifList", children: jsxDEV(Skeleton, { rows: 3 }) })
-    }
-  ),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Notifications = () => <Layout title={"Notifications \u2014 PUSH Marketing System"} chrome={<TopNav />}>
+  <PageHead eyebrow="Notifications" title="What's happened" lede={"Decisions on your posts, and anything waiting on you. These are yours alone \u2014 nobody else sees them."} />
+  <Panel title="Your notifications" sub="Newest first. Every one links straight to the thing it is about." actions={<>
+      <span id="nCount" class="pm-meta" />
+      <label class="pm-row" style="gap:7px;font-size:13px;color:var(--ink)">
+        <input type="checkbox" id="nUnreadOnly" onchange="loadNotifs()" />
+        {"Unread only"}
+      </label>
+      <button type="button" class="btn btn-sm" onclick="markAll()">Mark all read</button>
+    </>}><div id="notifList"><Skeleton rows={3} /></div></Panel>
+  <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper \u2014 the whole defence for these client-drawn rows.
       var __notifs=[];
       // The empty state is a real statement ("nothing here"), so it must not be shown
@@ -4053,76 +4074,73 @@ export var Notifications = () => jsxDEV(Layout, { title: "Notifications \u2014 P
         await loadNotifs();
       }
       loadNotifs();
-    ` } })
-] });
-export var Audit = () => jsxDEV(Layout, { title: "Audit trail \u2014 PUSH Marketing System", chrome: jsxDEV(TopNav, { current: "/audit" }), children: [
-  jsxDEV(
-    PageHead,
-    {
-      eyebrow: "Audit trail",
-      title: "Who did what",
-      lede: "Every change to this account, newest first. Admins and owners only \u2014 the API refuses everyone else."
-    }
-  ),
-  jsxDEV("div", { id: "auditDenied", class: "pm-panel", style: "display:none", children: [
-    jsxDEV("h2", { children: "Admins only" }),
-    jsxDEV("p", { class: "pm-sub", children: "The trail names who did what across the whole account, so it is limited to admins and owners." })
-  ] }),
-  jsxDEV("div", { id: "auditBody", class: "pm-panel", style: "display:none", children: [
-    jsxDEV("div", { class: "pm-row", style: "align-items:flex-end;gap:10px;margin-bottom:14px", children: [
-      jsxDEV("div", { style: "flex:1;min-width:170px", children: [
-        jsxDEV("label", { children: "Action" }),
-        jsxDEV("input", { id: "fltAction", placeholder: "e.g. post.approved", oninput: "queueTrail()", style: "margin:0" })
-      ] }),
-      jsxDEV("div", { children: [
-        jsxDEV("label", { children: "Entity" }),
-        jsxDEV("select", { id: "fltEntityType", onchange: "loadTrail()", style: "width:auto;margin:0", children: [
-          jsxDEV("option", { value: "", children: "all entities" }),
-          jsxDEV("option", { value: "post", children: "post" }),
-          jsxDEV("option", { value: "brand", children: "brand" }),
-          jsxDEV("option", { value: "member", children: "member" }),
-          jsxDEV("option", { value: "account", children: "account" }),
-          jsxDEV("option", { value: "connection", children: "connection" }),
-          jsxDEV("option", { value: "billing", children: "billing" })
-        ] })
-      ] }),
-      jsxDEV("div", { children: [
-        jsxDEV("label", { children: "Actor" }),
-        jsxDEV("select", { id: "fltActor", onchange: "loadTrail()", style: "width:auto;margin:0", children: [
-          jsxDEV("option", { value: "", children: "anyone" }),
-          jsxDEV("option", { value: "human", children: "people" }),
-          jsxDEV("option", { value: "system", children: "system" })
-        ] })
-      ] }),
-      jsxDEV("div", { children: [
-        jsxDEV("label", { children: "Since" }),
-        jsxDEV("select", { id: "fltSince", onchange: "loadTrail()", style: "width:auto;margin:0", children: [
-          jsxDEV("option", { value: "0", children: "any time" }),
-          jsxDEV("option", { value: "1", children: "last 24 hours" }),
-          jsxDEV("option", { value: "7", children: "last 7 days" }),
-          jsxDEV("option", { value: "30", children: "last 30 days" })
-        ] })
-      ] })
-    ] }),
-    jsxDEV("div", { class: "pm-scroll", children: jsxDEV("table", { class: "pm-tbl atbl", children: [
-      jsxDEV("thead", { children: jsxDEV("tr", { children: [
-        jsxDEV("th", { children: "When" }),
-        jsxDEV("th", { children: "Who" }),
-        jsxDEV("th", { children: "Action" }),
-        jsxDEV("th", { children: "Entity" }),
-        jsxDEV("th", { children: "Summary" })
-      ] }) }),
-      jsxDEV("tbody", { id: "auditRows", children: jsxDEV(SkeletonRows, { cols: 5, rows: 4 }) })
-    ] }) }),
-    jsxDEV("p", { class: "pm-note", children: "Showing the most recent 200 entries that match these filters." })
-  ] }),
-  jsxDEV("style", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+</Layout>;
+export var Audit = () => <Layout title={"Audit trail \u2014 PUSH Marketing System"} chrome={<TopNav current="/audit" />}>
+  <PageHead eyebrow="Audit trail" title="Who did what" lede={"Every change to this account, newest first. Admins and owners only \u2014 the API refuses everyone else."} />
+  <div id="auditDenied" class="pm-panel" style="display:none">
+    <h2>Admins only</h2>
+    <p class="pm-sub">The trail names who did what across the whole account, so it is limited to admins and owners.</p>
+  </div>
+  <div id="auditBody" class="pm-panel" style="display:none">
+    <div class="pm-row" style="align-items:flex-end;gap:10px;margin-bottom:14px">
+      <div style="flex:1;min-width:170px">
+        <label>Action</label>
+        <input id="fltAction" placeholder="e.g. post.approved" oninput="queueTrail()" style="margin:0" />
+      </div>
+      <div>
+        <label>Entity</label>
+        <select id="fltEntityType" onchange="loadTrail()" style="width:auto;margin:0">
+          <option value="">all entities</option>
+          <option value="post">post</option>
+          <option value="brand">brand</option>
+          <option value="member">member</option>
+          <option value="account">account</option>
+          <option value="connection">connection</option>
+          <option value="billing">billing</option>
+        </select>
+      </div>
+      <div>
+        <label>Actor</label>
+        <select id="fltActor" onchange="loadTrail()" style="width:auto;margin:0">
+          <option value="">anyone</option>
+          <option value="human">people</option>
+          <option value="system">system</option>
+        </select>
+      </div>
+      <div>
+        <label>Since</label>
+        <select id="fltSince" onchange="loadTrail()" style="width:auto;margin:0">
+          <option value="0">any time</option>
+          <option value="1">last 24 hours</option>
+          <option value="7">last 7 days</option>
+          <option value="30">last 30 days</option>
+        </select>
+      </div>
+    </div>
+    <div class="pm-scroll">
+      <table class="pm-tbl atbl">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Who</th>
+            <th>Action</th>
+            <th>Entity</th>
+            <th>Summary</th>
+          </tr>
+        </thead>
+        <tbody id="auditRows"><SkeletonRows cols={5} rows={4} /></tbody>
+      </table>
+    </div>
+    <p class="pm-note">Showing the most recent 200 entries that match these filters.</p>
+  </div>
+  <style dangerouslySetInnerHTML={{ __html: `
       table.atbl td:first-child,table.atbl td:nth-child(3){font-family:var(--font-mono);font-size:12.5px}
       .sysbadge{display:inline-block;background:var(--glass-2);color:var(--ink-2);
         border-radius:var(--r-chip);font-size:11px;padding:2px 8px;font-weight:620;
         font-family:var(--font-mono);box-shadow:inset 0 0 0 1px var(--hairline-2)}
-    ` } }),
-  jsxDEV("script", { dangerouslySetInnerHTML: { __html: `
+    ` }} />
+  <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper. Summaries and actions are user-influenced.
       var __isAdmin=false;
       function whenLabel(ms){
@@ -4176,5 +4194,5 @@ export var Audit = () => jsxDEV(Layout, { title: "Audit trail \u2014 PUSH Market
         }).join('') || '<tr><td colspan="5" style="color:var(--ink-3)">Nothing recorded yet for these filters.</td></tr>';
       }
       loadRole();
-    ` } })
-] });
+    ` }} />
+</Layout>;

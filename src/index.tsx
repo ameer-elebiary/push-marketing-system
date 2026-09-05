@@ -1,6 +1,5 @@
 import type { AppEnv, Env } from "./types";
 import { Hono } from "hono";
-import { jsxDEV } from "hono/jsx/jsx-dev-runtime";
 import { requireAuth, requirePage } from "./auth/middleware";
 import { PLANS } from "./billing/plans";
 import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG } from "./brand/assets";
@@ -161,26 +160,26 @@ app.get("/favicon-32.png", () => asset(FAVICON_32_PNG, "image/png"));
 app.get("/favicon.ico", () => asset(FAVICON_32_PNG, "image/png"));
 app.get("/icon-180.png", () => asset(ICON_180_PNG, "image/png"));
 app.get("/og.png", () => asset(OG_PNG, "image/png"));
-app.get("/", (c) => c.html(jsxDEV(Landing, {})));
-app.get("/pricing", (c) => c.html(jsxDEV(Pricing, {})));
-app.get("/legal", (c) => c.html(jsxDEV(LegalIndex, {})));
-app.get("/terms", (c) => c.html(jsxDEV(Terms, {})));
-app.get("/privacy", (c) => c.html(jsxDEV(Privacy, {})));
-app.get("/dpa", (c) => c.html(jsxDEV(Dpa, {})));
-app.get("/app", requirePage, (c) => c.html(jsxDEV(AppShell, {})));
-app.get("/dashboard", requirePage, (c) => c.html(jsxDEV(Dashboard, {})));
-app.get("/calendar", requirePage, (c) => c.html(jsxDEV(Calendar, {})));
-app.get("/campaigns", requirePage, (c) => c.html(jsxDEV(Campaigns, {})));
-app.get("/queue", requirePage, (c) => c.html(jsxDEV(Queue, {})));
-app.get("/notifications", requirePage, (c) => c.html(jsxDEV(Notifications, {})));
-app.get("/team", requirePage, (c) => c.html(jsxDEV(Team, {})));
-app.get("/audit", requirePage, (c) => c.html(jsxDEV(Audit, {})));
-app.get("/research", requirePage, (c) => c.html(jsxDEV(Research, {})));
-app.get("/settings", requirePage, (c) => c.html(jsxDEV(Settings, {})));
-app.get("/join", (c) => c.html(jsxDEV(Join, {})));
-app.get("/login", (c) => c.html(jsxDEV(Login, {})));
-app.get("/forgot", (c) => c.html(jsxDEV(Forgot, {})));
-app.get("/reset", (c) => c.html(jsxDEV(Reset, {})));
+app.get("/", (c) => c.html(<Landing />));
+app.get("/pricing", (c) => c.html(<Pricing />));
+app.get("/legal", (c) => c.html(<LegalIndex />));
+app.get("/terms", (c) => c.html(<Terms />));
+app.get("/privacy", (c) => c.html(<Privacy />));
+app.get("/dpa", (c) => c.html(<Dpa />));
+app.get("/app", requirePage, (c) => c.html(<AppShell />));
+app.get("/dashboard", requirePage, (c) => c.html(<Dashboard />));
+app.get("/calendar", requirePage, (c) => c.html(<Calendar />));
+app.get("/campaigns", requirePage, (c) => c.html(<Campaigns />));
+app.get("/queue", requirePage, (c) => c.html(<Queue />));
+app.get("/notifications", requirePage, (c) => c.html(<Notifications />));
+app.get("/team", requirePage, (c) => c.html(<Team />));
+app.get("/audit", requirePage, (c) => c.html(<Audit />));
+app.get("/research", requirePage, (c) => c.html(<Research />));
+app.get("/settings", requirePage, (c) => c.html(<Settings />));
+app.get("/join", (c) => c.html(<Join />));
+app.get("/login", (c) => c.html(<Login />));
+app.get("/forgot", (c) => c.html(<Forgot />));
+app.get("/reset", (c) => c.html(<Reset />));
 app.get("/r/:token", async (c) => {
   const r = await getReportByToken(c.env.DB, c.req.param("token"));
   if (!r || !r.share_token) return c.html('<!doctype html><meta charset=utf-8><title>Report not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#1B2A44"><h1>Report not found</h1><p style="color:#5b6472">This share link is invalid or has been revoked.</p></body>', 404);
@@ -190,7 +189,7 @@ app.get("/r/:token", async (c) => {
   } catch {
   }
   const branding = await getBranding(c.env.DB, r.account_id);
-  return c.html(jsxDEV(PublicReport, { kind: r.kind, title: r.title, createdAt: r.created_at, data, branding }));
+  return c.html(<PublicReport kind={r.kind} title={r.title} createdAt={r.created_at} data={data} branding={branding} />);
 });
 app.get("/api/public/dashboard/:token", async (c) => {
   const accountId = await getAccountByDashboardToken(c.env.DB, c.req.param("token"));
@@ -201,7 +200,7 @@ app.get("/d/:token", async (c) => {
   const accountId = await getAccountByDashboardToken(c.env.DB, c.req.param("token"));
   if (!accountId) return c.html('<!doctype html><meta charset=utf-8><title>Dashboard not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#1B2A44"><h1>Dashboard not found</h1><p style="color:#5b6472">This link is invalid or has been revoked.</p></body>', 404);
   const branding = await getBranding(c.env.DB, accountId);
-  return c.html(jsxDEV(PublicDashboardPage, { token: c.req.param("token"), branding }));
+  return c.html(<PublicDashboardPage token={c.req.param("token")} branding={branding} />);
 });
 app.get("/api/hq", async (c) => {
   const gate = checkOperator(c);
@@ -216,7 +215,7 @@ app.get("/api/hq/health", async (c) => {
 });
 app.get("/hq", (c) => {
   const key = c.req.query("key");
-  return c.html(jsxDEV(HqPage, { hasKey: !!key, keyValue: key ?? "" }));
+  return c.html(<HqPage hasKey={!!key} keyValue={key ?? ""} />);
 });
 async function runScheduledPublish(env: Env) {
   const due = await listDuePosts(env.DB, Date.now());

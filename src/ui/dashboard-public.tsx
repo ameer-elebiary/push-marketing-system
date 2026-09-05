@@ -1,4 +1,3 @@
-import { jsxDEV } from "hono/jsx/jsx-dev-runtime";
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
 
@@ -177,123 +176,129 @@ export var PublicDashboardPage = ({ token, branding }) => {
   const logoUrl = branding?.logoUrl || null;
   const whiteLabeled = !!branding?.whiteLabeled;
   const initial = (brandName.trim()[0] || "\u2022").toUpperCase();
-  return jsxDEV("html", { lang: "en", style: brandVars(palette), "data-branded": palette.isDefault ? void 0 : "", children: [
-    jsxDEV("head", { children: [
-      jsxDEV("meta", { charset: "utf-8" }),
-      jsxDEV("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }),
-      jsxDEV("meta", { name: "color-scheme", content: "light dark" }),
-      jsxDEV("meta", { name: "robots", content: "noindex, nofollow" }),
-      jsxDEV("title", { children: [
-        "Live dashboard \u2014 ",
-        brandName
-      ] }),
-      jsxDEV("style", { dangerouslySetInnerHTML: { __html: DESIGN_CSS } }),
-      jsxDEV("style", { dangerouslySetInnerHTML: { __html: BRAND_CSS } }),
-      jsxDEV("style", { dangerouslySetInnerHTML: { __html: DASH_CSS } })
-    ] }),
-    jsxDEV("body", { "data-token": String(token), children: [
-      jsxDEV("div", { class: "pm-wrap", children: [
-        jsxDEV("header", { class: "cd-top", children: [
-          jsxDEV("div", { class: "cd-id", children: [
-            logoUrl ? jsxDEV("img", { class: "cd-logo", src: logoUrl, alt: brandName }) : jsxDEV("span", { class: "cd-mark", "aria-hidden": "true", children: initial }),
-            jsxDEV("span", { class: "cd-name", children: brandName })
-          ] }),
-          jsxDEV("div", { class: "cd-live", id: "live", children: [
-            jsxDEV("span", { class: "cd-dot", "aria-hidden": "true" }),
-            jsxDEV("span", { id: "updated", children: "connecting\u2026" })
-          ] })
-        ] }),
-        jsxDEV("div", { class: "cd-hero", children: [
-          jsxDEV("span", { class: "pm-eyebrow", children: [
-            "Live dashboard",
-            whiteLabeled ? "" : " \u2014 powered by PUSH Marketing System"
-          ] }),
-          jsxDEV("h1", { id: "brandName", children: "Loading\u2026" })
-        ] }),
-        jsxDEV("div", { class: "pm-stack", children: [
-          jsxDEV("section", { class: "pm-panel", children: [
-            jsxDEV("div", { class: "pm-hd", children: jsxDEV("div", { style: "flex:1;min-width:180px", children: [
-              jsxDEV("h2", { children: "Results" }),
-              jsxDEV("p", { class: "pm-sub", children: "Everything published, measured against what it cost." })
-            ] }) }),
-            jsxDEV("div", { class: "pm-stats", id: "kpis", children: [
-              jsxDEV("div", { class: "pm-stat lead", children: [
-                jsxDEV("span", { class: "k", children: "Revenue" }),
-                jsxDEV("span", { class: "v", id: "k_rev", children: "\u2014" })
-              ] }),
-              jsxDEV("div", { class: "pm-stat", children: [
-                jsxDEV("span", { class: "k", children: "Profit" }),
-                jsxDEV("span", { class: "v", id: "k_profit", children: "\u2014" })
-              ] }),
-              jsxDEV("div", { class: "pm-stat", children: [
-                jsxDEV("span", { class: "k", children: "ROI" }),
-                jsxDEV("span", { class: "v", id: "k_roi", children: "\u2014" })
-              ] }),
-              jsxDEV("div", { class: "pm-stat", children: [
-                jsxDEV("span", { class: "k", children: "ROAS" }),
-                jsxDEV("span", { class: "v", id: "k_roas", children: "\u2014" })
-              ] }),
-              jsxDEV("div", { class: "pm-stat", children: [
-                jsxDEV("span", { class: "k", children: "Followers" }),
-                jsxDEV("span", { class: "v", id: "k_foll", children: "\u2014" })
-              ] }),
-              jsxDEV("div", { class: "pm-stat", children: [
-                jsxDEV("span", { class: "k", children: "Clicks" }),
-                jsxDEV("span", { class: "v", id: "k_clicks", children: "\u2014" })
-              ] }),
-              jsxDEV("div", { class: "pm-stat", children: [
-                jsxDEV("span", { class: "k", children: "Interactions" }),
-                jsxDEV("span", { class: "v", id: "k_inter", children: "\u2014" })
-              ] }),
-              jsxDEV("div", { class: "pm-stat", children: [
-                jsxDEV("span", { class: "k", children: "Engagement rate" }),
-                jsxDEV("span", { class: "v", id: "k_eng", children: "\u2014" })
-              ] })
-            ] })
-          ] }),
-          jsxDEV("div", { class: "cd-cols", children: [
-            jsxDEV("section", { class: "pm-panel", children: [
-              jsxDEV("div", { class: "pm-hd", children: jsxDEV("div", { style: "flex:1;min-width:180px", children: jsxDEV("h2", { children: "By platform" }) }) }),
-              jsxDEV("div", { class: "pm-scroll", children: jsxDEV("table", { class: "pm-tbl", children: [
-                jsxDEV("thead", { children: jsxDEV("tr", { children: [
-                  jsxDEV("th", { children: "Platform" }),
-                  jsxDEV("th", { class: "num", children: "Revenue" }),
-                  jsxDEV("th", { class: "num", children: "ROI" })
-                ] }) }),
-                jsxDEV("tbody", { id: "platBody" })
-              ] }) }),
-              jsxDEV("div", { class: "pm-empty", id: "platEmpty", style: "display:none", children: [
-                jsxDEV("strong", { children: "No platform results yet" }),
-                "They appear as soon as the first campaign reports back."
-              ] })
-            ] }),
-            jsxDEV("section", { class: "pm-panel", children: [
-              jsxDEV("div", { class: "pm-hd", children: jsxDEV("div", { style: "flex:1;min-width:180px", children: jsxDEV("h2", { children: "Audience growth" }) }) }),
-              jsxDEV("div", { id: "follBody" }),
-              jsxDEV("div", { class: "pm-empty", id: "follEmpty", style: "display:none", children: [
-                jsxDEV("strong", { children: "No follower data yet" }),
-                "Growth appears once a second snapshot exists."
-              ] })
-            ] }),
-            jsxDEV("section", { class: "pm-panel cd-full", children: [
-              jsxDEV("div", { class: "pm-hd", children: jsxDEV("div", { style: "flex:1;min-width:180px", children: jsxDEV("h2", { children: "Top posts" }) }) }),
-              jsxDEV("div", { id: "postBody" }),
-              jsxDEV("div", { class: "pm-empty", id: "postEmpty", style: "display:none", children: [
-                jsxDEV("strong", { children: "No posts with results yet" }),
-                "The best performers will be listed here."
-              ] })
-            ] })
-          ] })
-        ] }),
-        jsxDEV("div", { class: "cd-foot", children: [
-          jsxDEV("span", { children: [
-            jsxDEV("strong", { children: brandName }),
-            whiteLabeled ? "" : " \u2014 your marketing department, as software."
-          ] }),
-          jsxDEV("span", { children: "Live, read-only view. Refreshes automatically." })
-        ] })
-      ] }),
-      jsxDEV("script", { dangerouslySetInnerHTML: { __html: DASH_JS } })
-    ] })
-  ] });
+  return <html lang="en" style={brandVars(palette)} data-branded={palette.isDefault ? void 0 : ""}>
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="color-scheme" content="light dark" />
+      <meta name="robots" content="noindex, nofollow" />
+      <title>
+        {"Live dashboard \u2014 "}
+        {brandName}
+      </title>
+      <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: BRAND_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: DASH_CSS }} />
+    </head>
+    <body data-token={String(token)}>
+      <div class="pm-wrap">
+        <header class="cd-top">
+          <div class="cd-id">
+            {logoUrl ? <img class="cd-logo" src={logoUrl} alt={brandName} /> : <span class="cd-mark" aria-hidden="true">{initial}</span>}
+            <span class="cd-name">{brandName}</span>
+          </div>
+          <div class="cd-live" id="live">
+            <span class="cd-dot" aria-hidden="true" />
+            <span id="updated">{"connecting\u2026"}</span>
+          </div>
+        </header>
+        <div class="cd-hero">
+          <span class="pm-eyebrow">
+            {"Live dashboard"}
+            {whiteLabeled ? "" : " \u2014 powered by PUSH Marketing System"}
+          </span>
+          <h1 id="brandName">{"Loading\u2026"}</h1>
+        </div>
+        <div class="pm-stack">
+          <section class="pm-panel">
+            <div class="pm-hd">
+              <div style="flex:1;min-width:180px">
+                <h2>Results</h2>
+                <p class="pm-sub">Everything published, measured against what it cost.</p>
+              </div>
+            </div>
+            <div class="pm-stats" id="kpis">
+              <div class="pm-stat lead">
+                <span class="k">Revenue</span>
+                <span class="v" id="k_rev">{"\u2014"}</span>
+              </div>
+              <div class="pm-stat">
+                <span class="k">Profit</span>
+                <span class="v" id="k_profit">{"\u2014"}</span>
+              </div>
+              <div class="pm-stat">
+                <span class="k">ROI</span>
+                <span class="v" id="k_roi">{"\u2014"}</span>
+              </div>
+              <div class="pm-stat">
+                <span class="k">ROAS</span>
+                <span class="v" id="k_roas">{"\u2014"}</span>
+              </div>
+              <div class="pm-stat">
+                <span class="k">Followers</span>
+                <span class="v" id="k_foll">{"\u2014"}</span>
+              </div>
+              <div class="pm-stat">
+                <span class="k">Clicks</span>
+                <span class="v" id="k_clicks">{"\u2014"}</span>
+              </div>
+              <div class="pm-stat">
+                <span class="k">Interactions</span>
+                <span class="v" id="k_inter">{"\u2014"}</span>
+              </div>
+              <div class="pm-stat">
+                <span class="k">Engagement rate</span>
+                <span class="v" id="k_eng">{"\u2014"}</span>
+              </div>
+            </div>
+          </section>
+          <div class="cd-cols">
+            <section class="pm-panel">
+              <div class="pm-hd"><div style="flex:1;min-width:180px"><h2>By platform</h2></div></div>
+              <div class="pm-scroll">
+                <table class="pm-tbl">
+                  <thead>
+                    <tr>
+                      <th>Platform</th>
+                      <th class="num">Revenue</th>
+                      <th class="num">ROI</th>
+                    </tr>
+                  </thead>
+                  <tbody id="platBody" />
+                </table>
+              </div>
+              <div class="pm-empty" id="platEmpty" style="display:none">
+                <strong>No platform results yet</strong>
+                {"They appear as soon as the first campaign reports back."}
+              </div>
+            </section>
+            <section class="pm-panel">
+              <div class="pm-hd"><div style="flex:1;min-width:180px"><h2>Audience growth</h2></div></div>
+              <div id="follBody" />
+              <div class="pm-empty" id="follEmpty" style="display:none">
+                <strong>No follower data yet</strong>
+                {"Growth appears once a second snapshot exists."}
+              </div>
+            </section>
+            <section class="pm-panel cd-full">
+              <div class="pm-hd"><div style="flex:1;min-width:180px"><h2>Top posts</h2></div></div>
+              <div id="postBody" />
+              <div class="pm-empty" id="postEmpty" style="display:none">
+                <strong>No posts with results yet</strong>
+                {"The best performers will be listed here."}
+              </div>
+            </section>
+          </div>
+        </div>
+        <div class="cd-foot">
+          <span>
+            <strong>{brandName}</strong>
+            {whiteLabeled ? "" : " \u2014 your marketing department, as software."}
+          </span>
+          <span>Live, read-only view. Refreshes automatically.</span>
+        </div>
+      </div>
+      <script dangerouslySetInnerHTML={{ __html: DASH_JS }} />
+    </body>
+  </html>;
 };
