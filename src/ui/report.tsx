@@ -1,5 +1,6 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
+import { PRODUCT_NAME } from "../brand/identity";
 
 type Section2Props = { title?: any; children?: any };
 type BulletsProps = { items?: any };
@@ -326,7 +327,7 @@ p.lede,.posbox-txt{font-size:11.5pt}
 export var PublicReport = ({ kind, title, createdAt, data, branding }: PublicReportProps) => {
   const dateStr = new Date(Number(createdAt) || Date.now()).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" });
   const kindLabel = KIND_LABEL[kind] || "Research Report";
-  const brandName = branding?.name || "PUSH Marketing System";
+  const brandName = branding?.name || PRODUCT_NAME;
   const palette = brandPalette(branding?.accent);
   const logoUrl = branding?.logoUrl || null;
   const whiteLabeled = !!branding?.whiteLabeled;

@@ -2,7 +2,7 @@ import type { AppEnv, Env } from "./types";
 import { Hono } from "hono";
 import { requireAuth, requirePage } from "./auth/middleware";
 import { PLANS } from "./billing/plans";
-import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG } from "./brand/assets";
+import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PNG, PUSH_HOLDING_LOGO_WHITE_PNG } from "./brand/assets";
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
 import { pruneNotifications } from "./db/notifications";
@@ -171,6 +171,10 @@ app.get("/favicon-32.png", () => asset(FAVICON_32_PNG, "image/png"));
 app.get("/favicon.ico", () => asset(FAVICON_32_PNG, "image/png"));
 app.get("/icon-180.png", () => asset(ICON_180_PNG, "image/png"));
 app.get("/og.png", () => asset(OG_PNG, "image/png"));
+// The PUSH Holding endorsement mark, in both polarities: the marketing pages
+// are light and the app is dark.
+app.get("/brand/push-holding.png", () => asset(PUSH_HOLDING_LOGO_PNG, "image/png"));
+app.get("/brand/push-holding-white.png", () => asset(PUSH_HOLDING_LOGO_WHITE_PNG, "image/png"));
 app.get("/", (c) => c.html(<Landing />));
 app.get("/pricing", (c) => c.html(<Pricing />));
 app.get("/legal", (c) => c.html(<LegalIndex />));

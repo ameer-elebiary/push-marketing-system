@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand/identity";
 
 type TopNavProps = { current?: any };
 type PageHeadProps = { eyebrow?: any; title?: any; lede?: any; children?: any };
@@ -423,7 +424,24 @@ display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:var(--i
 .pm-foot.compact .pm-foot-btm{margin-top:0;padding-top:0;border-top:0;align-items:center}
 .pm-foot-links{display:flex;gap:16px;flex-wrap:wrap}
 .pm-foot-links a{color:var(--ink-3);text-decoration:none}
-.pm-foot-links a:hover{color:var(--ink-2)}`;
+.pm-foot-links a:hover{color:var(--ink-2)}
+/* --- PUSH Holding endorsement ---
+   Last thing on the page and quieter than the legal line above it: the group
+   endorses the product, it does not compete with it. */
+.pm-endorse{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
+padding:18px 0 4px;margin-top:14px;border-top:1px solid var(--hairline-2);
+font-size:12px;color:var(--ink-3);letter-spacing:.01em;text-align:center}
+.pm-endorse strong{color:var(--ink-2);font-weight:580}
+.pm-endorse a{display:inline-flex;align-items:center;opacity:.75;
+transition:opacity var(--dur) var(--ease)}
+.pm-endorse a:hover{opacity:1}
+.pm-endorse img{height:32px;width:auto;display:block}
+/* One mark, two polarities. The app is dark and the marketing pages are light,
+   and a single-colour logo needs the opposite of whatever it sits on. */
+.pm-endorse .ph-dark{display:block}
+.pm-endorse .ph-light{display:none}
+body.wide .pm-endorse .ph-dark{display:none}
+body.wide .pm-endorse .ph-light{display:block}`;
 var CSS_CONSENT = `.pm-consent{position:fixed;left:0;right:0;bottom:0;z-index:60;
 background:var(--glass-1);box-shadow:0 -1px 0 var(--hairline),var(--shadow-2);
 padding:13px clamp(16px,3.2vw,32px)}
@@ -719,9 +737,8 @@ export var TopNav = ({ current }: TopNavProps) => {
   return <nav class="pm-nav">
     <div class="pm-wrap pm-nav-inner">
       <a class="pm-brand" href="/app">
-        <span class="pm-mark">P</span>
-        {"PUSH "}
-        <span class="pm-brand-sub">Marketing System</span>
+        <span class="pm-mark">I</span>
+        {PRODUCT_NAME}
       </a>
       <div class="pm-tabs">
         {tab("/app", "Studio")}

@@ -1,5 +1,6 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
+import { PRODUCT_NAME } from "../brand/identity";
 
 type PublicDashboardPageProps = { token?: any; branding?: any };
 
@@ -173,7 +174,7 @@ var DASH_JS = `
 })();
 `;
 export var PublicDashboardPage = ({ token, branding }: PublicDashboardPageProps) => {
-  const brandName = branding?.name || "PUSH Marketing System";
+  const brandName = branding?.name || PRODUCT_NAME;
   const palette = brandPalette(branding?.accent);
   const logoUrl = branding?.logoUrl || null;
   const whiteLabeled = !!branding?.whiteLabeled;
@@ -207,7 +208,7 @@ export var PublicDashboardPage = ({ token, branding }: PublicDashboardPageProps)
         <div class="cd-hero">
           <span class="pm-eyebrow">
             {"Live dashboard"}
-            {whiteLabeled ? "" : " \u2014 powered by PUSH Marketing System"}
+            {whiteLabeled ? "" : ` \u2014 powered by ${PRODUCT_NAME}`}
           </span>
           <h1 id="brandName">{"Loading\u2026"}</h1>
         </div>

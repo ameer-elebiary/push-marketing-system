@@ -5,6 +5,7 @@ import { listPendingReview } from "../db/posts";
 import { APPROVAL_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { snippet } from "../notify/workflow";
+import { PRODUCT_NAME } from "../brand/identity";
 
 // src/digest/approvals.ts
 var MAX_EXAMPLES = 3;
@@ -58,7 +59,7 @@ function approvalDigestEmail(d, queueUrl) {
       <p><a href="${queueUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open the review queue</a></p>
       <p style="color:#889;font-size:12px">Don't want these? Turn them off in Settings \u2192 Notifications.</p>
     </div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">PUSH Marketing System \u2014 a PUSH company.</div>
+    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 a PUSH company.</div>
   </div>`;
   const text = `${d.pending} ${noun} waiting for your review in ${d.accountName}. The longest has been waiting ${oldest}. Open the queue: ${queueUrl}`;
   return { subject, html, text };

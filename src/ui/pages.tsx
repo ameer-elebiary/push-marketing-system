@@ -1,6 +1,7 @@
 import { PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav } from "./design";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
+import { PRODUCT_NAME } from "../brand/identity";
 
 type MarketingNavProps = { home?: any };
 
@@ -8,9 +9,8 @@ type MarketingNavProps = { home?: any };
 var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href={home || "#top"}>
-      <span class="pm-mark">P</span>
-      {"PUSH "}
-      <span class="pm-brand-sub">Marketing System</span>
+      <span class="pm-mark">I</span>
+      {PRODUCT_NAME}
     </a>
     <div class="pm-row" style="gap:4px">
       <a class="btn btn-sm btn-quiet" href="/pricing">Pricing</a>
@@ -19,7 +19,7 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
     </div>
   </div>
 </nav>;
-export var Landing = () => <Layout title={"PUSH Marketing System \u2014 your marketing department, as software"} description={"Fire the agency. PUSH runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand."} wide chrome={<MarketingNav />}>
+export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing department, as software`} description={"Fire the agency. PUSH runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand."} wide chrome={<MarketingNav />}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         .lp-hero .pm-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(32px,5vw,68px);align-items:center}
@@ -344,7 +344,7 @@ export var Landing = () => <Layout title={"PUSH Marketing System \u2014 your mar
         l.style.display='block'; s.style.display='none'; }
     ` }} />
 </Layout>;
-export var Pricing = () => <Layout title={"Pricing \u2014 PUSH Marketing System"} description="Simple plans for solo brands to full agencies. Start free." wide chrome={<MarketingNav home="/" />}>
+export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} description="Simple plans for solo brands to full agencies. Start free." wide chrome={<MarketingNav home="/" />}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         .lp-price-hero{text-align:center}
@@ -444,7 +444,7 @@ export var Pricing = () => <Layout title={"Pricing \u2014 PUSH Marketing System"
       })();
     ` }} />
 </Layout>;
-export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"} chrome={<TopNav current="/app" />}>
+export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/app" />}>
   <style dangerouslySetInnerHTML={{ __html: `
       /* Studio composition. Two columns on a real screen: the WORK on the left,
          the brand CONTEXT on a rail to the right. The review list spans both,
@@ -1558,7 +1558,7 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
       loadBrands(); loadFacts(); prefillBrand(); loadApproval(); loadRole(); loadMemberEmails(); load(); loadActivation(); prefillGen(); loadRecurring();
     ` }} />
 </Layout>;
-export var Dashboard = () => <Layout title={"ROI Dashboard \u2014 PUSH Marketing System"} chrome={<TopNav current="/dashboard" />}>
+export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
   <style dangerouslySetInnerHTML={{ __html: `
       /* The bottom line is the screen: one figure \u2014 ROI \u2014 dominates, on a solid raised
          feature surface (no gradient), with a proportional bar that proves money-in beat
@@ -1920,7 +1920,7 @@ export var Dashboard = () => <Layout title={"ROI Dashboard \u2014 PUSH Marketing
       loadSummary(); loadPosts(); loadByPost(); loadByPlatform(); loadTrend(); loadAudienceBrand(); loadAudience();
     ` }} />
 </Layout>;
-export var Calendar = () => <Layout title={"Content Calendar \u2014 PUSH Marketing System"} chrome={<TopNav current="/calendar" />}>
+export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/calendar" />}>
   <style dangerouslySetInnerHTML={{ __html: `
       .legend-dot{display:inline-block;width:10px;height:10px;border-radius:4px}
       .cal-legend{display:flex;gap:16px;align-items:center;font-size:12.5px;color:var(--ink-3);flex-wrap:wrap}
@@ -2070,7 +2070,7 @@ export var Calendar = () => <Layout title={"Content Calendar \u2014 PUSH Marketi
       render(); loadItems();
     ` }} />
 </Layout>;
-export var Team = () => <Layout title={"Team \u2014 PUSH Marketing System"} chrome={<TopNav current="/team" />}>
+export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/team" />}>
   <PageHead eyebrow="Team" title="Who can do what" lede="Everyone with access to this account, and the role that decides what the API will let them do." />
   <div class="pm-stack">
     <Panel title="Members" sub={"viewer = read only \xB7 editor = create & edit \xB7 approver = approve & publish \xB7 admin = manage team"}><div id="members"><Skeleton rows={3} /></div></Panel>
@@ -2169,7 +2169,7 @@ export var Team = () => <Layout title={"Team \u2014 PUSH Marketing System"} chro
       loadMembers();
     ` }} />
 </Layout>;
-export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing System"} chrome={<TopNav current="/settings" />}>
+export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/settings" />}>
   <PageHead eyebrow="Settings" title="How this account behaves" lede="Sign-in, plan, approval policy, branding and connected channels. Admin-only controls stay hidden until the API says you are one.">
     <SecNav items={[
         { href: "#s-account", label: "Account" },
@@ -2935,7 +2935,7 @@ export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing Syste
       loadAccount(); loadBilling(); loadBrands(); loadConnections(); loadNotifyPrefs();
     ` }} />
 </Layout>;
-export var Join = () => <Layout title={"Join your team \u2014 PUSH Marketing System"}>
+export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Invitation</span>
     <h2>Set your password to join</h2>
@@ -2967,7 +2967,7 @@ export var Join = () => <Layout title={"Join your team \u2014 PUSH Marketing Sys
         return false; }
     ` }} />
 </Layout>;
-export var Login = () => <Layout title={"Log in \u2014 PUSH Marketing System"}>
+export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Welcome back</span>
     <h2>Log in to your marketing department</h2>
@@ -3005,7 +3005,7 @@ export var Login = () => <Layout title={"Log in \u2014 PUSH Marketing System"}>
         return false; }
     ` }} />
 </Layout>;
-export var Forgot = () => <Layout title={"Reset your password \u2014 PUSH Marketing System"}>
+export var Forgot = () => <Layout title={`Reset your password \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Password reset</span>
     <h2>Forgot your password?</h2>
@@ -3044,7 +3044,7 @@ export var Forgot = () => <Layout title={"Reset your password \u2014 PUSH Market
         return false; }
     ` }} />
 </Layout>;
-export var Reset = () => <Layout title={"Set a new password \u2014 PUSH Marketing System"}>
+export var Reset = () => <Layout title={`Set a new password \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Password reset</span>
     <h2>Set a new password</h2>
@@ -3105,7 +3105,7 @@ export var Reset = () => <Layout title={"Set a new password \u2014 PUSH Marketin
         return false; }
     ` }} />
 </Layout>;
-export var Research = () => <Layout title={"Research \u2014 PUSH Marketing System"} chrome={<TopNav current="/research" />}>
+export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/research" />}>
   <PageHead eyebrow="Research" title="Know before you write" lede={"Market reports, competitor teardowns, personas, benchmarks and a content strategy \u2014 every one grounded in a real source or in your own numbers."}>
     <SecNav items={[
         { href: "#r-market", label: "The market" },
@@ -3502,7 +3502,7 @@ export var Research = () => <Layout title={"Research \u2014 PUSH Marketing Syste
       loadReports();
     ` }} />
 </Layout>;
-export var Campaigns = () => <Layout title={"Campaigns \u2014 PUSH Marketing System"} chrome={<TopNav current="/campaigns" />}>
+export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/campaigns" />}>
   <PageHead eyebrow="Campaigns" title="Money, grouped" lede={"Group posts into a campaign and watch its budget, goal and ROI in one place \u2014 including any budget change still waiting for sign-off."} />
   <div class="pm-stack">
     <Panel title="New campaign" sub="Group posts into a campaign and track its budget, goal and ROI in one place.">
@@ -3726,7 +3726,7 @@ export var Campaigns = () => <Layout title={"Campaigns \u2014 PUSH Marketing Sys
       loadCampaigns();
     ` }} />
 </Layout>;
-export var Queue = () => <Layout title={"Review queue \u2014 PUSH Marketing System"} chrome={<TopNav current="/queue" />}>
+export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/queue" />}>
   <style dangerouslySetInnerHTML={{ __html: `
       /* THE FLAGSHIP: a review inbox a professional lives in. One decision per row.
          The post body is the hero \u2014 it gets the reading size and the room; the metadata
@@ -4161,7 +4161,7 @@ export var Queue = () => <Layout title={"Review queue \u2014 PUSH Marketing Syst
       loadRole(); loadBrandList(); loadQueue();
     ` }} />
 </Layout>;
-export var Notifications = () => <Layout title={"Notifications \u2014 PUSH Marketing System"} chrome={<TopNav />}>
+export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_NAME}`} chrome={<TopNav />}>
   <PageHead eyebrow="Notifications" title="What's happened" lede={"Decisions on your posts, and anything waiting on you. These are yours alone \u2014 nobody else sees them."} />
   <Panel title="Your notifications" sub="Newest first. Every one links straight to the thing it is about." actions={<>
       <span id="nCount" class="pm-meta" />
@@ -4238,7 +4238,7 @@ export var Notifications = () => <Layout title={"Notifications \u2014 PUSH Marke
       loadNotifs();
     ` }} />
 </Layout>;
-export var Audit = () => <Layout title={"Audit trail \u2014 PUSH Marketing System"} chrome={<TopNav current="/audit" />}>
+export var Audit = () => <Layout title={`Audit trail \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/audit" />}>
   <PageHead eyebrow="Audit trail" title="Who did what" lede={"Every change to this account, newest first. Admins and owners only \u2014 the API refuses everyone else."} />
   <div id="auditDenied" class="pm-panel" style="display:none">
     <h2>Admins only</h2>

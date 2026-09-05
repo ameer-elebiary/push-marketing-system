@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from "../brand/identity";
+
 // src/mw/security.ts
 var CSP = [
   "default-src 'self'",
@@ -39,7 +41,7 @@ export function securityTxt(contact, now = Date.now()) {
   const uri = /^(mailto:|https:)/i.test(value) ? value : `mailto:${value}`;
   const expires = new Date(now + 365 * 24 * 60 * 60 * 1e3).toISOString();
   return [
-    "# PUSH Marketing System \u2014 security contact (RFC 9116)",
+    `# ${PRODUCT_NAME} \u2014 security contact (RFC 9116)`,
     `Contact: ${uri}`,
     `Expires: ${expires}`,
     "Preferred-Languages: en, ar",

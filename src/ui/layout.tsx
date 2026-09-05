@@ -1,4 +1,5 @@
 import { DESIGN_CSS, UI_JS } from "./design";
+import { PRODUCT_NAME } from "../brand/identity";
 
 type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any };
 
@@ -25,7 +26,7 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="PUSH Marketing System" />
+        <meta property="og:site_name" content={PRODUCT_NAME} />
         <meta property="og:image" content={OG_IMAGE} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />

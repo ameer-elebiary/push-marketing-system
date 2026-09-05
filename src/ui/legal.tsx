@@ -1,3 +1,4 @@
+import { BUILT_BY, PARENT_NAME, PARENT_URL, PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
 import { Layout } from "./layout";
 
 type PhProps = { t?: any };
@@ -36,7 +37,7 @@ var LegalDoc = ({
   eyebrow,
   desc,
   children
-}: LegalDocProps) => <Layout title={`${title} \u2014 PUSH Marketing System`} description={desc} wide chrome={<LegalNav />}>
+}: LegalDocProps) => <Layout title={`${title} \u2014 ${PRODUCT_NAME}`} description={desc} wide chrome={<LegalNav />}>
   <div class="lg">
     <div class="pm-wrap">
       <span class="pm-eyebrow">{eyebrow}</span>
@@ -61,7 +62,7 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
       <span>
         {"\xA9 "}
         <Ph t="[COMPANY LEGAL NAME]" />
-        {" \u2014 PUSH Marketing System."}
+        {` \u2014 ${PRODUCT_NAME}.`}
       </span>
       <div class="pm-foot-links">
         <a href="/terms">Terms</a>
@@ -71,17 +72,17 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
         <span><Ph t="[CONTACT EMAIL]" /></span>
       </div>
     </div>
+    <Endorsement />
   </div>
 </footer> : <footer class="pm-foot">
   <div class="pm-wrap">
     <div class="pm-foot-top">
       <div class="pm-foot-brand">
         <span class="b">
-          <span class="pm-mark">P</span>
-          {"PUSH "}
-          <span class="pm-brand-sub">Marketing System</span>
+          <span class="pm-mark">I</span>
+          {PRODUCT_NAME}
         </span>
-        <small>Your marketing department, as software.</small>
+        <small>{PRODUCT_TAGLINE}</small>
       </div>
       <div class="pm-foot-nav">
         <div class="pm-foot-col">
@@ -116,8 +117,27 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
         {"."}
       </span>
     </div>
+    <Endorsement />
   </div>
 </footer>;
+
+/**
+ * Who built it, and the group it belongs to.
+ *
+ * Last thing on the page, under the legal line: the product is the subject and
+ * the group is the endorsement. The mark links out to PUSH Holding and ships in
+ * both polarities because the marketing pages are light and the app is dark.
+ */
+export var Endorsement = () => <div class="pm-endorse">
+  <span>
+    {"Built by "}
+    <strong>{BUILT_BY}</strong>
+  </span>
+  <a href={PARENT_URL} target="_blank" rel="noopener noreferrer" aria-label={`${PARENT_NAME} \u2014 opens in a new tab`}>
+    <img src="/brand/push-holding.png" alt={PARENT_NAME} width="132" height="68" class="ph-light" />
+    <img src="/brand/push-holding-white.png" alt={PARENT_NAME} width="132" height="68" class="ph-dark" />
+  </a>
+</div>;
 export var ConsentBanner = () => <div id="pm-consent" class="pm-consent" role="region" aria-label="Cookie notice" hidden>
   <div class="pm-consent-in">
     <p>
@@ -130,9 +150,9 @@ export var ConsentBanner = () => <div id="pm-consent" class="pm-consent" role="r
     <div class="acts"><button type="button" class="btn btn-sm btn-accent" data-consent-ack="">Got it</button></div>
   </div>
 </div>;
-export var LegalIndex = () => <LegalDoc title="Legal" eyebrow="Legal & compliance" desc={"PUSH Marketing System \u2014 terms, privacy and data-processing documents."}>
+export var LegalIndex = () => <LegalDoc title="Legal" eyebrow="Legal & compliance" desc={`${PRODUCT_NAME} \u2014 terms, privacy and data-processing documents.`}>
   <p>
-    {"These documents govern your use of the PUSH Marketing System. They are provided here as"}
+    {`These documents govern your use of the ${PRODUCT_NAME}. They are provided here as`}
     {" "}
     <b>drafts</b>
     {" for the operator to finalise with counsel before launch."}
@@ -158,7 +178,7 @@ export var LegalIndex = () => <LegalDoc title="Legal" eyebrow="Legal & complianc
     </a>
   </div>
 </LegalDoc>;
-export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc="The terms governing your use of the PUSH Marketing System.">
+export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc={`The terms governing your use of the ${PRODUCT_NAME}.`}>
   <p>
     {"These Terms of Service (the "}
     <b>Terms</b>
@@ -169,7 +189,7 @@ export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc
     <b>we</b>
     {", "}
     <b>us</b>
-    {"), the operator of the PUSH Marketing System (the "}
+    {`), the operator of the ${PRODUCT_NAME} (the `}
     <b>Service</b>
     {"). By creating an account or using the Service you agree to these Terms. If you do not agree, do not use the Service."}
   </p>
@@ -280,7 +300,7 @@ export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc
     {"."}
   </p>
 </LegalDoc>;
-export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc="What personal data the PUSH Marketing System collects, how it is used, and your rights.">
+export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc={`What personal data the ${PRODUCT_NAME} collects, how it is used, and your rights.`}>
   <p>
     {"This Privacy Policy explains how "}
     <Ph t="[COMPANY LEGAL NAME]" />
@@ -288,7 +308,7 @@ export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc
     <b>we</b>
     {", "}
     <b>us</b>
-    {") handles personal data in the PUSH Marketing System (the "}
+    {`) handles personal data in the ${PRODUCT_NAME} (the `}
     <b>Service</b>
     {"). It is written to be accurate to what the Service actually does. Where we act as a processor of personal data on your behalf, our "}
     <a href="/dpa">Data Processing Addendum</a>
@@ -441,7 +461,7 @@ export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc
     {"."}
   </p>
 </LegalDoc>;
-export var Dpa = () => <LegalDoc title="Data Processing Addendum" eyebrow="Legal" desc="The data-processing terms between PUSH Marketing System and customers who are data controllers.">
+export var Dpa = () => <LegalDoc title="Data Processing Addendum" eyebrow="Legal" desc={`The data-processing terms between ${PRODUCT_NAME} and customers who are data controllers.`}>
   <p>
     {"This Data Processing Addendum (the "}
     <b>DPA</b>
@@ -450,7 +470,7 @@ export var Dpa = () => <LegalDoc title="Data Processing Addendum" eyebrow="Legal
     <Ph t="[COMPANY LEGAL NAME]" />
     {" and a customer ("}
     <b>you</b>
-    {") for the PUSH Marketing System, and applies where we process personal data on your behalf. It is a "}
+    {`) for the ${PRODUCT_NAME}, and applies where we process personal data on your behalf. It is a `}
     <b>draft stub</b>
     {" to be completed with counsel before it is offered to customers."}
   </p>

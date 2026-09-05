@@ -7,6 +7,7 @@ import { WEEKLY_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { audienceByPlatform } from "../measure/audience";
 import { summarize, summarizeByPost } from "../measure/roi";
+import { PRODUCT_NAME } from "../brand/identity";
 
 // src/digest/weekly.ts
 async function buildDigest(env: Env, accountId, accountName) {
@@ -33,7 +34,7 @@ async function buildDigest(env: Env, accountId, accountName) {
 function digestEmail(d, appUrl) {
   const money = (c) => "$" + (c / 100).toFixed(2);
   const roi = d.roiPct == null ? "\u2014" : Math.round(d.roiPct) + "%";
-  const subject = `Your week on PUSH Marketing System \u2014 ${money(d.revenueCents)} revenue, ${roi} ROI`;
+  const subject = `Your week on ${PRODUCT_NAME} \u2014 ${money(d.revenueCents)} revenue, ${roi} ROI`;
   const top = d.topPost ? `<p><b>Top post</b> (${money(d.topPost.revenueCents)}): ${escapeHtml2(d.topPost.body)}</p>` : "";
   const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1729">
     <div style="background:#1B2A44;color:#fff;padding:16px 20px;border-radius:0 0 14px 14px;font-weight:700">Your week \u2014 ${escapeHtml2(d.accountName)}</div>
@@ -43,7 +44,7 @@ function digestEmail(d, appUrl) {
       ${top}
       <p><a href="${appUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open your dashboard</a></p>
     </div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">PUSH Marketing System \u2014 a PUSH company.</div>
+    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 a PUSH company.</div>
   </div>`;
   const text = `Your week \u2014 ${d.accountName}. Revenue ${money(d.revenueCents)}, Profit ${money(d.profitCents)}, ROI ${roi}, Followers ${d.totalFollowers}. ${appUrl}`;
   return { subject, html, text };

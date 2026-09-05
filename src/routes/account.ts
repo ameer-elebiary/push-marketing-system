@@ -12,6 +12,7 @@ import { seedDemo } from "../demo/seed";
 import { sendEmail } from "../email/send";
 import { assembleAccountExport } from "../export/account-export";
 import { rateLimit } from "../mw/ratelimit";
+import { PRODUCT_NAME } from "../brand/identity";
 
 // src/routes/account.ts
 export var accountRoutes = new Hono<AppEnv>();
@@ -62,7 +63,7 @@ accountRoutes.post("/password", rateLimit({ limit: 10, windowSec: 900, keyFn: (c
 accountRoutes.post("/test-email", requireRole("admin"), async (c) => {
   const user = await findUserById(c.env.DB, c.get("userId"));
   if (!user) return c.json({ error: "no user" }, 400);
-  const res = await sendEmail(c.env, { to: user.email, subject: "PUSH Marketing System \u2014 test email", html: "<p>It works. Your email is configured correctly.</p>", text: "It works." });
+  const res = await sendEmail(c.env, { to: user.email, subject: `${PRODUCT_NAME} \u2014 test email`, html: "<p>It works. Your email is configured correctly.</p>", text: "It works." });
   return c.json(res);
 });
 accountRoutes.post("/seed-demo", requireRole("admin"), async (c) => {

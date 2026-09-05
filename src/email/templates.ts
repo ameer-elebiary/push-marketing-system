@@ -1,9 +1,11 @@
+import { PRODUCT_NAME } from "../brand/identity";
+
 // src/email/templates.ts
 export function inviteEmail(opts) {
-  const subject = `You've been invited to ${opts.accountName} on PUSH Marketing System`;
+  const subject = `You've been invited to ${opts.accountName} on ${PRODUCT_NAME}`;
   const html = wrap(`
     <h1 style="margin:0 0 12px">You're invited</h1>
-    <p>You've been added as <b>${escapeHtml(opts.role)}</b> to <b>${escapeHtml(opts.accountName)}</b> on PUSH Marketing System.</p>
+    <p>You've been added as <b>${escapeHtml(opts.role)}</b> to <b>${escapeHtml(opts.accountName)}</b> on ${PRODUCT_NAME}.</p>
     <p>Set your password and join:</p>
     <p><a href="${opts.inviteUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Accept invite</a></p>
     <p style="color:#667">This link works once and expires in 7 days.</p>
@@ -12,26 +14,26 @@ export function inviteEmail(opts) {
   return { subject, html, text };
 }
 export function welcomeEmail(opts) {
-  const subject = `Welcome to PUSH Marketing System`;
+  const subject = `Welcome to ${PRODUCT_NAME}`;
   const html = wrap(`
     <h1 style="margin:0 0 12px">Welcome, ${escapeHtml(opts.accountName)}</h1>
     <p>Your marketing department is ready. Teach it your brand (or import from your website), and it will write, publish, and prove the ROI.</p>
     <p><a href="${opts.appUrl}" style="display:inline-block;background:#1B2A44;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open your studio</a></p>
   `);
-  const text = `Welcome to PUSH Marketing System. Open your studio: ${opts.appUrl}`;
+  const text = `Welcome to ${PRODUCT_NAME}. Open your studio: ${opts.appUrl}`;
   return { subject, html, text };
 }
 export function passwordResetEmail(opts) {
   const mins = Math.max(1, Math.round(Number(opts.expiresMinutes) || 0));
-  const subject = `Reset your PUSH Marketing System password`;
+  const subject = `Reset your ${PRODUCT_NAME} password`;
   const html = wrap(`
     <h1 style="margin:0 0 12px">Reset your password</h1>
-    <p>Someone asked for a password reset on your PUSH Marketing System account. If that was you, set a new password here:</p>
+    <p>Someone asked for a password reset on your ${PRODUCT_NAME} account. If that was you, set a new password here:</p>
     <p><a href="${opts.resetUrl}" style="display:inline-block;background:#1B2A44;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Set a new password</a></p>
     <p style="color:#667">This link works once and expires in ${mins} minutes.</p>
     <p style="color:#667">If you didn't ask for this, ignore this email \u2014 nothing has changed, and your password stays exactly as it is.</p>
   `);
-  const text = `Reset your PUSH Marketing System password: ${opts.resetUrl}
+  const text = `Reset your ${PRODUCT_NAME} password: ${opts.resetUrl}
 
 This link works once and expires in ${mins} minutes.
 
@@ -68,8 +70,8 @@ function escapeHtml(s) {
 }
 function wrap(inner) {
   return `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1729">
-    <div style="background:#1B2A44;color:#fff;padding:16px 20px;border-radius:0 0 14px 14px;font-weight:700">PUSH Marketing System</div>
+    <div style="background:#1B2A44;color:#fff;padding:16px 20px;border-radius:0 0 14px 14px;font-weight:700">${PRODUCT_NAME}</div>
     <div style="padding:20px">${inner}</div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">PUSH Marketing System \u2014 a PUSH company.</div>
+    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 a PUSH company.</div>
   </div>`;
 }

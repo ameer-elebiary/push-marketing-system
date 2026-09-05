@@ -1,4 +1,7 @@
-# PUSH Marketing System
+# Inhouse
+
+**Inhouse** — your marketing department, as software.
+Built by PUSH Marketing + PUSH Design, part of [PUSH Holding](https://pushholding.com).
 
 Multi-tenant AI marketing platform on Cloudflare Workers. Brands, campaigns,
 AI post generation, approvals, scheduling, research, ROI reporting, Stripe
@@ -47,6 +50,18 @@ required by Bluesky's lexicon, and used for the `<img>` in the studio too.
 - **Migration history** is gone for good. 30 migrations had been applied, so
   `migrations/0001_init.sql` is the live schema squashed into one baseline, read
   out of `sqlite_master`. New changes go in `0002_*.sql` and up.
+
+### Naming
+
+`src/brand/identity.ts` is the only place the product is named. It used to be
+called "PUSH Marketing System", which collided with PUSH Marketing — an actual
+division of the group — so in writing the tool and the consultancy were hard to
+tell apart. Renaming again is a one-line change there.
+
+The footer credits the divisions that built it and carries the PUSH Holding
+mark, served from `/brand/push-holding.png` in both polarities: the marketing
+pages are light and the app is dark, and a single-colour logo needs the
+opposite of whatever it sits on.
 
 ### Tests
 
