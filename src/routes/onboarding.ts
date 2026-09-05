@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { makeModelFn } from "../ai/model";
 import { requireAuth } from "../auth/middleware";
@@ -12,7 +13,7 @@ import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
 
 // src/routes/onboarding.ts
-export var brandRoutes = new Hono();
+export var brandRoutes = new Hono<AppEnv>();
 brandRoutes.use("*", requireAuth);
 brandRoutes.post("/import", requireRole("editor"), rateLimit({ limit: 30, windowSec: 86400, keyFn: (c) => `import:${c.get("accountId")}` }), async (c) => {
   const { url } = await c.req.json();

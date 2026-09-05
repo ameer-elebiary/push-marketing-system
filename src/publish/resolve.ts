@@ -1,8 +1,9 @@
+import type { Env } from "../types";
 import { decryptSecret } from "../crypto/secrets";
 import { getConnection } from "../db/connections";
 
 // src/publish/resolve.ts
-export async function resolveConnection(env, accountId, platform) {
+export async function resolveConnection(env: Env, accountId, platform) {
   const conn = await getConnection(env.DB, accountId, platform);
   if (!conn) return null;
   try {

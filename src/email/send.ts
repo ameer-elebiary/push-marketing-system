@@ -1,5 +1,7 @@
+import type { Env } from "../types";
+
 // src/email/send.ts
-export async function sendEmail(env, msg, fetchImpl = fetch) {
+export async function sendEmail(env: Env, msg, fetchImpl = fetch) {
   if (!env.RESEND_API_KEY) return { sent: false, skipped: true };
   try {
     const res = await fetchImpl("https://api.resend.com/emails", {

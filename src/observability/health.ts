@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { CRON_JOBS, readHeartbeat } from "./cron";
 
 // src/observability/health.ts
@@ -7,7 +8,7 @@ function clampLimit2(raw2) {
   const n = Math.trunc(Number(raw2));
   return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_LIMIT3) : DEFAULT_LIMIT3;
 }
-export async function systemHealth(env, nowMs2 = Date.now(), limit = DEFAULT_LIMIT3) {
+export async function systemHealth(env: Env, nowMs2 = Date.now(), limit = DEFAULT_LIMIT3) {
   const { results: errs } = await env.DB.prepare(
     "SELECT id,source,message,stack,account_id,severity,created_at FROM error_log ORDER BY created_at DESC, seq DESC LIMIT ?"
   ).bind(clampLimit2(limit)).all();

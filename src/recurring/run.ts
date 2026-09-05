@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { generatePosts } from "../ai/generate";
 import { makeModelFn } from "../ai/model";
 import { planLimits } from "../billing/enforce";
@@ -14,7 +15,7 @@ import { getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
 
 // src/recurring/run.ts
-export async function runDueGenerations(env, nowMs2) {
+export async function runDueGenerations(env: Env, nowMs2) {
   const due = await listDueJobs(env.DB, nowMs2);
   let ran = 0;
   for (const job of due) {

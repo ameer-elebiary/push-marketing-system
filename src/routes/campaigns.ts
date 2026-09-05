@@ -1,3 +1,4 @@
+import type { AppEnv, Env } from "../types";
 import { Hono } from "hono";
 import { MAX_BUDGET_CENTS, evaluateBudgetChange, formatCents, isCentsInput } from "../approval/budget";
 import { approvalProgress, evaluateCast } from "../approval/policy";
@@ -14,7 +15,7 @@ import { campaignRoi } from "../measure/campaign";
 import { notifyBudgetApprovalNeeded, notifyBudgetDecision, notifyBudgetSubmitted } from "../notify/budget";
 
 // src/routes/campaigns.ts
-export var campaignRoutes = new Hono();
+export var campaignRoutes = new Hono<AppEnv>();
 campaignRoutes.use("*", requireAuth);
 var BUDGET_ERROR = `budget_cents must be a whole number of cents between 0 and ${MAX_BUDGET_CENTS}`;
 var MAX_NOTE_CHARS2 = 1e3;
@@ -171,7 +172,7 @@ campaignRoutes.delete("/:id", requireRole("editor"), async (c) => {
   });
   return c.json({ ok: true });
 });
-async function decideOnBudget(env, accountId, userId, campaign, decision, note) {
+async function decideOnBudget(env: Env, accountId, userId, campaign, decision, note) {
   const pending = campaign.pending_budget_cents ?? 0;
   const policy = await getApprovalPolicy(env.DB, accountId);
   const casts = await listEntityApprovals(env.DB, accountId, CAMPAIGN_BUDGET, campaign.id);
@@ -256,7 +257,7 @@ async function decideOnBudget(env, accountId, userId, campaign, decision, note) 
     progress: { recorded: true, have: verdict.have, need: verdict.need, remaining: verdict.remaining }
   };
 }
-async function auditBudgetApproved(env, accountId, userId, campaign, amount, have, need, note, raced) {
+async function auditBudgetApproved(env: Env, accountId, userId, campaign, amount, have, need, note, raced) {
   await auditAsUser(env.DB, accountId, userId, {
     action: "campaign.budget_approved",
     entity_type: "campaign",

@@ -1,7 +1,8 @@
+import type { Env } from "../types";
 import { snippet } from "../notify/workflow";
 
 // src/research/search.ts
-export async function webSearch(env, query, max = 5, fetchImpl = fetch) {
+export async function webSearch(env: Env, query, max = 5, fetchImpl = fetch) {
   if (!env.SEARCH_API_KEY) return null;
   try {
     const res = await fetchImpl("https://api.tavily.com/search", {

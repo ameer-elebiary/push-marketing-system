@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
@@ -8,7 +9,7 @@ import { auditAsUser } from "../db/audit-actor";
 import { deleteConnection, getConnection, listConnections, upsertConnection } from "../db/connections";
 
 // src/routes/connections.ts
-export var connectionRoutes = new Hono();
+export var connectionRoutes = new Hono<AppEnv>();
 connectionRoutes.use("*", requireAuth);
 var SUPPORTED = ["telegram", "scroll"];
 function isHttpUrl(v) {

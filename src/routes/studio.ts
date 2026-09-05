@@ -1,3 +1,4 @@
+import type { AppEnv, Env } from "../types";
 import { Hono } from "hono";
 import { generatePosts, generateVariations } from "../ai/generate";
 import { generateImage } from "../ai/image";
@@ -55,7 +56,7 @@ async function readJson(c) {
   const parsed = await c.req.json().catch(() => null);
   return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
 }
-async function decideOnPost(env, accountId, userId, post, decision, note, notifyOpts = {}) {
+async function decideOnPost(env: Env, accountId, userId, post, decision, note?, notifyOpts = {}) {
   if (post.status === decision) return { outcome: "unchanged" };
   if (!canReview(post.status)) return { outcome: "illegal" };
   const policy = await getApprovalPolicy(env.DB, accountId);
@@ -155,7 +156,7 @@ function partialEntryBody(have, need, note) {
   const verb = `Approved (${have} of ${need}) \u2014 awaiting further sign-off`;
   return note ? `${verb} \xB7 ${note}` : verb;
 }
-export var studioRoutes = new Hono();
+export var studioRoutes = new Hono<AppEnv>();
 studioRoutes.use("*", requireAuth);
 studioRoutes.post("/generate", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }), async (c) => {
   const accountId = c.get("accountId");

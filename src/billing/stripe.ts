@@ -1,5 +1,7 @@
+import type { Env } from "../types";
+
 // src/billing/stripe.ts
-export async function createCheckout(env, opts, fetchImpl = fetch) {
+export async function createCheckout(env: Env, opts, fetchImpl = fetch) {
   if (!env.STRIPE_SECRET_KEY) return null;
   const form2 = new URLSearchParams();
   form2.set("mode", "subscription");
@@ -22,7 +24,7 @@ export async function createCheckout(env, opts, fetchImpl = fetch) {
     return null;
   }
 }
-export async function createPortalSession(env, opts, fetchImpl = fetch) {
+export async function createPortalSession(env: Env, opts, fetchImpl = fetch) {
   if (!env.STRIPE_SECRET_KEY) return null;
   const form2 = new URLSearchParams();
   form2.set("customer", opts.customerId);

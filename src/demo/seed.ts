@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { recordFollowers } from "../db/audience";
 import { auditAsUser } from "../db/audit-actor";
 import { addFact, createBrand } from "../db/brands";
@@ -7,7 +8,7 @@ import { saveReport } from "../db/research";
 import { setActiveBrand } from "../db/settings";
 
 // src/demo/seed.ts
-export async function seedDemo(env, accountId, userId) {
+export async function seedDemo(env: Env, accountId, userId) {
   const now = Date.now();
   const brand = await createBrand(env.DB, accountId, "Demo \u2014 Nimbus Coffee");
   await addFact(env.DB, accountId, brand.id, "voice", "warm, witty, effortless \u2014 never corporate");

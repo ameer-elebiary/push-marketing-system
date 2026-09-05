@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { auditAsSystem } from "../db/audit-actor";
 
 // src/retention/media-sweep.ts
@@ -166,6 +167,6 @@ async function sweepOrphanMedia(bucket, db, kv, opts = {}) {
     }
   }
 }
-export async function runMediaSweep(env, opts = {}) {
+export async function runMediaSweep(env: Env, opts = {}) {
   return await sweepOrphanMedia(env.MEDIA, env.DB, env.RL, opts);
 }

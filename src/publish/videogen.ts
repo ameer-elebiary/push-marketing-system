@@ -1,3 +1,5 @@
+import type { Env } from "../types";
+
 // src/publish/videogen.ts
 var HF_BASE = "https://platform.higgsfield.ai";
 var MOTION_PROMPT = "Subtle cinematic product motion, gentle zoom and light sweep, social media promo, no text.";
@@ -22,7 +24,7 @@ function findVideoUrl(node) {
   if (urls.length === 0) return null;
   return urls.find((u) => u.toLowerCase().includes(".mp4")) ?? urls.find((u) => u.toLowerCase().includes("video")) ?? null;
 }
-export async function imageToVideo(env, imageBytes, fetchImpl = fetch, opts = {}) {
+export async function imageToVideo(env: Env, imageBytes, fetchImpl = fetch, opts = {}) {
   if (!env.HF_API_KEY || !env.HF_API_SECRET) return null;
   const AUTH = `Key ${env.HF_API_KEY}:${env.HF_API_SECRET}`;
   const attempts = opts.attempts ?? 8;

@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { listAccountsWithOwnerPage } from "../db/accounts";
 import { auditAsSystem } from "../db/audit-actor";
 
@@ -38,7 +39,7 @@ async function clearCycle(kv, key) {
   } catch {
   }
 }
-export async function runAccountCycleTick(env, opts) {
+export async function runAccountCycleTick(env: Env, opts) {
   const kv = env.RL;
   const now = opts.now ?? Date.now();
   let state = await readCycle(kv, opts.key);

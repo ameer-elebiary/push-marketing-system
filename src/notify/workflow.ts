@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { atLeast } from "../auth/roles";
 import { findUserById, listMembers } from "../db/accounts";
 import { notify } from "../db/notifications";
@@ -13,7 +14,7 @@ export function snippet(body) {
   const points = [...trimmed];
   return points.length > SNIPPET_CHARS ? points.slice(0, SNIPPET_CHARS).join("") + "\u2026" : trimmed;
 }
-export async function notifyDecision(env, accountId, actorUserId, post, decision, note, opts = {}) {
+export async function notifyDecision(env: Env, accountId, actorUserId, post, decision, note, opts = {}) {
   try {
     const recipient = post.submitted_by ?? null;
     if (!recipient || recipient === actorUserId) return;
@@ -38,7 +39,7 @@ export async function notifyDecision(env, accountId, actorUserId, post, decision
   } catch {
   }
 }
-export async function notifyComment(env, accountId, actorUserId, post, commentBody, priorCommenterIds) {
+export async function notifyComment(env: Env, accountId, actorUserId, post, commentBody, priorCommenterIds) {
   try {
     const recipients = new Set();
     if (post.submitted_by) recipients.add(post.submitted_by);
@@ -60,7 +61,7 @@ export async function notifyComment(env, accountId, actorUserId, post, commentBo
   } catch {
   }
 }
-export async function notifyApprovalNeeded(env, accountId, actorUserId, post, progress, alreadyCastUserIds = []) {
+export async function notifyApprovalNeeded(env: Env, accountId, actorUserId, post, progress, alreadyCastUserIds = []) {
   try {
     const cast = new Set(alreadyCastUserIds.filter((id) => !!id));
     cast.add(actorUserId);
@@ -82,7 +83,7 @@ export async function notifyApprovalNeeded(env, accountId, actorUserId, post, pr
   } catch {
   }
 }
-export async function notifyPublishAbandoned(env, accountId, post, detail) {
+export async function notifyPublishAbandoned(env: Env, accountId, post, detail) {
   try {
     const recipients = new Set();
     if (post.submitted_by) recipients.add(post.submitted_by);
@@ -107,7 +108,7 @@ export async function notifyPublishAbandoned(env, accountId, post, detail) {
   } catch {
   }
 }
-export async function notifySubmitted(env, accountId, actorUserId, post) {
+export async function notifySubmitted(env: Env, accountId, actorUserId, post) {
   try {
     const members = await listMembers(env.DB, accountId);
     const reviewers = members.filter((m) => m.id !== actorUserId && atLeast(m.role, "approver"));

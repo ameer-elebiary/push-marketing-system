@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { formatCents } from "../approval/budget";
 import { atLeast } from "../auth/roles";
 import { listMembers } from "../db/accounts";
@@ -11,7 +12,7 @@ function shortName(name) {
   const points = [...trimmed];
   return points.length > NAME_CHARS ? points.slice(0, NAME_CHARS).join("") + "\u2026" : trimmed;
 }
-export async function notifyBudgetSubmitted(env, accountId, actorUserId, campaign, amountCents, fromCents) {
+export async function notifyBudgetSubmitted(env: Env, accountId, actorUserId, campaign, amountCents, fromCents) {
   try {
     const members = await listMembers(env.DB, accountId);
     const reviewers = members.filter((m) => m.id !== actorUserId && atLeast(m.role, "approver"));
@@ -29,7 +30,7 @@ export async function notifyBudgetSubmitted(env, accountId, actorUserId, campaig
   } catch {
   }
 }
-export async function notifyBudgetApprovalNeeded(env, accountId, actorUserId, campaign, amountCents, progress, alreadyCastUserIds = []) {
+export async function notifyBudgetApprovalNeeded(env: Env, accountId, actorUserId, campaign, amountCents, progress, alreadyCastUserIds = []) {
   try {
     const cast = new Set(alreadyCastUserIds.filter((id) => !!id));
     cast.add(actorUserId);
@@ -50,7 +51,7 @@ export async function notifyBudgetApprovalNeeded(env, accountId, actorUserId, ca
   } catch {
   }
 }
-export async function notifyBudgetDecision(env, accountId, actorUserId, campaign, decision, amountCents, liveCents, note) {
+export async function notifyBudgetDecision(env: Env, accountId, actorUserId, campaign, decision, amountCents, liveCents, note) {
   try {
     const recipient = campaign.budget_submitted_by ?? null;
     if (!recipient || recipient === actorUserId) return;

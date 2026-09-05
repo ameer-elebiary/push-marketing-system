@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { captureError } from "./capture";
 
 // src/observability/cron.ts
@@ -24,7 +25,7 @@ export var CRON_JOBS = [
   { name: JOB.mediaSweep, label: "R2 orphan sweep", staleAfterMs: 8 * DAY },
   { name: JOB.approvalDigest, label: "Approver digest", staleAfterMs: 4 * DAY }
 ];
-async function recordHeartbeat(env, job, at = Date.now()) {
+async function recordHeartbeat(env: Env, job, at = Date.now()) {
   try {
     await env.DB.prepare(
       `INSERT INTO cron_heartbeats (job, last_success_at) VALUES (?, ?)
@@ -33,7 +34,7 @@ async function recordHeartbeat(env, job, at = Date.now()) {
   } catch {
   }
 }
-export async function readHeartbeat(env, job) {
+export async function readHeartbeat(env: Env, job) {
   try {
     const row = await env.DB.prepare("SELECT last_success_at FROM cron_heartbeats WHERE job = ?").bind(job).first();
     if (!row) return null;
@@ -43,7 +44,7 @@ export async function readHeartbeat(env, job) {
     return null;
   }
 }
-export async function runCronJob(env, name, run, waitUntil) {
+export async function runCronJob(env: Env, name, run, waitUntil) {
   try {
     await run();
     await recordHeartbeat(env, name);

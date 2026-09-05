@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { makeModelFn } from "../ai/model";
 import { requireAuth } from "../auth/middleware";
@@ -24,7 +25,7 @@ import { buildStrategy } from "../strategy/plan";
 var RESEARCH_RATE_LIMIT = 40;
 var RESEARCH_RATE_WINDOW_SEC = 86400;
 var researchRateKey = (accountId) => `research:${accountId}`;
-export var researchRoutes = new Hono();
+export var researchRoutes = new Hono<AppEnv>();
 researchRoutes.use("*", requireAuth);
 var researchLimit = rateLimit({
   limit: RESEARCH_RATE_LIMIT,

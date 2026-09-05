@@ -1,3 +1,4 @@
+import type { AppEnv, Env } from "../types";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "../auth/password";
@@ -11,7 +12,7 @@ import { passwordResetEmail, welcomeEmail } from "../email/templates";
 import { checkRate, clientIp, rateLimit, rateLimited } from "../mw/ratelimit";
 
 // src/routes/auth.ts
-export var authRoutes = new Hono();
+export var authRoutes = new Hono<AppEnv>();
 var DUMMY_HASH2 = "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 function setSid(c, sid) {
   setCookie(c, "sid", sid, { httpOnly: true, secure: true, sameSite: "Lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
@@ -68,7 +69,7 @@ var BAD_TOKEN = { error: "invalid or expired reset link" };
 var RESET_IP_LIMIT = 5;
 var RESET_EMAIL_LIMIT = 3;
 var RESET_WINDOW_SEC = 3600;
-async function deliverReset(env, opts) {
+async function deliverReset(env: Env, opts) {
   try {
     const row = await getReset(env.DB, opts.selector);
     if (!row) return;

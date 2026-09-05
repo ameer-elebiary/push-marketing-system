@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
@@ -7,7 +8,7 @@ import { CADENCE_MS, createJob, deleteJob, getJob, listJobs, setJobActive } from
 // src/routes/recurring.ts
 var ALLOWED_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "telegram"];
 var ALLOWED_CADENCE = ["daily", "weekly"];
-export var recurringRoutes = new Hono();
+export var recurringRoutes = new Hono<AppEnv>();
 recurringRoutes.use("*", requireAuth);
 recurringRoutes.post("/", requireRole("editor"), async (c) => {
   const accountId = c.get("accountId");

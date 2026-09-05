@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { hashPassword, verifyPassword } from "../auth/password";
@@ -13,7 +14,7 @@ import { assembleAccountExport } from "../export/account-export";
 import { rateLimit } from "../mw/ratelimit";
 
 // src/routes/account.ts
-export var accountRoutes = new Hono();
+export var accountRoutes = new Hono<AppEnv>();
 accountRoutes.use("*", requireAuth);
 accountRoutes.get("/", async (c) => {
   const user = await findUserById(c.env.DB, c.get("userId"));
@@ -116,7 +117,7 @@ accountRoutes.delete("/", requireRole("owner"), async (c) => {
   });
   return c.json({ ok: true });
 });
-export var whitelabelRoutes = new Hono();
+export var whitelabelRoutes = new Hono<AppEnv>();
 whitelabelRoutes.use("*", requireAuth);
 var HEX = /^#[0-9a-fA-F]{6}$/;
 whitelabelRoutes.get("/", requireRole("viewer"), async (c) => {

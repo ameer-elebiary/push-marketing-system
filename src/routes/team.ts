@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { hashPassword } from "../auth/password";
@@ -10,7 +11,7 @@ import { sendEmail } from "../email/send";
 import { inviteEmail } from "../email/templates";
 
 // src/routes/team.ts
-export var teamRoutes = new Hono();
+export var teamRoutes = new Hono<AppEnv>();
 teamRoutes.use("*", requireAuth);
 var INVITE_TTL_SEC = 604800;
 var safe = (u) => ({ id: u.id, email: u.email, role: u.role, created_at: u.created_at });

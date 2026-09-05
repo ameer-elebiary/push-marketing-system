@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { MAX_BUDGET_CENTS, formatCents, isCentsInput } from "../approval/budget";
 import { MAX_APPROVALS_REQUIRED } from "../approval/policy";
@@ -7,7 +8,7 @@ import { auditAsUser } from "../db/audit-actor";
 import { getSettings, setApprovalPolicy, setBudgetThreshold, setSocialApproval } from "../db/settings";
 
 // src/routes/settings.ts
-export var settingsRoutes = new Hono();
+export var settingsRoutes = new Hono<AppEnv>();
 settingsRoutes.use("*", requireAuth);
 settingsRoutes.get("/", async (c) => c.json(await getSettings(c.env.DB, c.get("accountId"))));
 function readThreshold(raw2) {

@@ -58,7 +58,7 @@ export async function reviewPost(db, accountId, postId, decision, userId, note) 
   ).bind(decision, Date.now(), userId, note ?? null, decision, postId, accountId, ...REVIEWABLE_FROM).run();
   return (res.meta.changes ?? 0) > 0;
 }
-export async function listPendingReview(db, accountId, brandId) {
+export async function listPendingReview(db, accountId, brandId?) {
   const sql = "SELECT * FROM posts WHERE account_id = ? AND status = 'pending_review'" + (brandId ? " AND brand_id = ?" : "") + " ORDER BY COALESCE(submitted_at, created_at) ASC, id ASC";
   const stmt = brandId ? db.prepare(sql).bind(accountId, brandId) : db.prepare(sql).bind(accountId);
   const { results } = await stmt.all();

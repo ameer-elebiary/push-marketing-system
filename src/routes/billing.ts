@@ -1,3 +1,4 @@
+import type { AppEnv, Env } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
@@ -10,7 +11,7 @@ import { listBrands } from "../db/brands";
 import { listConnections } from "../db/connections";
 
 // src/routes/billing.ts
-export var billingRoutes = new Hono();
+export var billingRoutes = new Hono<AppEnv>();
 function statusAction(status) {
   switch (status) {
     case "past_due":
@@ -44,7 +45,7 @@ async function applyPlan(db, accountId, plan, status) {
     meta: { from: fromPlan, to: plan, from_status: fromStatus, status }
   });
 }
-function subscriptionToBilling(env, obj) {
+function subscriptionToBilling(env: Env, obj) {
   const priceId = obj.items?.data?.[0]?.price?.id;
   const planKey = priceId === env.STRIPE_PRICE_PRO ? "pro" : priceId === env.STRIPE_PRICE_STARTER ? "starter" : "free";
   const stripeStatus = obj.status;

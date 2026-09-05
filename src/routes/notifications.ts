@@ -1,10 +1,11 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
 import { getNotifyPrefs, listNotifications, markAllRead, markRead, setApprovalDigestPref, unreadCount } from "../db/notifications";
 
 // src/routes/notifications.ts
-export var notificationRoutes = new Hono();
+export var notificationRoutes = new Hono<AppEnv>();
 notificationRoutes.use("*", requireAuth);
 function num2(raw2) {
   if (raw2 === void 0 || raw2.trim() === "") return void 0;

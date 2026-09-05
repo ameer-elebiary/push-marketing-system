@@ -1,3 +1,4 @@
+import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
@@ -10,7 +11,7 @@ import { TREND_DEFAULT_DAYS, TREND_MAX_DAYS, bucketByDay, summarize, summarizeBy
 import { snippet } from "../notify/workflow";
 
 // src/routes/metrics.ts
-export var metricsRoutes = new Hono();
+export var metricsRoutes = new Hono<AppEnv>();
 metricsRoutes.use("*", requireAuth);
 metricsRoutes.get("/summary", requireRole("viewer"), async (c) => {
   const metrics = await listMetrics(c.env.DB, c.get("accountId"));

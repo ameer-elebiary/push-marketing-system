@@ -1,3 +1,4 @@
+import type { AppEnv, Env } from "./types";
 import { Hono } from "hono";
 import { jsxDEV } from "hono/jsx/jsx-dev-runtime";
 import { requireAuth, requirePage } from "./auth/middleware";
@@ -45,7 +46,7 @@ import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing,
 import { PublicReport } from "./ui/report";
 
 // src/index.tsx
-var app = new Hono();
+var app = new Hono<AppEnv>();
 async function onAppError(err, c) {
   let path = "";
   try {
@@ -217,7 +218,7 @@ app.get("/hq", (c) => {
   const key = c.req.query("key");
   return c.html(jsxDEV(HqPage, { hasKey: !!key, keyValue: key ?? "" }));
 });
-async function runScheduledPublish(env) {
+async function runScheduledPublish(env: Env) {
   const due = await listDuePosts(env.DB, Date.now());
   let published = 0;
   for (const post of due) {
@@ -243,13 +244,13 @@ async function runScheduledPublish(env) {
   }
   return published;
 }
-async function handlePublishFailure(env, post, rawError) {
+async function handlePublishFailure(env: Env, post, rawError) {
   try {
     await recordAndAnnouncePublishFailure(env, post, rawError);
   } catch {
   }
 }
-async function recordAndAnnouncePublishFailure(env, post, rawError) {
+async function recordAndAnnouncePublishFailure(env: Env, post, rawError) {
   const outcome = await recordPublishFailure(env.DB, post, rawError, Date.now());
   if (!outcome.applied) return;
   const meta = {
@@ -278,7 +279,7 @@ async function recordAndAnnouncePublishFailure(env, post, rawError) {
     });
   }
 }
-function jobsForCron(cron, env) {
+function jobsForCron(cron, env: Env) {
   if (cron === "0 8 * * 1") return [
     { name: JOB.weeklyDigest, run: () => runWeeklyDigest(env, env.APP_ORIGIN) },
     { name: JOB.mediaSweep, run: () => runMediaSweep(env) }
@@ -294,7 +295,7 @@ function jobsForCron(cron, env) {
     { name: JOB.approvalDigestDrain, run: () => drainApprovalDigest(env, env.APP_ORIGIN) }
   ];
 }
-async function runScheduled(event, env, ctx) {
+async function runScheduled(event, env: Env, ctx) {
   const cron = event.cron;
   const waitUntil = (p) => {
     try {
@@ -310,7 +311,7 @@ var index_default = {
   // Wrap app.fetch so an exception the framework itself surfaces (rather than a handler
   // throw, which onError catches) is still captured and answered with a clean 500. Both
   // paths route through captureError, which never throws.
-  fetch: async (req, env, ctx) => {
+  fetch: async (req, env: Env, ctx) => {
     try {
       return await app.fetch(req, env, ctx);
     } catch (e) {
@@ -336,7 +337,7 @@ var index_default = {
       });
     }
   },
-  scheduled: async (event, env, ctx) => {
+  scheduled: async (event, env: Env, ctx) => {
     await runScheduled(event, env, ctx);
   }
 };

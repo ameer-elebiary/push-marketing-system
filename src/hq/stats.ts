@@ -1,7 +1,8 @@
+import type { Env } from "../types";
 import { summarize } from "../measure/roi";
 
 // src/hq/stats.ts
-export async function marketingStats(env) {
+export async function marketingStats(env: Env) {
   const one = async (sql) => (await env.DB.prepare(sql).first())?.n ?? 0;
   const accounts = await one("SELECT COUNT(*) n FROM accounts");
   const posts = await one("SELECT COUNT(*) n FROM posts");

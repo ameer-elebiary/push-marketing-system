@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { listAudience } from "../db/audience";
 import { resolveActiveBrand } from "../db/brands";
 import { listMetrics } from "../db/metrics";
@@ -7,7 +8,7 @@ import { summarize, summarizeByPost } from "../measure/roi";
 import { snippet } from "../notify/workflow";
 
 // src/dashboard/public.ts
-export async function buildPublicDashboard(env, accountId, nowMs2) {
+export async function buildPublicDashboard(env: Env, accountId, nowMs2) {
   const brand = await resolveActiveBrand(env.DB, accountId);
   const metrics = await listMetrics(env.DB, accountId);
   const roi = summarize(metrics);

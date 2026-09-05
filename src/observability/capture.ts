@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { sanitizeError, scrubSecrets } from "../publish/failure";
 
 // src/observability/capture.ts
@@ -29,7 +30,7 @@ function sanitizeStack(raw2) {
   t = t.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   return t ? truncate2(t, MAX_STACK_CHARS) : null;
 }
-export async function captureError(env, ctx, err, fetchImpl = fetch) {
+export async function captureError(env: Env, ctx, err, fetchImpl = fetch) {
   try {
     const c = typeof ctx === "string" ? { source: ctx } : ctx;
     const source = truncate2(String(c.source ?? "unknown"), 200);

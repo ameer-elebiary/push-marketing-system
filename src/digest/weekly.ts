@@ -1,3 +1,4 @@
+import type { Env } from "../types";
 import { listAudience } from "../db/audience";
 import { resolveActiveBrand } from "../db/brands";
 import { listMetrics } from "../db/metrics";
@@ -8,7 +9,7 @@ import { audienceByPlatform } from "../measure/audience";
 import { summarize, summarizeByPost } from "../measure/roi";
 
 // src/digest/weekly.ts
-async function buildDigest(env, accountId, accountName) {
+async function buildDigest(env: Env, accountId, accountName) {
   const metrics = await listMetrics(env.DB, accountId);
   const roi = summarize(metrics);
   const posts = await listPosts(env.DB, accountId);
