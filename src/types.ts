@@ -77,6 +77,12 @@ export type PostStatus =
   | "published"
   | "failed";
 
+/** Account settings that affect publishing. */
+export interface PublishSettings {
+  utm_enabled: boolean;
+  utm_medium: string;
+}
+
 export type Decision = "approved" | "rejected";
 export type BudgetStatus = "pending_review" | "approved" | "rejected";
 

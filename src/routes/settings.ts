@@ -5,7 +5,7 @@ import { MAX_APPROVALS_REQUIRED } from "../approval/policy";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
 import { auditAsUser } from "../db/audit-actor";
-import { getSettings, setApprovalPolicy, setBudgetThreshold, setSocialApproval } from "../db/settings";
+import { setUtm, getSettings, setApprovalPolicy, setBudgetThreshold, setSocialApproval } from "../db/settings";
 
 // src/routes/settings.ts
 export var settingsRoutes = new Hono<AppEnv>();
@@ -36,6 +36,17 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
   const budget = readBudgetThreshold(body.budget_approval_cents);
   if (!budget.ok)
     return c.json({ error: `budget_approval_cents must be a whole number of cents between 0 and ${MAX_BUDGET_CENTS}` }, 400);
+  if (body.utm_enabled !== void 0 && typeof body.utm_enabled !== "boolean")
+    return c.json({ error: "utm_enabled must be true or false" }, 400);
+  // utm_medium lands in a URL, so keep it to the characters analytics tools
+  // group on cleanly rather than letting anything through.
+  let utmMedium;
+  if (body.utm_medium !== void 0) {
+    const raw = String(body.utm_medium ?? "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,29}$/.test(raw))
+      return c.json({ error: "utm_medium must be 1-30 characters: letters, digits, - or _" }, 400);
+    utmMedium = raw;
+  }
   const before = await getSettings(c.env.DB, accountId).catch(() => null);
   const dialSent = body.social_requires_approval !== void 0;
   const to = !!body.social_requires_approval;
@@ -43,6 +54,8 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
   if (threshold.value !== void 0 || selfApprove !== void 0)
     await setApprovalPolicy(c.env.DB, accountId, { approvals_required: threshold.value, allow_self_approve: selfApprove });
   if (budget.value !== void 0) await setBudgetThreshold(c.env.DB, accountId, budget.value);
+  if (body.utm_enabled !== void 0 || utmMedium !== void 0)
+    await setUtm(c.env.DB, accountId, { enabled: body.utm_enabled, medium: utmMedium });
   const from = before?.social_requires_approval;
   if (dialSent && from !== to) {
     await auditAsUser(c.env.DB, accountId, c.get("userId"), {

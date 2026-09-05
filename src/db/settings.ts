@@ -23,8 +23,24 @@ export async function getSettings(db, accountId) {
     active_brand_id: row?.active_brand_id ?? null,
     wl_brand_name: row?.wl_brand_name ?? null,
     wl_accent: row?.wl_accent ?? null,
-    wl_logo_key: row?.wl_logo_key ?? null
+    wl_logo_key: row?.wl_logo_key ?? null,
+    // Off unless explicitly turned on: tagging rewrites the links a customer's
+    // audience clicks, which is their call rather than a default to inherit.
+    utm_enabled: row?.utm_enabled === 1,
+    utm_medium: row?.utm_medium || "social"
   };
+}
+export async function setUtm(db, accountId, { enabled, medium }) {
+  const sets = [];
+  const vals = [];
+  if (enabled !== void 0) { sets.push("utm_enabled = ?"); vals.push(enabled ? 1 : 0); }
+  if (medium !== void 0) { sets.push("utm_medium = ?"); vals.push(medium); }
+  if (sets.length === 0) return;
+  await db.prepare(
+    `INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`
+  ).bind(accountId).run();
+  await db.prepare(`UPDATE settings SET ${sets.join(", ")} WHERE account_id = ?`)
+    .bind(...vals, accountId).run();
 }
 export async function setWhiteLabel(db, accountId, fields) {
   const sets = [];

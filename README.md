@@ -66,7 +66,7 @@ opposite of whatever it sits on.
 ### Tests
 
 ```bash
-npm test        # 299 tests, ~1s, no infrastructure
+npm test        # 322 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 
@@ -184,6 +184,13 @@ connector that refuses an over-length post, the generator that writes it, and
 the composer's live counter all read the same number — the composer counts
 graphemes where the platform does, so an emoji-heavy Bluesky post is not
 wrongly flagged.
+
+**Link attribution.** With campaign tagging on, links in a published post get
+`utm_source` (the channel), `utm_medium` and `utm_campaign` (the campaign,
+slugified) — so the ROI numbers can be traced back to the post that earned
+them. Applied at publish, never on save, so the stored draft stays exactly what
+the writer typed. A tag the author set by hand is never overwritten, and
+trailing sentence punctuation is not swallowed into the link. Off by default.
 
 Each connected channel has a **Check** button. Every check is read-only —
 Telegram's `getMe` plus `getChat`, a GET on the Discord webhook, a Bluesky

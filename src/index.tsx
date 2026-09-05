@@ -23,6 +23,7 @@ import { publishToChannel } from "./publish/connector";
 import { MAX_PUBLISH_ATTEMPTS } from "./publish/failure";
 import { limitsForClient } from "./publish/limits";
 import { loadPostMedia } from "./publish/media";
+import { preparePost } from "./publish/prepare";
 import { resolveConnection } from "./publish/resolve";
 import { runDueGenerations } from "./recurring/run";
 import { runMediaSweep } from "./retention/media-sweep";
@@ -239,7 +240,10 @@ async function runScheduledPublish(env: Env) {
     try {
       const conn = await resolveConnection(env, post.account_id, post.platform);
       const media = await loadPostMedia(env, post);
-      const res = await publishToChannel(post, conn, fetch, media);
+      // Campaign tagging is applied here, not on save: the stored body stays
+      // exactly what the writer typed.
+      const ready = await preparePost(env, post);
+      const res = await publishToChannel(ready, conn, fetch, media);
       if (res.ok) {
         await markPublishedById(env.DB, post.id, Date.now());
         await auditAsSystem(env.DB, post.account_id, {

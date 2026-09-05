@@ -2175,6 +2175,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         { href: "#s-account", label: "Account" },
         { href: "#s-approvals", label: "Approvals" },
         { href: "#s-notifications", label: "Notifications" },
+        { href: "#s-attribution", label: "Attribution" },
         { href: "#s-channels", label: "Channels" },
         { href: "#s-brands", label: "Brands" },
         { href: "#s-billing", label: "Plan & billing" },
@@ -2308,6 +2309,22 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           <button type="submit" id="wlLogoBtn">Upload logo</button>
         </form>
       </div>
+    </div>
+  </Section>
+  <Section id="s-attribution" title="Link attribution" sub="Tag the links in your posts so your analytics can tell you which post brought someone in.">
+    <div id="utmCard" class="card">
+      <h2>Campaign tags (UTM)</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"When this is on, links in a published post are tagged with the channel they went out on and the campaign they belong to. Your own links are never overwritten \u2014 if you already wrote a utm_source, it stays. Tagging happens at publish; the draft you write is left exactly as typed."}
+      </p>
+      <label class="pm-row" style="gap:8px;margin-top:12px">
+        <input type="checkbox" id="utmEnabled" onchange="saveUtm()" />
+        <span>Tag links on publish</span>
+      </label>
+      <label style="font-size:13px;color:var(--ink-3);margin-top:12px;display:block">utm_medium</label>
+      <input id="utmMedium" placeholder="social" maxlength={30} style="max-width:220px" onchange="saveUtm()" />
+      <p class="pm-note" id="utmExample" style="margin:10px 0 0;font-family:var(--font-mono);font-size:12px;word-break:break-all"></p>
+      <p class="pm-note" id="utmMsg" aria-live="polite" style="margin:8px 0 0"></p>
     </div>
   </Section>
   <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Until something is connected, publishing writes a placeholder instead of a post.">
@@ -2812,6 +2829,40 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(!r.ok){ alert((await r.json()).error||'Could not delete brand'); return; }
         await loadBrands();
       }
+      function renderUtmExample(){
+        var on=document.getElementById('utmEnabled').checked;
+        var med=(document.getElementById('utmMedium').value||'social').trim();
+        var out=document.getElementById('utmExample');
+        // Show the actual result rather than describing it -- the shape of a
+        // tagged link is the whole question someone has here.
+        out.textContent=on
+          ? 'https://yourbrand.com/sale?utm_source=bluesky&utm_medium='+med+'&utm_campaign=summer-sale'
+          : 'https://yourbrand.com/sale  (untagged)';
+        out.style.color=on?'var(--ink-2)':'var(--ink-3)';
+      }
+      async function saveUtm(){
+        var msg=document.getElementById('utmMsg');
+        var body={utm_enabled:document.getElementById('utmEnabled').checked};
+        var med=document.getElementById('utmMedium').value.trim();
+        if(med) body.utm_medium=med;
+        renderUtmExample();
+        try{
+          var r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+          var j=await r.json().catch(function(){return {};});
+          if(r.ok){ msg.textContent='Saved.'; msg.style.color='var(--ok)'; }
+          else { msg.textContent=j.error||'Could not save'; msg.style.color='var(--bad)'; }
+        } catch(e){ msg.textContent='Could not reach the server'; msg.style.color='var(--bad)'; }
+      }
+      async function loadUtm(){
+        try{
+          var r=await fetch('/api/settings'); var j=await r.json();
+          var st=j.settings||j||{};
+          document.getElementById('utmEnabled').checked=!!st.utm_enabled;
+          document.getElementById('utmMedium').value=st.utm_medium||'social';
+        } catch(e){}
+        renderUtmExample();
+      }
+      loadUtm();
       async function loadConnections(){
         const r=await fetch('/api/connections');
         if(!r.ok){ document.getElementById('connList').innerHTML='<p class="pm-note">Could not load your channels \u2014 refresh to try again.</p>'; return; }
