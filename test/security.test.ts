@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decryptSecret, encryptSecret } from "../src/crypto/secrets";
+import { credentialsKeyProblem, decryptSecret, encryptSecret } from "../src/crypto/secrets";
 import { MIN_PASSWORD_LENGTH, hashPassword, timingSafeEqual, verifyPassword } from "../src/auth/password";
 import { publishToChannel } from "../src/publish/connector";
 
@@ -160,5 +160,30 @@ describe("publishToChannel", () => {
       (async () => { throw new Error("must not be called"); }) as any,
     );
     expect(res.externalId).toBe("stub-instagram-p1");
+  });
+});
+
+describe("credentialsKeyProblem", () => {
+  it("accepts the AES key sizes", () => {
+    for (const bytes of [16, 24, 32]) {
+      expect(credentialsKeyProblem(Buffer.alloc(bytes, 1).toString("base64")), String(bytes)).toBeNull();
+    }
+  });
+
+  it("says the secret is missing rather than failing inside WebCrypto", () => {
+    for (const unset of [undefined, null, ""]) {
+      expect(credentialsKeyProblem(unset as never)).toContain("CREDENTIALS_KEY");
+    }
+  });
+
+  it("names the actual size when the key is the wrong length", () => {
+    // The case that produced an opaque 500: a 29-byte key reads as 232 bits.
+    const problem = credentialsKeyProblem(Buffer.alloc(29, 1).toString("base64"));
+    expect(problem).toContain("29 bytes");
+    expect(problem).toContain("16, 24 or 32");
+  });
+
+  it("rejects something that is not base64 at all", () => {
+    expect(credentialsKeyProblem("!!!not base64!!!")).toContain("base64");
   });
 });

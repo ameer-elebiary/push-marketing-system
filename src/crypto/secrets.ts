@@ -5,6 +5,33 @@ function b64ToBytes(s) {
 function bytesToB64(b) {
   return btoa(String.fromCharCode(...b));
 }
+/** AES-GCM accepts these key sizes and no others. */
+const VALID_KEY_BYTES = [16, 24, 32];
+
+/**
+ * Why this key cannot be used, or null when it is fine.
+ *
+ * Without this a mis-sized CREDENTIALS_KEY surfaces as `{"error":"internal
+ * error"}` from WebCrypto with nothing pointing at the cause -- which is
+ * exactly how it presents when the secret was never set. Connecting a channel
+ * is the only place a customer meets it, so the message has to say what to fix.
+ */
+export function credentialsKeyProblem(keyB64) {
+  if (typeof keyB64 !== "string" || !keyB64) {
+    return "credential storage is not configured — set the CREDENTIALS_KEY secret";
+  }
+  let bytes;
+  try {
+    bytes = b64ToBytes(keyB64);
+  } catch {
+    return "CREDENTIALS_KEY is not valid base64";
+  }
+  if (!VALID_KEY_BYTES.includes(bytes.length)) {
+    return `CREDENTIALS_KEY decodes to ${bytes.length} bytes; it must be 16, 24 or 32`;
+  }
+  return null;
+}
+
 async function importKey(keyB64) {
   return crypto.subtle.importKey("raw", b64ToBytes(keyB64), "AES-GCM", false, ["encrypt", "decrypt"]);
 }

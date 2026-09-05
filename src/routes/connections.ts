@@ -4,7 +4,7 @@ import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
 import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
-import { encryptSecret } from "../crypto/secrets";
+import { credentialsKeyProblem, encryptSecret } from "../crypto/secrets";
 import { auditAsUser } from "../db/audit-actor";
 import { deleteConnection, getConnection, listConnections, upsertConnection } from "../db/connections";
 import { isDiscordWebhook, isSlackWebhook } from "../publish/channels/webhook";
@@ -79,6 +79,10 @@ connectionRoutes.post("/:platform", requireRole("admin"), async (c) => {
     if (!withinLimit(existing.length, plan.limits.connections))
       return c.json({ error: "channel limit reached \u2014 upgrade your plan", upgrade: true }, 402);
   }
+  // Check before encrypting: a bad key raises inside WebCrypto, and that
+  // surfaces as an opaque 500 that looks identical to any other bug.
+  const keyProblem = credentialsKeyProblem(c.env.CREDENTIALS_KEY);
+  if (keyProblem) return c.json({ error: keyProblem, configured: false }, 503);
   const enc = await encryptSecret(JSON.stringify(creds), c.env.CREDENTIALS_KEY);
   await upsertConnection(c.env.DB, accountId, platform, enc);
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
