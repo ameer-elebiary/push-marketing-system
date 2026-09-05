@@ -28,8 +28,29 @@ import { topPerformers } from "../measure/performers";
 import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
 import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
 import { publishToChannel } from "../publish/connector";
-import { resolveConnection } from "../publish/resolve";
+import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { imageToVideo } from "../publish/videogen";
+
+/**
+ * resolveConnection now throws when a row exists but will not decrypt, so that
+ * a rotated key cannot masquerade as "not connected" and stub the publish. In
+ * a request handler that is a 409 the operator can act on, not a 500.
+ */
+async function resolveConnectionOr409(c, accountId, platform) {
+  try {
+    return { conn: await resolveConnection(c.env, accountId, platform) };
+  } catch (e) {
+    if (e instanceof ConnectionUnreadableError) {
+      return {
+        response: c.json(
+          { error: e.message, reconnect: platform },
+          409
+        )
+      };
+    }
+    throw e;
+  }
+}
 
 // src/routes/studio.ts
 var nowMs = () => Date.now();
@@ -668,8 +689,9 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   if (settings.social_requires_approval && !["approved", "ready"].includes(post.status)) {
     return c.json({ error: "approval required before publishing" }, 409);
   }
-  const conn = await resolveConnection(c.env, accountId, post.platform);
-  const result = await publishToChannel(post, conn);
+  const resolved = await resolveConnectionOr409(c, accountId, post.platform);
+  if (resolved.response) return resolved.response;
+  const result = await publishToChannel(post, resolved.conn);
   if (!result.ok) return c.json({ error: "publish failed", detail: result.error }, 502);
   await markPublished(c.env.DB, accountId, id, nowMs());
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
@@ -713,7 +735,9 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), async (c) => {
   const id = c.req.param("id");
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
-  const conn = await resolveConnection(c.env, accountId, "scroll");
+  const resolved = await resolveConnectionOr409(c, accountId, "scroll");
+  if (resolved.response) return resolved.response;
+  const conn = resolved.conn;
   if (!conn) return c.json({ error: "connect Scroll first (Settings \u2192 Connected channels)", configured: false }, 400);
   if (!post.image_key) return c.json({ error: "generate an image for this post first" }, 400);
   const imgObj = await c.env.MEDIA.get(post.image_key);
@@ -744,7 +768,9 @@ studioRoutes.post("/posts/:id/sync-scroll", requireRole("editor"), async (c) => 
   if (!post) return c.json({ error: "not found" }, 404);
   const push = await getScrollPush(c.env.DB, accountId, id);
   if (!push) return c.json({ error: "this post wasn't sent to Scroll" }, 400);
-  const conn = await resolveConnection(c.env, accountId, "scroll");
+  const resolved = await resolveConnectionOr409(c, accountId, "scroll");
+  if (resolved.response) return resolved.response;
+  const conn = resolved.conn;
   if (!conn) return c.json({ error: "connect Scroll first" }, 400);
   const origin = new URL(String(conn.creds.ingestUrl)).origin;
   const _url = `${origin}/api/ingest/economics/${push.scroll_post_id}`;
