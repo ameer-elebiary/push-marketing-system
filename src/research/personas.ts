@@ -1,3 +1,5 @@
+import { extractJsonObject } from "../ai/json";
+
 // src/research/personas.ts
 export async function generatePersonas(brandContext, notes, model) {
   const system = `You are an audience strategist. Using the brand context (and optional notes), produce 2-4 realistic buyer personas for THIS brand. Base them on the brand's stated audience/voice/offers \u2014 do not contradict them. Output ONLY a JSON object { "personas": [ { "name": string (a short persona label like "Busy Cafe Owner"), "snapshot": string (age/role/context, 1-2 sentences), "goals": string[], "pains": string[], "channels": string[] (where they spend time), "hooks": string[] (messaging angles that resonate) } ] }. No commentary.`;
@@ -8,42 +10,9 @@ Notes: ${notes || "(none)"}
 
 Return the personas JSON now.`;
   const raw2 = await model(system, user);
-  const obj = extractJsonObject4(raw2);
+  const obj = extractJsonObject(raw2);
   if (!obj || !Array.isArray(obj.personas)) throw new Error("could not parse personas");
   return { personas: sanitizePersonas(obj.personas) };
-}
-function extractJsonObject4(text) {
-  const start = text.indexOf("{");
-  if (start === -1) return null;
-  let depth = 0, inStr = false, esc = false;
-  for (let i = start; i < text.length; i++) {
-    const ch = text[i];
-    if (esc) {
-      esc = false;
-      continue;
-    }
-    if (ch === "\\") {
-      esc = true;
-      continue;
-    }
-    if (ch === '"') {
-      inStr = !inStr;
-      continue;
-    }
-    if (inStr) continue;
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) {
-        try {
-          return JSON.parse(text.slice(start, i + 1));
-        } catch {
-          return null;
-        }
-      }
-    }
-  }
-  return null;
 }
 function sanitizePersonas(list) {
   const str = (v) => typeof v === "string" ? v.slice(0, 500) : "";

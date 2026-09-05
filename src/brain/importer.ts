@@ -1,3 +1,5 @@
+import { extractJsonObject } from "../ai/json";
+
 // src/brain/importer.ts
 export async function importBrandFromUrl(url, model, fetchImpl = fetch) {
   const clean = validateUrl(url);
@@ -33,39 +35,6 @@ export function validateUrl(url) {
 }
 export function htmlToText(html) {
   return html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/\s+/g, " ").trim();
-}
-function extractJsonObject(text) {
-  const start = text.indexOf("{");
-  if (start === -1) return null;
-  let depth = 0, inStr = false, esc = false;
-  for (let i = start; i < text.length; i++) {
-    const ch = text[i];
-    if (esc) {
-      esc = false;
-      continue;
-    }
-    if (ch === "\\") {
-      esc = true;
-      continue;
-    }
-    if (ch === '"') {
-      inStr = !inStr;
-      continue;
-    }
-    if (inStr) continue;
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) {
-        try {
-          return JSON.parse(text.slice(start, i + 1));
-        } catch {
-          return null;
-        }
-      }
-    }
-  }
-  return null;
 }
 function sanitizeProposal(o) {
   const str = (v) => typeof v === "string" ? v.slice(0, 500) : void 0;

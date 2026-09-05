@@ -1,3 +1,5 @@
+import { firstBalancedJsonArray } from "./json";
+
 // src/ai/generate.ts
 var SYSTEM = `You are an expert social media copywriter. You write posts that strictly match the brand's voice, audience, and rules given to you. Never break a DONT rule. Output ONLY a JSON array of strings, one string per post. No commentary, no preamble, no text after the array.`;
 export async function generatePosts(input, claude) {
@@ -41,40 +43,4 @@ function markeredListFallback(text) {
     if (s.length >= 8) posts.push(s);
   }
   return posts.length > 0 ? posts : null;
-}
-function firstBalancedJsonArray(text) {
-  const start = text.indexOf("[");
-  if (start === -1) return null;
-  let depth = 0;
-  let inStr = false;
-  let esc = false;
-  for (let i = start; i < text.length; i++) {
-    const ch = text[i];
-    if (esc) {
-      esc = false;
-      continue;
-    }
-    if (ch === "\\") {
-      esc = true;
-      continue;
-    }
-    if (ch === '"') {
-      inStr = !inStr;
-      continue;
-    }
-    if (inStr) continue;
-    if (ch === "[") depth++;
-    else if (ch === "]") {
-      depth--;
-      if (depth === 0) {
-        try {
-          const a = JSON.parse(text.slice(start, i + 1));
-          if (Array.isArray(a) && a.length > 0 && a.every((x) => typeof x === "string")) return a;
-        } catch {
-        }
-        return null;
-      }
-    }
-  }
-  return null;
 }

@@ -1,4 +1,5 @@
 import { htmlToText, validateUrl } from "../brain/importer";
+import { extractJsonObject } from "../ai/json";
 
 // src/research/market.ts
 export async function fetchSource(url, fetchImpl = fetch) {
@@ -19,7 +20,7 @@ ${numbered}
 
 Return the JSON market report now, citing sources for every number/claim.`;
   const raw2 = await model(system, user);
-  const obj = extractJsonObject3(raw2);
+  const obj = extractJsonObject(raw2);
   if (!obj) throw new Error("could not parse market report");
   return sanitize2(topic, obj, sources.map((s) => s.url));
 }
@@ -33,39 +34,6 @@ export async function marketFromSources(topic, urls, model, fetchImpl = fetch) {
   }
   if (sources.length === 0) throw new Error("no readable sources");
   return synthesizeMarket(topic, sources, model);
-}
-function extractJsonObject3(text) {
-  const start = text.indexOf("{");
-  if (start === -1) return null;
-  let depth = 0, inStr = false, esc = false;
-  for (let i = start; i < text.length; i++) {
-    const ch = text[i];
-    if (esc) {
-      esc = false;
-      continue;
-    }
-    if (ch === "\\") {
-      esc = true;
-      continue;
-    }
-    if (ch === '"') {
-      inStr = !inStr;
-      continue;
-    }
-    if (inStr) continue;
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) {
-        try {
-          return JSON.parse(text.slice(start, i + 1));
-        } catch {
-          return null;
-        }
-      }
-    }
-  }
-  return null;
 }
 function sanitize2(topic, o, sourceUrls) {
   const str = (v) => typeof v === "string" ? v.slice(0, 1500) : "";
