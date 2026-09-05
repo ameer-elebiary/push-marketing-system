@@ -1,5 +1,6 @@
 import { scrubSecrets } from "../failure";
 import { mediaFitsPlatform } from "../media";
+import { limitFor } from "../limits";
 
 /**
  * Discord and Slack incoming webhooks.
@@ -13,10 +14,9 @@ import { mediaFitsPlatform } from "../media";
  * never returned by the connections API.
  */
 
-/** Discord rejects a message body over this. */
-export const DISCORD_MAX_CHARS = 2000;
-/** Slack's practical limit for a webhook `text` payload. */
-export const SLACK_MAX_CHARS = 40000;
+/** Both come from the shared table in ../limits so nothing drifts. */
+export const DISCORD_MAX_CHARS = limitFor("discord");
+export const SLACK_MAX_CHARS = limitFor("slack");
 
 function isHttpsUrl(v, host = null) {
   if (typeof v !== "string" || !v) return false;

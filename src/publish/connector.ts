@@ -2,11 +2,12 @@ import type { TelegramSendResult } from "../types";
 import { blueskyPublish } from "./channels/bluesky";
 import { discordPublish, slackPublish } from "./channels/webhook";
 import { mediaFitsPlatform } from "./media";
+import { limitFor } from "./limits";
 
 // src/publish/connector.ts
 
 /** Telegram allows 4096 characters in a message but only 1024 in a caption. */
-export const TELEGRAM_CAPTION_MAX = 1024;
+export const TELEGRAM_CAPTION_MAX = limitFor("telegram", true);
 
 async function telegramPublish(creds, text, fetchImpl = fetch, media = null) {
   const base = `https://api.telegram.org/bot${creds.botToken}`;

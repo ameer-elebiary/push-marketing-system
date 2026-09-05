@@ -1,6 +1,7 @@
 import type { BlueskyRecord, BlueskySession } from "../../types";
 import { scrubSecrets } from "../failure";
 import { mediaFitsPlatform } from "../media";
+import { countForPlatform, limitFor } from "../limits";
 /**
  * Bluesky, over the AT Protocol.
  *
@@ -17,23 +18,17 @@ import { mediaFitsPlatform } from "../media";
  * guessed at here.
  */
 
-export const BLUESKY_MAX_GRAPHEMES = 300;
+export const BLUESKY_MAX_GRAPHEMES = limitFor("bluesky");
 const DEFAULT_PDS = "https://bsky.social";
 
 /**
  * Bluesky counts graphemes, not UTF-16 code units, so "🇪🇬" is one character to
- * them and two to `String.length`. Intl.Segmenter gets this right; the length
- * fallback only over-counts, which fails safe.
+ * them and two to `String.length`. Kept as a named export because the limit is
+ * the most surprising thing about this connector; the counting itself lives in
+ * ../limits with every other platform's.
  */
 export function graphemeLength(text) {
-  try {
-    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    let n = 0;
-    for (const _ of seg.segment(text)) n++;
-    return n;
-  } catch {
-    return [...text].length;
-  }
+  return countForPlatform(text, "bluesky");
 }
 
 function pdsHost(creds) {

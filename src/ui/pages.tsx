@@ -1244,6 +1244,41 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
           return true;
         });
       }
+      var __limits=null;
+      async function loadPlatformLimits(){
+        if(__limits) return __limits;
+        try{ var r=await fetch('/api/platform-limits'); var j=await r.json(); __limits=j.limits||{}; }
+        catch(e){ __limits={}; }
+        return __limits;
+      }
+      // Count the way the platform counts. Bluesky counts graphemes, so a flag
+      // emoji is one character to them and two to String.length -- counting the
+      // wrong way would warn about a post that is perfectly fine.
+      function countFor(text,unit){
+        if(unit!=='graphemes') return text.length;
+        try{
+          var seg=new Intl.Segmenter(undefined,{granularity:'grapheme'});
+          var n=0; for(var _ of seg.segment(text)) n++; return n;
+        } catch(e){ return Array.from(text).length; }
+      }
+      function paintCount(ta){
+        var out=document.getElementById('c_'+ta.id.slice(2)); if(!out) return;
+        var lim=(__limits||{})[ta.dataset.platform];
+        if(!lim){ out.textContent=''; return; }
+        var max=(ta.dataset.hasImage&&lim.withImage)?lim.withImage:lim.max;
+        var n=countFor(ta.value,lim.unit);
+        var over=n>max;
+        out.textContent=n+' / '+max+(over?' \u2014 too long to publish':'');
+        out.style.color=over?'var(--bad)':(n>max*0.9?'var(--warn)':'var(--ink-3)');
+      }
+      async function paintAllCounts(){
+        await loadPlatformLimits();
+        Array.prototype.forEach.call(document.querySelectorAll('textarea[data-platform]'),paintCount);
+      }
+      document.addEventListener('input',function(ev){
+        var t=ev.target;
+        if(t&&t.tagName==='TEXTAREA'&&t.dataset&&t.dataset.platform) paintCount(t);
+      });
       function render(){
         var list=filtered();
         document.getElementById('bulkBar').style.display=__posts.length?'flex':'none';
@@ -1266,9 +1301,13 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
           // listener \u2014 but a textarea keeps its own scrollbar and its drag handle, so
           // the toggle moves its HEIGHT rather than masking the overflow away.
           +'<div class="pm-clamp">'
-            +'<textarea data-clamp-body id="b_'+esc(p.id)+'">'+esc(p.body)+'</textarea>'
+            +'<textarea data-clamp-body id="b_'+esc(p.id)+'" data-platform="'+esc(p.platform)+'" data-has-image="'+(p.image_key?'1':'')+'">'+esc(p.body)+'</textarea>'
             +clampToggle('b_'+p.id,'Expand the editor','Collapse the editor')
           +'</div>'
+          // The count the PLATFORM uses, next to the box where the copy is
+          // written. Finding out at publish time that Bluesky caps at 300 is
+          // finding out too late.
+          +'<div class="pm-note st-count" id="c_'+esc(p.id)+'" style="margin:2px 0 0;font-size:12px;text-align:right"></div>'
           // Why it failed, or that it is mid-backoff. Exactly one of these can render
           // (they key off different statuses), and both are silent for a healthy post.
           +failureHtml(p)+backoffHtml(p)
@@ -1318,6 +1357,7 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
         clampSync(document.getElementById('posts'));
         updateSel();
         focusHash();
+        paintAllCounts();
       }
       // ONE delegated listener for every row action, so no id ever travels through an
       // inline handler. dataset hands the value back already decoded \u2014 a single context.

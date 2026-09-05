@@ -48,7 +48,7 @@ they are the evidence that this tree matches production. Re-running
 ### Tests
 
 ```bash
-npm test        # 262 tests, ~1s, no infrastructure
+npm test        # 274 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 
@@ -159,6 +159,12 @@ caption, a Discord multipart attachment, or a Bluesky blob embed. Slack is text
 only — an incoming webhook cannot upload, and the alternative is making the
 asset public. When an image will not fit a platform's ceiling, or its upload
 fails, the copy still goes out without it.
+
+`src/publish/limits.ts` is the one place a platform's post length lives. The
+connector that refuses an over-length post, the generator that writes it, and
+the composer's live counter all read the same number — the composer counts
+graphemes where the platform does, so an emoji-heavy Bluesky post is not
+wrongly flagged.
 
 Each connected channel has a **Check** button. Every check is read-only —
 Telegram's `getMe` plus `getChat`, a GET on the Discord webhook, a Bluesky

@@ -21,6 +21,7 @@ import { JOB, runCronJob } from "./observability/cron";
 import { systemHealth } from "./observability/health";
 import { publishToChannel } from "./publish/connector";
 import { MAX_PUBLISH_ATTEMPTS } from "./publish/failure";
+import { limitsForClient } from "./publish/limits";
 import { loadPostMedia } from "./publish/media";
 import { resolveConnection } from "./publish/resolve";
 import { runDueGenerations } from "./recurring/run";
@@ -119,6 +120,9 @@ app.get("/wl-logo/:accountId", async (c) => {
   return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "image/png" } });
 });
 app.get("/api/plans", (c) => c.json({ plans: Object.values(PLANS) }));
+// Public: the composer needs these to show a live counter, and they are the
+// platforms' own published limits, not anything about this account.
+app.get("/api/platform-limits", (c) => c.json({ limits: limitsForClient() }));
 app.get("/robots.txt", (c) => {
   const origin = new URL(c.req.url).origin;
   return c.text(

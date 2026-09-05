@@ -1,3 +1,4 @@
+import { limitGuidance } from "../publish/limits";
 import { firstBalancedJsonArray } from "./json";
 
 // src/ai/generate.ts
@@ -7,9 +8,12 @@ export async function generatePosts(input, claude) {
     input.brandContext,
     "",
     `Platform: ${input.platform}`,
+    // Without this the model writes an 800-character Bluesky post that can
+    // never publish, then burns five retries and an abandon notification.
+    limitGuidance(input.platform) ?? "",
     `Goal of this batch: ${input.goal}`,
     `Write ${input.count} distinct posts. Return ONLY a JSON array of ${input.count} strings.`
-  ].join("\n");
+  ].filter(Boolean).join("\n");
   const raw2 = await claude(SYSTEM, user);
   const posts = extractPosts(raw2);
   if (!posts || posts.length === 0) throw new Error("Could not parse posts from model output");
@@ -21,11 +25,12 @@ export async function generateVariations(input, claude) {
     input.brandContext,
     "",
     `Platform: ${input.platform}`,
+    limitGuidance(input.platform) ?? "",
     `The post that works (write ${input.count} fresh variations of it):`,
     input.seedBody,
     "",
     `Return ONLY a JSON array of ${input.count} strings.`
-  ].join("\n");
+  ].filter(Boolean).join("\n");
   const raw2 = await claude(VARIATION_SYSTEM, user);
   const posts = extractPosts(raw2);
   if (!posts || posts.length === 0) throw new Error("Could not parse posts from model output");
