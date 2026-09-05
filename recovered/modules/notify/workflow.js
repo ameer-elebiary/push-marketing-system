@@ -1,0 +1,128 @@
+// src/notify/workflow.ts
+var SNIPPET_CHARS = 140;
+function snippet(body) {
+  if (typeof body !== "string") return null;
+  const trimmed = body.trim();
+  if (!trimmed) return null;
+  const points = [...trimmed];
+  return points.length > SNIPPET_CHARS ? points.slice(0, SNIPPET_CHARS).join("") + "\u2026" : trimmed;
+}
+__name(snippet, "snippet");
+async function notifyDecision(env, accountId, actorUserId, post, decision, note, opts = {}) {
+  try {
+    const recipient = post.submitted_by ?? null;
+    if (!recipient || recipient === actorUserId) return;
+    const rejected = decision === "rejected";
+    await notify(env.DB, {
+      account_id: accountId,
+      user_id: recipient,
+      kind: rejected ? "post.rejected" : "post.approved",
+      entity_type: "post",
+      entity_id: post.id,
+      title: `Your ${post.platform} post was ${decision}`,
+      // The rejection note is the whole point of this notification. When there is no
+      // note, fall back to a glimpse of the post so the row still identifies itself.
+      body: note ?? snippet(post.body)
+    });
+    if (opts.email === false) return;
+    const user = await findUserById(env.DB, recipient).catch(() => null);
+    if (!user?.email) return;
+    const appUrl = `${env.APP_ORIGIN}/app#post-${post.id}`;
+    const tpl = rejected ? rejectionEmail({ platform: post.platform, note: note ?? null, appUrl }) : approvalEmail({ platform: post.platform, note: note ?? null, appUrl });
+    await sendEmail(env, { to: user.email, subject: tpl.subject, html: tpl.html, text: tpl.text });
+  } catch {
+  }
+}
+__name(notifyDecision, "notifyDecision");
+async function notifyComment(env, accountId, actorUserId, post, commentBody, priorCommenterIds) {
+  try {
+    const recipients = /* @__PURE__ */ new Set();
+    if (post.submitted_by) recipients.add(post.submitted_by);
+    for (const id of priorCommenterIds) if (id) recipients.add(id);
+    recipients.delete(actorUserId);
+    if (recipients.size === 0) return;
+    const body = snippet(commentBody);
+    for (const userId of recipients) {
+      await notify(env.DB, {
+        account_id: accountId,
+        user_id: userId,
+        kind: "post.commented",
+        entity_type: "post",
+        entity_id: post.id,
+        title: `New comment on a ${post.platform} post`,
+        body
+      });
+    }
+  } catch {
+  }
+}
+__name(notifyComment, "notifyComment");
+async function notifyApprovalNeeded(env, accountId, actorUserId, post, progress, alreadyCastUserIds = []) {
+  try {
+    const cast = new Set(alreadyCastUserIds.filter((id) => !!id));
+    cast.add(actorUserId);
+    const members = await listMembers(env.DB, accountId);
+    const remaining = members.filter((m) => !cast.has(m.id) && atLeast(m.role, "approver"));
+    if (remaining.length === 0) return;
+    const body = snippet(post.body);
+    for (const m of remaining) {
+      await notify(env.DB, {
+        account_id: accountId,
+        user_id: m.id,
+        kind: "post.approval_needed",
+        entity_type: "post",
+        entity_id: post.id,
+        title: `A ${post.platform} post has ${progress.have} of ${progress.need} approvals \u2014 it needs yours`,
+        body
+      });
+    }
+  } catch {
+  }
+}
+__name(notifyApprovalNeeded, "notifyApprovalNeeded");
+async function notifyPublishAbandoned(env, accountId, post, detail) {
+  try {
+    const recipients = /* @__PURE__ */ new Set();
+    if (post.submitted_by) recipients.add(post.submitted_by);
+    const members = await listMembers(env.DB, accountId).catch(() => []);
+    for (const m of members) if (atLeast(m.role, "admin")) recipients.add(m.id);
+    if (recipients.size === 0) return;
+    for (const userId of recipients) {
+      await notify(env.DB, {
+        account_id: accountId,
+        user_id: userId,
+        kind: "post.publish_abandoned",
+        entity_type: "post",
+        entity_id: post.id,
+        title: `Your ${post.platform} post could not be published`,
+        // `detail.error` is already sanitised by src/publish/failure.ts before it is
+        // written anywhere. It is repeated here because "it failed" without "why" sends
+        // the reader hunting, and the why is usually the whole fix ("Unauthorized" =
+        // reconnect the channel).
+        body: `Gave up after ${detail.attempts} attempts: ${detail.error}`
+      });
+    }
+  } catch {
+  }
+}
+__name(notifyPublishAbandoned, "notifyPublishAbandoned");
+async function notifySubmitted(env, accountId, actorUserId, post) {
+  try {
+    const members = await listMembers(env.DB, accountId);
+    const reviewers = members.filter((m) => m.id !== actorUserId && atLeast(m.role, "approver"));
+    const body = snippet(post.body);
+    for (const m of reviewers) {
+      await notify(env.DB, {
+        account_id: accountId,
+        user_id: m.id,
+        kind: "post.submitted",
+        entity_type: "post",
+        entity_id: post.id,
+        title: `A ${post.platform} post is waiting for your review`,
+        body
+      });
+    }
+  } catch {
+  }
+}
+__name(notifySubmitted, "notifySubmitted");

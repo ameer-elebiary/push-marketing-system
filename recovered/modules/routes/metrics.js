@@ -1,0 +1,68 @@
+// src/routes/metrics.ts
+var metricsRoutes = new Hono2();
+metricsRoutes.use("*", requireAuth);
+metricsRoutes.get("/summary", requireRole("viewer"), async (c) => {
+  const metrics = await listMetrics(c.env.DB, c.get("accountId"));
+  return c.json(summarize(metrics));
+});
+metricsRoutes.get("/by-post", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const metrics = await listMetrics(c.env.DB, accountId);
+  const posts = await listPosts(c.env.DB, accountId);
+  const pmap = new Map(posts.map((p) => [p.id, p]));
+  const rows = summarizeByPost(metrics).map((r) => ({
+    ...r,
+    platform: pmap.get(r.post_id)?.platform ?? "unknown",
+    snippet: (pmap.get(r.post_id)?.body ?? "").slice(0, 80)
+  })).sort((a, b) => b.revenue_cents - a.revenue_cents);
+  return c.json({ posts: rows });
+});
+metricsRoutes.get("/by-platform", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const metrics = await listMetrics(c.env.DB, accountId);
+  const posts = await listPosts(c.env.DB, accountId);
+  const platformOf = new Map(posts.map((p) => [p.id, p.platform]));
+  const rows = summarizeByGroup(metrics, (postId) => platformOf.get(postId) ?? "unknown").sort((a, b) => b.revenue_cents - a.revenue_cents);
+  return c.json({ platforms: rows });
+});
+metricsRoutes.get("/trend", requireRole("viewer"), async (c) => {
+  const raw2 = c.req.query("days");
+  let days = TREND_DEFAULT_DAYS;
+  if (raw2 !== void 0) {
+    const n = Number(raw2);
+    if (!Number.isInteger(n) || n < 1 || n > TREND_MAX_DAYS) {
+      return c.json({ error: `days must be an integer between 1 and ${TREND_MAX_DAYS}` }, 400);
+    }
+    days = n;
+  }
+  const metrics = await listMetrics(c.env.DB, c.get("accountId"));
+  return c.json({ days, series: bucketByDay(metrics, { days }) });
+});
+metricsRoutes.post("/audience", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const { platform, followers, brandId } = await c.req.json();
+  if (typeof platform !== "string" || !platform) return c.json({ error: "platform required" }, 400);
+  if (!Number.isFinite(Number(followers))) return c.json({ error: "followers must be a number" }, 400);
+  const brand = brandId ? await getBrandForAccount(c.env.DB, accountId, brandId) : await resolveActiveBrand(c.env.DB, accountId);
+  if (!brand) return c.json({ error: "no brand" }, 400);
+  await recordFollowers(c.env.DB, accountId, brand.id, platform, Number(followers));
+  return c.json({ ok: true });
+});
+metricsRoutes.get("/audience", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const brand = await resolveActiveBrand(c.env.DB, accountId);
+  if (!brand) return c.json({ platforms: [], total: 0 });
+  const stats = await listAudience(c.env.DB, accountId, brand.id);
+  const platforms = audienceByPlatform(stats);
+  const total = platforms.reduce((a, p) => a + p.followers, 0);
+  return c.json({ platforms, total });
+});
+metricsRoutes.post("/:postId", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const postId = c.req.param("postId");
+  const post = await getPost(c.env.DB, accountId, postId);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const body = await c.req.json();
+  await recordMetric(c.env.DB, accountId, postId, body);
+  return c.json({ ok: true });
+});

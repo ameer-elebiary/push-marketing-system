@@ -1,0 +1,71 @@
+import { Hono } from "hono";
+import { requireAuth } from "../auth/middleware";
+import { requireRole } from "../auth/roles";
+import { planLimits } from "../billing/enforce";
+import { withinLimit } from "../billing/plans";
+import { encryptSecret } from "../crypto/secrets";
+import { auditAsUser } from "../db/audit-actor";
+import { deleteConnection, getConnection, listConnections, upsertConnection } from "../db/connections";
+
+// src/routes/connections.ts
+export var connectionRoutes = new Hono();
+connectionRoutes.use("*", requireAuth);
+var SUPPORTED = ["telegram", "scroll"];
+function isHttpUrl(v) {
+  if (typeof v !== "string") return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+connectionRoutes.get("/", requireRole("viewer"), async (c) => {
+  const conns = await listConnections(c.env.DB, c.get("accountId"));
+  return c.json({ connections: conns.map((x) => ({ platform: x.platform, created_at: x.created_at })), supported: SUPPORTED });
+});
+connectionRoutes.post("/:platform", requireRole("admin"), async (c) => {
+  const platform = c.req.param("platform");
+  if (!SUPPORTED.includes(platform)) return c.json({ error: "unsupported platform" }, 400);
+  const creds = await c.req.json().catch(() => null);
+  if (platform === "telegram" && (!creds?.botToken || !creds?.chatId)) return c.json({ error: "botToken and chatId required" }, 400);
+  if (platform === "scroll") {
+    if (!isHttpUrl(creds?.ingestUrl)) return c.json({ error: "ingestUrl (http/https) and ingestKey required" }, 400);
+    if (typeof creds?.ingestKey !== "string" || !creds.ingestKey) return c.json({ error: "ingestUrl (http/https) and ingestKey required" }, 400);
+    if (creds?.productUrl != null && !isHttpUrl(creds.productUrl)) return c.json({ error: "productUrl must be http/https" }, 400);
+  }
+  const accountId = c.get("accountId");
+  const existing = await listConnections(c.env.DB, accountId);
+  const alreadyConnected = existing.some((x) => x.platform === platform);
+  if (!alreadyConnected) {
+    const { plan } = await planLimits(c.env, accountId);
+    if (!withinLimit(existing.length, plan.limits.connections))
+      return c.json({ error: "channel limit reached \u2014 upgrade your plan", upgrade: true }, 402);
+  }
+  const enc = await encryptSecret(JSON.stringify(creds), c.env.CREDENTIALS_KEY);
+  await upsertConnection(c.env.DB, accountId, platform, enc);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "connection.connected",
+    entity_type: "connection",
+    entity_id: platform,
+    summary: `Connected ${platform}`,
+    meta: { platform }
+  });
+  return c.json({ ok: true });
+});
+connectionRoutes.delete("/:platform", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  const platform = c.req.param("platform");
+  const existing = await getConnection(c.env.DB, accountId, platform).catch(() => null);
+  await deleteConnection(c.env.DB, accountId, platform);
+  if (existing) {
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "connection.disconnected",
+      entity_type: "connection",
+      entity_id: platform,
+      summary: `Disconnected ${platform}`,
+      meta: { platform }
+    });
+  }
+  return c.json({ ok: true });
+});

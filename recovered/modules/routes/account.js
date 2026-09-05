@@ -1,0 +1,191 @@
+// src/routes/account.ts
+var accountRoutes = new Hono2();
+accountRoutes.use("*", requireAuth);
+accountRoutes.get("/", async (c) => {
+  const user = await findUserById(c.env.DB, c.get("userId"));
+  const acct = await c.env.DB.prepare("SELECT id,name FROM accounts WHERE id = ?").bind(c.get("accountId")).first();
+  return c.json({ account: acct, email: user?.email, role: user?.role });
+});
+accountRoutes.get("/export", requireRole("owner"), async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const doc = await assembleAccountExport(c.env.DB, accountId, { now: Date.now() });
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "account.exported",
+    entity_type: "account",
+    entity_id: accountId,
+    // Only counts and table names — never a row, an email or a token. This records the FACT
+    // of the export, mirroring how the rest of the trail treats sensitive operations.
+    summary: "Exported all account data",
+    meta: { tables: Object.keys(doc.tables).length, truncated: doc.truncated, row_cap: doc.row_cap }
+  });
+  const date = new Date(doc.exported_at).toISOString().slice(0, 10);
+  const filename = `push-export-${accountId}-${date}.json`;
+  return new Response(JSON.stringify(doc, null, 2), {
+    status: 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "content-disposition": `attachment; filename="${filename}"`
+    }
+  });
+});
+accountRoutes.post("/password", rateLimit({ limit: 10, windowSec: 900, keyFn: /* @__PURE__ */ __name((c) => "pw:" + c.get("userId"), "keyFn") }), async (c) => {
+  const { oldPassword, newPassword } = await c.req.json();
+  if (typeof newPassword !== "string" || newPassword.length < 6) return c.json({ error: "new password too short" }, 400);
+  const user = await findUserById(c.env.DB, c.get("userId"));
+  if (!user || !await verifyPassword(String(oldPassword ?? ""), user.password_hash))
+    return c.json({ error: "current password is wrong" }, 403);
+  await updatePassword(c.env.DB, user.id, await hashPassword(newPassword));
+  await auditAsUser(c.env.DB, c.get("accountId"), user.id, {
+    action: "user.password_changed",
+    entity_type: "user",
+    entity_id: user.id,
+    summary: "Changed their password"
+  });
+  return c.json({ ok: true });
+});
+accountRoutes.post("/test-email", requireRole("admin"), async (c) => {
+  const user = await findUserById(c.env.DB, c.get("userId"));
+  if (!user) return c.json({ error: "no user" }, 400);
+  const res = await sendEmail(c.env, { to: user.email, subject: "PUSH Marketing System \u2014 test email", html: "<p>It works. Your email is configured correctly.</p>", text: "It works." });
+  return c.json(res);
+});
+accountRoutes.post("/seed-demo", requireRole("admin"), async (c) => {
+  const { brandId } = await seedDemo(c.env, c.get("accountId"), c.get("userId"));
+  return c.json({ ok: true, brandId });
+});
+accountRoutes.post("/dashboard-share", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  let token = await getDashboardToken(c.env.DB, accountId);
+  if (!token) {
+    token = crypto.randomUUID().replace(/-/g, "");
+    await setDashboardToken(c.env.DB, accountId, token);
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "dashboard_share.created",
+      entity_type: "account",
+      entity_id: accountId,
+      summary: "Created a public client-dashboard link (anyone with it can read this account's metrics)"
+    });
+  }
+  return c.json({ token, url: new URL(c.req.url).origin + "/d/" + token });
+});
+accountRoutes.delete("/dashboard-share", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  const existing = await getDashboardToken(c.env.DB, accountId).catch(() => null);
+  await setDashboardToken(c.env.DB, accountId, null);
+  if (existing) {
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "dashboard_share.revoked",
+      entity_type: "account",
+      entity_id: accountId,
+      summary: "Revoked the public client-dashboard link"
+    });
+  }
+  return c.json({ ok: true });
+});
+accountRoutes.delete("/", requireRole("owner"), async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const actor = await resolveActor(c.env.DB, userId);
+  const logoKey = await getWhiteLabelLogoKey(c.env.DB, accountId);
+  const sweep = await sweepAccountMedia(c.env.MEDIA, accountId);
+  const logoDeleted = logoKey ? await deleteMediaKeys(c.env.MEDIA, accountId, [logoKey]) : 0;
+  await deleteAccountCascade(c.env.DB, accountId);
+  await recordAudit(c.env.DB, {
+    account_id: accountId,
+    ...actor,
+    action: "account.deleted",
+    entity_type: "account",
+    entity_id: accountId,
+    summary: "Deleted the account and all of its data",
+    meta: { media_deleted: sweep.deleted + logoDeleted, media_complete: sweep.complete }
+  });
+  return c.json({ ok: true });
+});
+var whitelabelRoutes = new Hono2();
+whitelabelRoutes.use("*", requireAuth);
+var HEX = /^#[0-9a-fA-F]{6}$/;
+whitelabelRoutes.get("/", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const s = await getSettings(c.env.DB, accountId);
+  return c.json({
+    account_id: accountId,
+    brand_name: s.wl_brand_name ?? "",
+    accent: s.wl_accent ?? "",
+    has_logo: !!s.wl_logo_key
+  });
+});
+whitelabelRoutes.post("/", requireRole("admin"), async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const fields = {};
+  if ("brand_name" in body) {
+    if (body.brand_name == null || String(body.brand_name).trim() === "") {
+      fields.brand_name = null;
+    } else {
+      const name = String(body.brand_name).trim();
+      if (name.length > 60) return c.json({ error: "brand name too long (max 60)" }, 400);
+      fields.brand_name = name;
+    }
+  }
+  if ("accent" in body) {
+    if (body.accent == null || String(body.accent).trim() === "") {
+      fields.accent = null;
+    } else {
+      const accent = String(body.accent).trim();
+      if (!HEX.test(accent)) return c.json({ error: "accent must be a hex color like #1B2A44" }, 400);
+      fields.accent = accent;
+    }
+  }
+  const accountId = c.get("accountId");
+  await setWhiteLabel(c.env.DB, accountId, fields);
+  const changed = Object.keys(fields);
+  if (changed.length > 0) {
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "whitelabel.changed",
+      entity_type: "account",
+      entity_id: accountId,
+      summary: `Changed white-label branding (${changed.join(", ")})`,
+      meta: { changed, ...fields }
+    });
+  }
+  return c.json({ ok: true });
+});
+whitelabelRoutes.post("/logo", requireRole("admin"), async (c) => {
+  const form2 = await c.req.formData().catch(() => null);
+  const file = form2?.get("logo");
+  if (!file || typeof file === "string") return c.json({ error: "provide a logo image file" }, 400);
+  const type = file.type || "";
+  if (!type.startsWith("image/")) return c.json({ error: "logo must be an image" }, 400);
+  const buf = await file.arrayBuffer();
+  if (buf.byteLength > 1024 * 1024) return c.json({ error: "logo too large (max 1MB)" }, 400);
+  const accountId = c.get("accountId");
+  const key = `wl/${accountId}.png`;
+  const previous = await getWhiteLabelLogoKey(c.env.DB, accountId).catch(() => null);
+  await c.env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
+  await setWhiteLabel(c.env.DB, accountId, { logo_key: key });
+  if (previous && previous !== key) {
+    await deleteMediaKeys(c.env.MEDIA, accountId, [previous]).catch(() => 0);
+  }
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "whitelabel.changed",
+    entity_type: "account",
+    entity_id: accountId,
+    summary: "Uploaded a new white-label logo",
+    meta: { changed: ["logo_key"] }
+  });
+  return c.json({ ok: true });
+});
+whitelabelRoutes.delete("/logo", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  const key = await getWhiteLabelLogoKey(c.env.DB, accountId).catch(() => null);
+  await setWhiteLabel(c.env.DB, accountId, { logo_key: null });
+  if (key) await deleteMediaKeys(c.env.MEDIA, accountId, [key]).catch(() => 0);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "whitelabel.changed",
+    entity_type: "account",
+    entity_id: accountId,
+    summary: "Removed the white-label logo",
+    meta: { changed: ["logo_key"] }
+  });
+  return c.json({ ok: true });
+});

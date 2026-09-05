@@ -1,0 +1,779 @@
+import { Fragment, jsxDEV } from "hono/jsx/jsx-dev-runtime";
+
+// src/ui/design.tsx
+var CSS_TOKENS = `:root{
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+--font-mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+--navy:#1B2330;
+--navy-deep:#111722;
+--navy-soft:#2C3646;
+--accent:#E3B341;
+--accent-hover:#F0C24E;
+--accent-press:#C9992F;
+--accent-ink:#8A6410;
+--accent-on:#1A1206;
+--accent-wash:rgba(227,179,65,.12);
+--ok:#17794C;      --ok-wash:rgba(23,121,76,.12);
+--warn:#8A5D00;    --warn-wash:rgba(227,179,65,.16);
+--bad:#C0362C;     --bad-wash:rgba(192,54,44,.10);
+--info:#2E63B8;    --info-wash:rgba(46,99,184,.12);
+--ink:#16181D;
+--ink-2:#4A505C;
+--ink-3:#63697A;
+--ground:#F7F6F3;
+--ground-mesh:radial-gradient(1200px 720px at 50% -22%,rgba(16,18,24,.020),transparent 60%);
+--glass-1:#FFFFFF;
+--glass-2:#FBFAF8;
+--glass-solid:#FFFFFF;
+--nav-bg:rgba(247,246,243,.82);
+--field-bg:#FFFFFF;
+--hover-bg:rgba(16,18,24,.05);
+--blur:blur(18px) saturate(140%);
+--spec:inset 0 1px 0 rgba(255,255,255,.9);
+--hairline:rgba(16,18,24,.10);
+--hairline-strong:rgba(16,18,24,.16);
+--hairline-2:rgba(16,18,24,.055);
+--shadow-1:0 1px 2px rgba(16,18,24,.04),0 8px 24px -14px rgba(16,18,24,.16);
+--shadow-2:0 2px 6px rgba(16,18,24,.06),0 24px 52px -22px rgba(16,18,24,.22);
+--r-panel:16px; --r-card:14px; --r-inner:12px; --r-control:10px; --r-chip:8px;
+--ease:cubic-bezier(.32,.72,0,1);
+--dur:180ms;
+--dur-fast:140ms;
+}
+@supports not (backdrop-filter: blur(1px)){
+:root{--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+margin:0;font-family:var(--font);color:var(--ink);background:var(--ground);
+font-size:15px;line-height:1.55;letter-spacing:0;
+-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+background:var(--ground);background-image:var(--ground-mesh)}
+h1,h2,h3,h4{margin:0;text-wrap:balance;color:var(--ink)}
+h1{font-size:var(--t-title-1,clamp(28px,3.8vw,40px));line-height:1.05;letter-spacing:-.03em;font-weight:680}
+h2{font-size:clamp(18px,2.1vw,22px);line-height:1.2;letter-spacing:-.017em;font-weight:640}
+h3{font-size:15.5px;line-height:1.3;letter-spacing:-.012em;font-weight:620}
+p{margin:0 0 10px}
+a{color:var(--accent-ink);text-underline-offset:3px}
+small{font-size:12.5px}
+code,kbd,.mono,.num,.tnum{font-family:var(--font-mono);letter-spacing:0;font-variant-numeric:tabular-nums}
+code,kbd,.mono{font-size:.92em}`;
+var CSS_LAYOUT = `.pm-wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,3.2vw,32px);width:100%}
+.pm-main{padding:clamp(20px,3vw,34px) 0 96px}
+.pm-stack{display:grid;gap:clamp(14px,1.8vw,20px)}
+.pm-stack>*{min-width:0}
+.pm-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pm-spacer{flex:1}`;
+var CSS_TOOLBAR_THE_APP_S_ONE_PIECE_OF_CHROME = `.pm-nav{position:sticky;top:0;z-index:40;background:var(--nav-bg);
+-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+box-shadow:0 1px 0 var(--hairline)}
+.pm-nav-inner{display:flex;align-items:center;gap:14px;
+padding-top:10px;padding-bottom:10px;min-height:58px}
+.pm-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;
+color:var(--ink);font-weight:640;letter-spacing:-.02em;font-size:15px;white-space:nowrap}
+.pm-mark{width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;
+display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;
+letter-spacing:-.02em;box-shadow:var(--spec),0 1px 2px rgba(0,0,0,.25)}
+.pm-brand-sub{color:var(--ink-3);font-weight:450}
+.pm-tabs{display:flex;gap:1px;align-items:center;overflow-x:auto;scrollbar-width:none;
+margin-left:6px;padding:2px;flex:1;min-width:0}
+.pm-tabs::-webkit-scrollbar{display:none}
+.pm-tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none;
+color:var(--ink-2);font-size:13px;font-weight:510;letter-spacing:-.006em;
+padding:6px 11px;border-radius:var(--r-control);
+transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+.pm-tab:hover{background:var(--hover-bg);color:var(--ink)}
+.pm-tab[aria-current="page"]{background:var(--glass-2);color:var(--ink);font-weight:590;
+box-shadow:inset 0 0 0 1px var(--hairline)}
+.pm-tab .count{font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;
+color:var(--accent-ink)}
+.pm-nav-end{display:flex;align-items:center;gap:6px;margin-left:auto}`;
+var CSS_PAGE_HEADER = `.pm-head{padding:clamp(10px,2vw,22px) 0 clamp(14px,2vw,24px);max-width:64ch}
+.pm-eyebrow{display:block;font-family:var(--font-mono);font-size:11px;font-weight:600;
+letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 12px}
+.pm-title{font-size:clamp(28px,4.2vw,42px);line-height:1.03;letter-spacing:-.033em;
+font-weight:680;margin:0}
+.pm-lede{margin:12px 0 0;color:var(--ink-2);font-size:clamp(15px,1.5vw,17px);max-width:62ch;
+line-height:1.5}`;
+var CSS_SURFACES = `.pm-panel,.card{
+background:var(--glass-1);
+border-radius:var(--r-panel);padding:clamp(18px,2.2vw,24px);
+box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1);
+transition:box-shadow var(--dur) var(--ease),transform var(--dur) var(--ease)}
+.card{margin:16px 0}
+.pm-panel-tight{padding:15px 18px}
+.pm-inset{background:var(--glass-2);border-radius:var(--r-inner);padding:14px 16px;
+box-shadow:inset 0 0 0 1px var(--hairline-2)}
+.pm-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+flex-wrap:wrap;margin-bottom:14px}
+.pm-hd h2{flex:1;min-width:180px}
+.pm-sub{margin:5px 0 0;color:var(--ink-3);font-size:13.5px;max-width:70ch}
+.pm-rule{height:1px;background:var(--hairline);border:0;margin:16px 0}`;
+var CSS_CONTROLS = `input,textarea,select,button{font:inherit;font-family:inherit;letter-spacing:inherit}
+input,textarea,select{
+width:100%;margin:6px 0;padding:9px 12px;border-radius:var(--r-control);
+color:var(--ink);background:var(--field-bg);
+border:1px solid var(--hairline-strong);box-shadow:inset 0 1px 1px rgba(16,18,24,.03);
+transition:border-color var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease)}
+input::placeholder,textarea::placeholder{color:var(--ink-3)}
+input:focus-visible,textarea:focus-visible,select:focus-visible{
+outline:none;border-color:var(--accent);
+box-shadow:0 0 0 3px var(--accent-wash),inset 0 1px 1px rgba(16,18,24,.03)}
+input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--accent)}
+input[type=color]{padding:2px}
+textarea{min-height:76px;resize:vertical;line-height:1.5}
+label{font-weight:540;font-size:12.5px;color:var(--ink-2);letter-spacing:0}
+button,.btn{
+display:inline-flex;align-items:center;justify-content:center;gap:6px;
+width:auto;margin:0;padding:8px 15px;border:0;cursor:pointer;text-decoration:none;
+border-radius:var(--r-control);font-size:13px;font-weight:560;letter-spacing:-.006em;
+background:var(--glass-1);color:var(--ink);
+box-shadow:var(--spec),inset 0 0 0 1px var(--hairline-strong),0 1px 2px rgba(16,18,24,.06);
+transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease),
+background var(--dur-fast) var(--ease),opacity var(--dur-fast) var(--ease)}
+button:hover,.btn:hover{background:var(--glass-2);
+box-shadow:var(--spec),inset 0 0 0 1px var(--hairline-strong),0 3px 10px -3px rgba(16,18,24,.16)}
+button:active,.btn:active{transform:scale(.985)}
+button:focus-visible,.btn:focus-visible,a:focus-visible{
+outline:2px solid var(--accent);outline-offset:2px}
+button[disabled],.btn[disabled]{opacity:.42;cursor:not-allowed;transform:none}
+.btn-accent{background:var(--accent);color:var(--accent-on);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.12)}
+.btn-accent:hover{background:var(--accent-hover);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 14px -4px var(--accent-wash)}
+.btn-accent:active{background:var(--accent-press)}
+.btn-solid{background:var(--navy);color:#fff;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.2)}
+.btn-solid:hover{background:var(--navy-soft)}
+.btn-danger{background:transparent;color:var(--bad);
+box-shadow:inset 0 0 0 1px var(--bad-wash)}
+.btn-danger:hover{background:var(--bad-wash);box-shadow:inset 0 0 0 1px var(--bad)}
+.btn-quiet{background:transparent;box-shadow:none;color:var(--ink-2)}
+.btn-quiet:hover{background:var(--hover-bg);box-shadow:none;color:var(--ink)}
+.btn-sm{padding:5px 10px;font-size:12.5px;border-radius:var(--r-chip)}
+.btn-lg{padding:12px 20px;font-size:15px;border-radius:var(--r-inner)}`;
+var CSS_STATUS = `.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:var(--r-chip);
+font-size:11.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;
+font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+background:var(--hover-bg);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--hairline-2)}
+.pill::before{content:"\u2022";font-size:11px;line-height:1}
+.pill-ok{background:var(--ok-wash);color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok-wash)}
+.pill-ok::before{content:"\u2713"}
+.pill-warn{background:var(--warn-wash);color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn-wash)}
+.pill-warn::before{content:"\u25D4"}
+.pill-bad{background:var(--bad-wash);color:var(--bad);font-weight:700;box-shadow:inset 0 0 0 1px var(--bad-wash)}
+.pill-bad::before{content:"\u26A0"}
+.pill-accent{background:var(--accent-wash);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-wash)}
+.pill-accent::before{content:"\u25C6"}`;
+var CSS_DATA = `.pm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.pm-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+table.pm-tbl th{text-align:left;padding:8px 10px;color:var(--ink-3);
+font-family:var(--font-mono);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+border-bottom:1px solid var(--hairline-strong);white-space:nowrap}
+table.pm-tbl td{padding:11px 10px;border-bottom:1px solid var(--hairline-2);
+color:var(--ink);vertical-align:top}
+table.pm-tbl tr:last-child td{border-bottom:0}
+table.pm-tbl td.num,table.pm-tbl th.num{text-align:right;font-family:var(--font-mono);
+font-variant-numeric:tabular-nums}
+.pm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:10px}
+.pm-stat{background:var(--glass-2);border-radius:var(--r-inner);padding:13px 15px;
+box-shadow:inset 0 0 0 1px var(--hairline-2)}
+.pm-stat .k{display:block;font-family:var(--font-mono);font-size:10.5px;font-weight:600;
+letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.pm-stat .v{display:block;font-family:var(--font-mono);font-size:clamp(21px,2.4vw,28px);font-weight:600;
+letter-spacing:-.02em;margin-top:6px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pm-stat.lead .v{color:var(--accent-ink)}
+.pm-stat .d{display:block;font-size:12px;color:var(--ink-3);margin-top:3px}
+.pm-empty{padding:26px 18px;text-align:center;color:var(--ink-3);font-size:14px;
+background:var(--glass-2);border-radius:var(--r-inner);
+box-shadow:inset 0 0 0 1px var(--hairline-2)}
+.pm-empty strong{display:block;color:var(--ink);font-weight:600;font-size:15px;margin-bottom:4px;
+letter-spacing:-.012em}
+.pm-note{font-size:12.5px;color:var(--ink-3);margin:8px 0 0}
+.pm-item{padding:13px 0;border-top:1px solid var(--hairline-2)}
+.pm-item:first-child{border-top:0}
+.muted{color:var(--ink-3)}
+.pm-meta{font-size:12px;color:var(--ink-3);font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:0}`;
+var CSS_COMPOSITION = `
+/* A solid raised feature surface. This is what the .st-hero / .db-hero linear-gradient
+   blocks became: depth is the same hairline + inset highlight + ambient shadow the panels
+   use, never a gradient, so a "hero" is just a panel with more presence. */
+.pm-feature{position:relative;background:var(--glass-1);border-radius:var(--r-panel);
+padding:clamp(22px,3vw,32px);
+box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-2)}
+.pm-feature.accent-top{border-top:2px solid var(--accent)}
+.pm-feature-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.85fr);
+gap:clamp(20px,3vw,40px);align-items:center}
+@media (max-width:720px){.pm-feature-grid{grid-template-columns:1fr}}
+
+/* THE LEAD FIGURE. One number dominates a proof screen: mono, tabular, huge, and the one
+   place the accent ink is spent on a value rather than an action. Everything else on the
+   screen is sized to defer to it. */
+.pm-figure{display:flex;flex-direction:column}
+.pm-figure .lbl{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.14em;
+text-transform:uppercase;color:var(--ink-3)}
+.pm-figure .val{font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+font-size:clamp(44px,6.6vw,74px);line-height:.94;letter-spacing:-.04em;font-weight:680;
+color:var(--accent-ink);margin-top:10px}
+.pm-figure .sub{font-size:13.5px;color:var(--ink-3);margin-top:10px;max-width:34ch}
+
+/* A proportional value bar \u2014 money out against money in, two real figures made visible.
+   The gain is the one accent; the base spend is quiet ink. Solid fills, not a gradient. */
+.pm-bar{display:flex;height:13px;border-radius:var(--r-chip);overflow:hidden;
+background:var(--hover-bg);box-shadow:inset 0 0 0 1px var(--hairline-2)}
+.pm-bar i{display:block;height:100%;transition:width var(--dur) var(--ease)}
+.pm-bar .base{background:var(--ink-3)}
+.pm-bar .gain{background:var(--accent)}
+.pm-bar-key{display:flex;gap:18px;margin-top:11px;font-size:12px;color:var(--ink-3);flex-wrap:wrap}
+.pm-bar-key span{display:inline-flex;align-items:center;gap:6px}
+.pm-bar-key b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink-2)}
+.pm-bar-key .dot{width:9px;height:9px;border-radius:3px;flex:none}
+.pm-bar-key .dot.base{background:var(--ink-3)}
+.pm-bar-key .dot.gain{background:var(--accent)}
+.pm-bar-key .k-gain b{color:var(--accent-ink)}
+
+/* Approval progress as a real signal, not a sentence: one pip per required sign-off,
+   filled gold as they land. The text stays (it survives greyscale and a screen reader);
+   the pips make "1 of 2" legible at a glance. Gold is the needs-you state, so an
+   unfinished row reads as still waiting on a person. */
+.pm-prog{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.pm-pips{display:inline-flex;gap:4px}
+.pm-pip{width:17px;height:8px;border-radius:4px;background:var(--hover-bg);
+box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+.pm-pip.on{background:var(--accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.pm-prog-txt{font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+font-size:12px;font-weight:600;color:var(--warn)}
+.pm-prog-txt .who{color:var(--ink-3);font-weight:510}
+
+/* Table emphasis, shared so every data table inherits it. The winner is marked by an
+   accent RULE and wash (form first, colour second); a money-losing row shows its figures
+   in the bad ink. A quiet row hover makes a long table feel like something you scan. */
+table.pm-tbl tbody tr{transition:background var(--dur-fast) var(--ease)}
+table.pm-tbl tbody tr:hover td{background:var(--hover-bg)}
+table.pm-tbl tr.best td,table.pm-tbl tr.best:hover td{background:var(--accent-wash)}
+table.pm-tbl tr.best td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+table.pm-tbl tr.loss td.num{color:var(--bad)}
+
+/* THE TREND. A hand-drawn instrument, not a dashboard-template chart: a faint hairline
+   grid, the revenue line carrying a whisper-thin accent-wash area, the spend line a
+   quiet ink hairline beneath it, and exactly ONE emphasised point \u2014 the latest revenue \u2014
+   a small rounded-rect in the gold accent (a squircle, never a circle). Axis labels are
+   mono/tabular so the trend reads as a readout. The whole thing is monochrome-plus-one
+   like the rest of the system, and calm \u2014 it is proof, not decoration. */
+.pm-spark{position:relative;width:100%}
+.pm-spark svg{display:block;width:100%;height:auto;overflow:visible}
+.pm-spark .grid{stroke:var(--hairline-2);stroke-width:1}
+.pm-spark .axis{stroke:var(--hairline);stroke-width:1}
+.pm-spark .rev-area{fill:var(--accent-wash);stroke:none}
+.pm-spark .rev-line{fill:none;stroke:var(--accent);stroke-width:2;
+stroke-linejoin:round;stroke-linecap:round}
+.pm-spark .spend-line{fill:none;stroke:var(--ink-3);stroke-width:1.5;
+stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:3 3}
+.pm-spark .tip{fill:var(--accent)}
+.pm-spark text{font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+font-size:11px;fill:var(--ink-3)}
+.pm-spark .tick{fill:var(--ink-3)}
+.pm-spark-key{display:flex;gap:18px;margin-top:12px;font-size:12px;color:var(--ink-3);flex-wrap:wrap}
+.pm-spark-key span{display:inline-flex;align-items:center;gap:6px}
+.pm-spark-key b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink-2)}
+.pm-spark-key .dot{width:9px;height:9px;border-radius:3px;flex:none}
+.pm-spark-key .dot.rev{background:var(--accent)}
+.pm-spark-key .dot.spend{background:var(--ink-3)}
+.pm-spark-key .k-rev b{color:var(--accent-ink)}
+
+/* A USAGE METER \u2014 "used X of Y", one fill against a cap. Kin to .pm-bar but a
+   different job: .pm-bar shows two real figures side by side (spend vs gain), this
+   shows consumption of a single allowance and changes COLOUR as it fills \u2014 quiet
+   accent normally, warn as it nears the cap, bad once it is spent. The state is also
+   doubled in FORM (the caller adds a "near limit" / "at limit" word) so \u226580% survives
+   greyscale and colour-blindness. An UNLIMITED allowance draws no bar at all \u2014 there
+   is no wall to show, so rendering one would be a lie. The counts are mono/tabular,
+   because a usage figure is data (numbers-are-the-brand). */
+.pm-usage{display:grid;gap:13px}
+.pm-usage-row .lbl{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+font-size:13px;color:var(--ink-2)}
+.pm-usage-row .lbl .name{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.pm-usage-row .lbl b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+font-weight:600;color:var(--ink);white-space:nowrap}
+.pm-usage-row .lbl .inf{color:var(--ink-3);font-weight:510}
+.pm-meter{display:block;height:8px;border-radius:var(--r-chip);overflow:hidden;margin-top:6px;
+background:var(--hover-bg);box-shadow:inset 0 0 0 1px var(--hairline-2)}
+.pm-meter i{display:block;height:100%;background:var(--accent);border-radius:var(--r-chip);
+transition:width var(--dur) var(--ease)}
+.pm-meter.near i{background:var(--warn)}
+.pm-meter.full i{background:var(--bad)}
+
+/* A STATUS BANNER \u2014 a full-width notice for a state the reader must act on (a failed
+   payment, a scheduled cancellation). A WASH with a hairline, never a saturated fill,
+   and the state is carried by a leading GLYPH as well as the colour, so it reads in
+   greyscale. warn = attention; bad = act now. */
+.pm-banner{display:flex;gap:11px;align-items:flex-start;border-radius:var(--r-card);
+padding:13px 15px;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.pm-banner::before{font-family:var(--font-mono);font-weight:700;line-height:1.45;flex:none}
+.pm-banner b{color:var(--ink);font-weight:620}
+.pm-banner.warn{background:var(--warn-wash);box-shadow:inset 0 0 0 1px var(--warn)}
+.pm-banner.warn::before{content:"\u25D4";color:var(--warn)}
+.pm-banner.bad{background:var(--bad-wash);box-shadow:inset 0 0 0 1px var(--bad)}
+.pm-banner.bad::before{content:"\u26A0";color:var(--bad)}
+`;
+var CSS_DISCLOSURE = `.pm-clamp{position:relative}
+.pm-clamp-body{font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;
+max-height:7.5em;overflow:hidden;
+-webkit-mask-image:linear-gradient(180deg,#000 74%,transparent);
+mask-image:linear-gradient(180deg,#000 74%,transparent);
+transition:max-height var(--dur) var(--ease)}
+.pm-clamp[data-expanded] .pm-clamp-body{-webkit-mask-image:none;mask-image:none}
+/* A textarea is an EDITOR, not a read-only body: it keeps its own scrollbar and its
+   drag handle, so the toggle moves its height rather than masking it away. */
+.pm-clamp textarea[data-clamp-body]{transition:none}
+.pm-clamp-btn{margin-top:7px}
+.pm-clamp-btn[hidden]{display:none}
+.pm-clamp-btn::after{content:"\u2304";font-size:12px;line-height:1}
+.pm-clamp[data-expanded] .pm-clamp-btn::after{content:"\u2303"}`;
+var CSS_SECTIONS = `.pm-sec{margin-top:clamp(24px,3.2vw,38px);scroll-margin-top:80px}
+.pm-sec:first-of-type{margin-top:4px}
+.pm-sec-hd{margin:0 0 10px;padding:0 4px}
+.pm-sec-hd h2{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.12em;
+text-transform:uppercase;color:var(--ink-3);line-height:1.3}
+.pm-sec-hd p{margin:5px 0 0;font-size:13px;color:var(--ink-3);max-width:74ch}
+.pm-sec>.card:first-of-type{margin-top:0}
+.pm-secnav{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 0}
+.pm-secnav a{display:inline-flex;align-items:center;text-decoration:none;
+font-size:12.5px;font-weight:540;color:var(--ink-2);background:var(--glass-2);
+border-radius:var(--r-chip);padding:5px 11px;
+box-shadow:inset 0 0 0 1px var(--hairline-2);
+transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+.pm-secnav a:hover{color:var(--ink);background:var(--hover-bg)}
+.pm-secnav a.danger{color:var(--bad)}
+/* The one section that must never be fired by accident: pushed away from the rest,
+   ruled off, and labelled in the bad colour. */
+.pm-sec-danger{margin-top:clamp(40px,5.4vw,72px);padding-top:clamp(20px,2.6vw,28px);
+border-top:1px solid var(--hairline)}
+.pm-sec-danger .pm-sec-hd h2{color:var(--bad)}`;
+var CSS_SKELETON = `.pm-skel{animation:pm-breathe 1.9s var(--ease) infinite}
+@keyframes pm-breathe{0%,100%{opacity:.6}50%{opacity:.3}}
+.pm-skel-row{padding:14px 0;border-top:1px solid var(--hairline-2)}
+.pm-skel-row:first-child{border-top:0}
+.pm-skel-line{display:block;height:11px;border-radius:6px;background:var(--hairline);margin:0 0 9px}
+.pm-skel-line:last-child{margin-bottom:0}
+.pm-skel-row .pm-skel-line:nth-child(1){width:34%;height:9px}
+.pm-skel-row .pm-skel-line:nth-child(2){width:100%}
+.pm-skel-row .pm-skel-line:nth-child(3){width:68%}
+tr.pm-skel td{padding:13px 10px;border-bottom:1px solid var(--hairline-2)}
+.pm-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+clip-path:inset(50%);white-space:nowrap;border:0}`;
+var CSS_A11Y = `.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.sr-only-focusable:focus,.sr-only-focusable:focus-visible{position:fixed;width:auto;height:auto;
+padding:9px 14px;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal}
+.pm-skip{top:10px;left:12px;z-index:100;background:var(--accent);color:var(--accent-on);
+font-size:13px;font-weight:600;border-radius:var(--r-control);text-decoration:none;
+box-shadow:var(--spec),var(--shadow-2)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;
+var CSS_MARKETING_SURFACES_KEYNOTE_BIG_TYPE_FEW_COLOURS_LOTS_OF_NOTHING = `body.wide{background:var(--ground);background-image:none}
+body.wide .pm-main{padding:0}
+.mk-band{padding:clamp(60px,9vw,124px) 0}
+.mk-band.tint{background:var(--glass-2);box-shadow:inset 0 1px 0 var(--hairline-2),inset 0 -1px 0 var(--hairline-2)}
+.mk-band.paper{background:var(--glass-1)}
+.mk-band.ink{background:var(--navy-deep);color:#fff}
+.mk-band.ink h2,.mk-band.ink .mk-h2{color:#fff}
+.mk-band.ink .mk-lede,.mk-band.ink .mk-sub{color:#A7B0BE}
+.mk-display{font-size:clamp(42px,6.8vw,76px);line-height:.98;letter-spacing:-.04em;
+font-weight:700;margin:0 0 22px;text-wrap:balance}
+.mk-h2{font-size:clamp(26px,3.9vw,40px);line-height:1.05;letter-spacing:-.032em;
+font-weight:700;margin:0 0 14px;text-wrap:balance}
+.mk-lede{font-size:clamp(16px,1.9vw,20px);color:var(--ink-2);max-width:56ch;margin:0;line-height:1.5}
+.mk-sub{font-size:clamp(17px,2vw,21px);color:var(--ink-2);max-width:44ch;margin:0 0 30px;line-height:1.45}
+.mk-grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:16px;margin-top:38px}
+.mk-nav{position:sticky;top:0;z-index:30;background:var(--nav-bg);
+-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+box-shadow:0 1px 0 var(--hairline)}
+.mk-nav .pm-wrap{display:flex;align-items:center;justify-content:space-between;gap:14px;
+padding-top:13px;padding-bottom:13px}
+@media (max-width:820px){
+.pm-nav-inner{flex-wrap:wrap}
+.pm-tabs{order:3;width:100%;margin-left:0}
+}`;
+var CSS_FOOTER = `.pm-foot{border-top:1px solid var(--hairline);background:var(--glass-2)}
+.pm-foot .pm-wrap{padding:clamp(28px,4vw,44px) clamp(16px,3.2vw,32px)}
+.pm-foot-top{display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap}
+.pm-foot-brand{display:flex;flex-direction:column;gap:8px;max-width:34ch}
+.pm-foot-brand .b{display:inline-flex;align-items:center;gap:10px;font-weight:640;
+letter-spacing:-.02em;color:var(--ink);font-size:15px}
+.pm-foot-brand small{color:var(--ink-3);font-size:12.5px}
+.pm-foot-nav{display:flex;gap:clamp(28px,5vw,64px);flex-wrap:wrap}
+.pm-foot-col{display:grid;gap:9px;align-content:start}
+.pm-foot-col .h{font-family:var(--font-mono);font-size:10.5px;font-weight:600;
+letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.pm-foot-col a{color:var(--ink-2);text-decoration:none;font-size:13.5px}
+.pm-foot-col a:hover{color:var(--ink)}
+.pm-foot-col span{color:var(--ink-2);font-size:13.5px}
+.pm-foot-btm{margin-top:clamp(22px,3vw,32px);padding-top:16px;border-top:1px solid var(--hairline-2);
+display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:var(--ink-3);font-size:12.5px}
+.pm-foot.compact .pm-wrap{padding:18px clamp(16px,3.2vw,32px)}
+.pm-foot.compact .pm-foot-btm{margin-top:0;padding-top:0;border-top:0;align-items:center}
+.pm-foot-links{display:flex;gap:16px;flex-wrap:wrap}
+.pm-foot-links a{color:var(--ink-3);text-decoration:none}
+.pm-foot-links a:hover{color:var(--ink-2)}`;
+var CSS_CONSENT = `.pm-consent{position:fixed;left:0;right:0;bottom:0;z-index:60;
+background:var(--glass-1);box-shadow:0 -1px 0 var(--hairline),var(--shadow-2);
+padding:13px clamp(16px,3.2vw,32px)}
+.pm-consent[hidden]{display:none}
+.pm-consent-in{max-width:1120px;margin:0 auto;display:flex;gap:16px;align-items:center;
+justify-content:space-between;flex-wrap:wrap}
+.pm-consent p{margin:0;font-size:12.5px;color:var(--ink-2);max-width:80ch;line-height:1.5}
+.pm-consent a{color:var(--accent-ink);font-weight:600;text-decoration:none}
+.pm-consent .acts{display:flex;gap:8px;align-items:center;flex-shrink:0}`;
+var CSS_LEGAL = `.lg{padding:clamp(32px,5vw,64px) 0 clamp(48px,7vw,88px)}
+.lg .pm-wrap{max-width:800px}
+.lg-draft{display:flex;gap:13px;align-items:flex-start;background:var(--warn-wash);
+border-radius:var(--r-card);padding:15px 17px;margin:22px 0 4px;
+box-shadow:inset 0 0 0 1px var(--warn)}
+.lg-draft svg{flex:none;width:20px;height:20px;color:var(--warn);margin-top:1px}
+.lg-draft p{margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.55}
+.lg-draft b{color:var(--warn);font-weight:700}
+.lg-meta{font-family:var(--font-mono);font-size:12px;color:var(--ink-3);margin:16px 0 0;
+font-variant-numeric:tabular-nums}
+.lg-doc{margin-top:32px}
+.lg-doc h2{font-size:clamp(18px,2.3vw,22px);letter-spacing:-.02em;margin:36px 0 10px}
+.lg-doc h2:first-child{margin-top:0}
+.lg-doc h3{font-size:15.5px;margin:22px 0 8px;color:var(--ink)}
+.lg-doc p,.lg-doc li{color:var(--ink-2);font-size:15px;line-height:1.62}
+.lg-doc p{margin:0 0 14px}
+.lg-doc ul{margin:0 0 16px;padding-left:22px;display:grid;gap:7px}
+.lg-doc a{color:var(--accent-ink)}
+.lg-doc table{width:100%;border-collapse:collapse;margin:0 0 16px;font-size:14px}
+.lg-doc th{text-align:left;padding:8px 10px;color:var(--ink-3);font-family:var(--font-mono);
+font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+border-bottom:1px solid var(--hairline-strong)}
+.lg-doc td{padding:9px 10px;border-bottom:1px solid var(--hairline-2);color:var(--ink-2);
+vertical-align:top}
+.lg-ph{font-family:var(--font-mono);font-size:.86em;background:var(--accent-wash);
+color:var(--accent-ink);padding:1px 6px;border-radius:var(--r-chip);white-space:nowrap;
+box-shadow:inset 0 0 0 1px var(--accent-wash)}
+.lg-index{display:grid;gap:12px;margin-top:30px}
+.lg-index a{display:block;text-decoration:none;color:var(--ink);
+background:var(--glass-1);border-radius:var(--r-card);padding:18px 20px;
+box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1)}
+.lg-index a strong{display:block;font-size:16px;letter-spacing:-.012em;margin-bottom:4px}
+.lg-index a span{color:var(--ink-3);font-size:13.5px}`;
+var CSS_MOTION_DISCIPLINE = `@media (prefers-reduced-motion: reduce){
+*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;
+transition-duration:.001ms !important;scroll-behavior:auto !important}
+}`;
+var DARK_VARS = `--navy:#2A3446;
+--navy-deep:#0A0C10;
+--navy-soft:#3A465C;
+--accent:#E3B341;
+--accent-hover:#F0C24E;
+--accent-press:#C9992F;
+--accent-ink:#E9BE55;
+--accent-on:#1A1206;
+--accent-wash:rgba(227,179,65,.14);
+--ok:#35C08A;      --ok-wash:rgba(53,192,138,.15);
+--warn:#E3B341;    --warn-wash:rgba(227,179,65,.16);
+--bad:#F0645A;     --bad-wash:rgba(240,100,90,.15);
+--info:#5B9CF0;    --info-wash:rgba(91,156,240,.15);
+--ink:#E7E9EE;
+--ink-2:#9BA1AD;
+--ink-3:#6A707C;
+--ground:#0C0E12;
+--ground-mesh:radial-gradient(1200px 720px at 50% -22%,rgba(255,255,255,.022),transparent 60%);
+--glass-1:#14171D;
+--glass-2:#1B2029;
+--glass-solid:#14171D;
+--nav-bg:rgba(12,14,18,.78);
+--field-bg:rgba(255,255,255,.03);
+--hover-bg:rgba(255,255,255,.06);
+--spec:inset 0 1px 0 rgba(255,255,255,.05);
+--hairline:rgba(255,255,255,.08);
+--hairline-strong:rgba(255,255,255,.14);
+--hairline-2:rgba(255,255,255,.05);
+--shadow-1:0 1px 2px rgba(0,0,0,.4),0 16px 40px -18px rgba(0,0,0,.7);
+--shadow-2:0 2px 6px rgba(0,0,0,.5),0 30px 64px -22px rgba(0,0,0,.85);`;
+var CSS_DARK_MODE_DESIGNED_NOT_INVERTED = `@media (prefers-color-scheme: dark){
+:root:not([data-theme="light"]){
+${DARK_VARS}
+}
+@supports not (backdrop-filter: blur(1px)){
+:root:not([data-theme="light"]){--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
+}
+}
+:root[data-theme="dark"]{
+${DARK_VARS}
+}`;
+export var DESIGN_CSS = [
+  CSS_TOKENS,
+  CSS_LAYOUT,
+  CSS_TOOLBAR_THE_APP_S_ONE_PIECE_OF_CHROME,
+  CSS_PAGE_HEADER,
+  CSS_SURFACES,
+  CSS_CONTROLS,
+  CSS_STATUS,
+  CSS_DATA,
+  CSS_COMPOSITION,
+  CSS_DISCLOSURE,
+  CSS_SECTIONS,
+  CSS_SKELETON,
+  CSS_A11Y,
+  CSS_MARKETING_SURFACES_KEYNOTE_BIG_TYPE_FEW_COLOURS_LOTS_OF_NOTHING,
+  CSS_FOOTER,
+  CSS_CONSENT,
+  CSS_LEGAL,
+  CSS_MOTION_DISCIPLINE,
+  CSS_DARK_MODE_DESIGNED_NOT_INVERTED
+].join("\n");
+export var UI_JS = `
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+async function logout(){ await fetch('/auth/logout',{method:'POST'}); location.href='/'; }
+// Toolbar counts. Painted by textContent, never innerHTML, and only where the
+// toolbar actually rendered the badge \u2014 so any page carrying <TopNav> gets live
+// counts without repeating the two fetches in its own script.
+async function loadQueueCount(){
+  var el=document.getElementById('navQueueCount'); if(!el) return;
+  try{ var r=await fetch('/api/studio/queue'); if(!r.ok) return;
+    var d=await r.json(); var n=(d.items&&d.items.length)||0;
+    el.textContent=n?('('+n+')'):''; }catch(e){}
+}
+async function loadNotifCount(){
+  var el=document.getElementById('navNotifCount'); if(!el) return;
+  try{ var r=await fetch('/api/notifications/count'); if(!r.ok) return;
+    var d=await r.json(); el.textContent=d.unread?('('+d.unread+')'):''; }catch(e){}
+}
+// The Audit tab is admin+. It is revealed HERE, by the module that renders the
+// toolbar, rather than by each page's own loadRole() \u2014 otherwise the tab would
+// appear on the studio and vanish on every other page, which is what happened when
+// the toolbar moved out of AppShell. Same mechanism as everywhere else: read
+// /api/account, reveal by id. The API is the real control; this only avoids
+// offering a link that would 403.
+async function loadNavRole(){
+  var el=document.getElementById('navAudit'); if(!el) return;
+  try{ var r=await fetch('/api/account'); if(!r.ok) return;
+    var a=await r.json();
+    el.style.display=(['admin','owner'].indexOf(a.role)>=0)?'':'none'; }catch(e){}
+}
+// --- Cookie consent: honest, non-modal, privacy-preserving ------------------
+// The product sets exactly ONE cookie \u2014 the strictly-necessary session cookie \u2014 and wires
+// no analytics or third-party trackers, so the banner (rendered by <ConsentBanner/>) simply
+// asks the visitor to acknowledge that. The acknowledgement lives in localStorage: FIRST
+// PARTY, never sent to any server, so honouring it needs no cookie of its own and leaves no
+// trace off the device. The banner ships HIDDEN and is revealed here only when it has NOT
+// been acknowledged, so a returning visitor never sees a flash and the page is never blocked.
+function pmConsentInit(){
+  var el=document.getElementById('pm-consent'); if(!el) return;
+  var KEY='pm_consent';
+  try{ if(localStorage.getItem(KEY)){ if(el.parentNode) el.parentNode.removeChild(el); return; } }catch(e){}
+  el.hidden=false;
+  var btn=el.querySelector('[data-consent-ack]');
+  if(btn) btn.addEventListener('click',function(){
+    try{ localStorage.setItem(KEY,'1'); }catch(e){}
+    el.hidden=true; if(el.parentNode) el.parentNode.removeChild(el);
+  });
+}
+document.addEventListener('DOMContentLoaded',function(){ loadQueueCount(); loadNotifCount(); loadNavRole(); pmConsentInit(); });
+
+// --- Disclosure: read the whole body without leaving the list ---------------
+//
+// A REAL <button> with aria-expanded, not a div with a click handler: it is in the
+// tab order, Enter and Space work, and a screen reader announces the state change
+// instead of narrating a mystery.
+//
+// The id travels through esc() into aria-controls, and the labels are author-written
+// constants \u2014 nothing here is spliced into an inline handler, which is the property
+// that keeps the full escaper safe (see the note above).
+function clampToggle(id,more,less){
+  var m=more||'Read the full post', l=less||'Show less';
+  return '<button type="button" class="btn btn-sm btn-quiet pm-clamp-btn" data-clamp-toggle'
+    +' aria-expanded="false" aria-controls="'+esc(id)+'"'
+    +' data-more="'+esc(m)+'" data-less="'+esc(l)+'">'+esc(m)+'</button>';
+}
+// Grow to the CONTENT height rather than to 'none', so the change is animatable and
+// the rows beneath slide instead of teleporting. scrollHeight is read while the body
+// is still clipped, which is exactly the full height we want.
+function clampSet(box,open){
+  var body=box.querySelector('[data-clamp-body]');
+  var btn=box.querySelector('[data-clamp-toggle]');
+  if(!body||!btn) return;
+  if(open) box.setAttribute('data-expanded','');
+  else box.removeAttribute('data-expanded');
+  btn.setAttribute('aria-expanded',open?'true':'false');
+  btn.textContent=open
+    ?(btn.getAttribute('data-less')||'Show less')
+    :(btn.getAttribute('data-more')||'Read the full post');
+  if(body.tagName==='TEXTAREA') body.style.height=open?(body.scrollHeight+2)+'px':'';
+  else body.style.maxHeight=open?(body.scrollHeight+'px'):'';
+  // Collapsing a long body pulls everything below it upward. Keep the control the
+  // reader just pressed on screen rather than dumping them somewhere else in the list.
+  if(!open&&box.getBoundingClientRect().top<0) box.scrollIntoView({block:'nearest'});
+}
+// Hide the toggle where the body never overflowed. Called in the SAME task as the
+// innerHTML write that created these rows, so the browser has not painted yet and
+// there is no flash of a control that immediately disappears.
+// READ every row first, THEN write. Interleaving them costs one forced reflow per
+// row \u2014 a style write invalidates layout and the next measurement recomputes it \u2014 which
+// on the studio's list (re-rendered on every keystroke of the search box) is the
+// difference between one reflow and two hundred.
+function clampSync(root){
+  var boxes=(root||document).querySelectorAll('.pm-clamp'), plan=[], i, box, body, btn;
+  for(i=0;i<boxes.length;i++){
+    box=boxes[i];
+    if(box.getAttribute('data-expanded')!==null) continue;
+    body=box.querySelector('[data-clamp-body]');
+    btn=box.querySelector('[data-clamp-toggle]');
+    if(!body||!btn) continue;
+    plan.push([btn,body.scrollHeight<=body.clientHeight+2]);
+  }
+  for(i=0;i<plan.length;i++) plan[i][0].hidden=plan[i][1];
+}
+// ONE listener for every disclosure on every page \u2014 document level, because these
+// rows are rebuilt by innerHTML constantly and a listener bound to a row would die
+// with it. No id is spliced into any handler; the button IS the state.
+document.addEventListener('click',function(ev){
+  var t=ev.target; if(!t||!t.closest) return;
+  var b=t.closest('[data-clamp-toggle]'); if(!b) return;
+  var box=b.closest('.pm-clamp'); if(!box) return;
+  clampSet(box,box.getAttribute('data-expanded')===null);
+});
+
+// --- Loading placeholders ---------------------------------------------------
+// The same shapes <Skeleton>/<SkeletonRows> render server-side, for the moments a
+// list is re-fetched and has to go back to "loading" after the first paint.
+// aria-hidden: a screen reader is told "loading" by the live region, not by a
+// description of grey rectangles.
+function skelHtml(rows){
+  var n=Number(rows)||3, out='';
+  for(var i=0;i<n;i++){
+    out+='<div class="pm-skel-row"><span class="pm-skel-line"></span>'
+      +'<span class="pm-skel-line"></span><span class="pm-skel-line"></span></div>';
+  }
+  return '<div class="pm-skel" aria-hidden="true">'+out+'</div>'
+    +'<span class="pm-sr" role="status">Loading\u2026</span>';
+}
+function skelCells(cols,rows){
+  var c=Number(cols)||3, n=Number(rows)||3, out='';
+  for(var i=0;i<n;i++){
+    out+='<tr class="pm-skel" aria-hidden="true"><td colspan="'+c+'">'
+      +'<span class="pm-skel-line"></span></td></tr>';
+  }
+  return out;
+}
+
+// --- Sparkline / trend path ------------------------------------------------
+// Build an SVG path 'd' string from a numeric series, for a hand-drawn trend line
+// (no chart library \u2014 CSP + bundle). Shared so any screen can draw one.
+//
+// SAFE BY CONSTRUCTION: every character this returns is a COMPUTED NUMBER (fixed to
+// 2dp) or an SVG path command letter \u2014 nothing from the series is ever interpolated
+// as text, so a hostile value cannot reach the markup through the path. A non-finite
+// or null entry is a GAP: the pen lifts (M) and resumes, so a day with no value is a
+// BREAK in the line, never a plotted zero \u2014 which on an ROI series would read as a
+// loss the account never took. Callers pass min/max to put several series on one
+// scale (e.g. revenue vs spend sharing a 0..max money axis).
+function sparkPath(values,w,h,opts){
+  opts=opts||{};
+  var n=values.length; if(!n) return '';
+  var min=opts.min, max=opts.max, i, v;
+  if(min==null||max==null){
+    var lo=Infinity, hi=-Infinity;
+    for(i=0;i<n;i++){ v=values[i]; if(v==null||!isFinite(v)) continue; if(v<lo)lo=v; if(v>hi)hi=v; }
+    if(lo===Infinity){ lo=0; hi=1; }
+    if(min==null) min=lo;
+    if(max==null) max=hi;
+  }
+  var span=(max-min)||1, pad=Number(opts.pad)||0, innerH=h-pad*2;
+  function px(idx){ return n===1 ? w/2 : (idx/(n-1))*w; }
+  function py(val){ return pad + innerH - ((val-min)/span)*innerH; }
+  var d='', pen=false;
+  for(i=0;i<n;i++){
+    v=values[i];
+    if(v==null||!isFinite(v)){ pen=false; continue; }
+    d+=(pen?'L':'M')+px(i).toFixed(2)+' '+py(v).toFixed(2)+' ';
+    pen=true;
+  }
+  return d.trim();
+}
+// The same points closed down to the baseline, for a filled area under a line that
+// has NO gaps (money series are always defined). Returns '' for an empty/degenerate
+// series so a caller can drop the fill rather than draw a sliver.
+function sparkArea(values,w,h,opts){
+  var line=sparkPath(values,w,h,opts);
+  if(!line) return '';
+  var n=values.length, lastX=(n===1?w/2:w).toFixed(2), firstX=(n===1?w/2:0).toFixed(2), baseY=h.toFixed(2);
+  return line+' L'+lastX+' '+baseY+' L'+firstX+' '+baseY+' Z';
+}
+`;
+export var TopNav = ({ current }) => {
+  const tab = (href, label, id) => jsxDEV("a", { class: "pm-tab", href, "aria-current": current === href ? "page" : void 0, children: [
+    label,
+    id ? jsxDEV("span", { class: "count", id }) : null
+  ] });
+  return jsxDEV("nav", { class: "pm-nav", children: jsxDEV("div", { class: "pm-wrap pm-nav-inner", children: [
+    jsxDEV("a", { class: "pm-brand", href: "/app", children: [
+      jsxDEV("span", { class: "pm-mark", children: "P" }),
+      "PUSH ",
+      jsxDEV("span", { class: "pm-brand-sub", children: "Marketing System" })
+    ] }),
+    jsxDEV("div", { class: "pm-tabs", children: [
+      tab("/app", "Studio"),
+      tab("/queue", "Review", "navQueueCount"),
+      tab("/dashboard", "ROI"),
+      tab("/campaigns", "Campaigns"),
+      tab("/calendar", "Calendar"),
+      tab("/research", "Research"),
+      tab("/team", "Team"),
+      jsxDEV("a", { class: "pm-tab", id: "navAudit", href: "/audit", style: "display:none", children: "Audit trail" }),
+      tab("/settings", "Settings")
+    ] }),
+    jsxDEV("div", { class: "pm-nav-end", children: [
+      jsxDEV("a", { class: "btn btn-sm btn-quiet", href: "/notifications", "aria-label": "Notifications", children: [
+        jsxDEV("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", children: [
+          jsxDEV("path", { d: "M18 8A6 6 0 0 0 6 8c0 7-3 8-3 8h18s-3-1-3-8" }),
+          jsxDEV("path", { d: "M13.7 21a2 2 0 0 1-3.4 0" })
+        ] }),
+        jsxDEV("span", { class: "count", id: "navNotifCount" })
+      ] }),
+      jsxDEV("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: "logout()", children: "Log out" })
+    ] })
+  ] }) });
+};
+export var PageHead = ({
+  eyebrow,
+  title,
+  lede,
+  children
+}) => jsxDEV("header", { class: "pm-head", children: [
+  eyebrow ? jsxDEV("span", { class: "pm-eyebrow", children: eyebrow }) : null,
+  jsxDEV("h1", { class: "pm-title", children: title }),
+  lede ? jsxDEV("p", { class: "pm-lede", children: lede }) : null,
+  children
+] });
+export var Panel = ({ title, sub, id, style, class: cls, actions, children }) => jsxDEV("section", { id, style, class: "pm-panel" + (cls ? " " + cls : ""), children: [
+  title ? jsxDEV("div", { class: "pm-hd", children: [
+    jsxDEV("div", { style: "flex:1;min-width:180px", children: [
+      jsxDEV("h2", { children: title }),
+      sub ? jsxDEV("p", { class: "pm-sub", children: sub }) : null
+    ] }),
+    actions ? jsxDEV("div", { class: "pm-row", children: actions }) : null
+  ] }) : null,
+  children
+] });
+export var Section = ({ id, title, sub, danger, children }) => jsxDEV("section", { id, class: "pm-sec" + (danger ? " pm-sec-danger" : ""), children: [
+  jsxDEV("div", { class: "pm-sec-hd", children: [
+    jsxDEV("h2", { children: title }),
+    sub ? jsxDEV("p", { children: sub }) : null
+  ] }),
+  children
+] });
+export var SecNav = ({ items }) => jsxDEV("nav", { class: "pm-secnav", "aria-label": "Sections", children: items.map((i) => jsxDEV("a", { href: i.href, class: i.danger ? "danger" : void 0, children: i.label })) });
+export var Skeleton = ({ rows = 3 }) => jsxDEV(Fragment, { children: [
+  jsxDEV("div", { class: "pm-skel", "aria-hidden": "true", children: Array.from({ length: rows }, () => jsxDEV("div", { class: "pm-skel-row", children: [
+    jsxDEV("span", { class: "pm-skel-line" }),
+    jsxDEV("span", { class: "pm-skel-line" }),
+    jsxDEV("span", { class: "pm-skel-line" })
+  ] })) }),
+  jsxDEV("span", { class: "pm-sr", role: "status", children: "Loading\u2026" })
+] });
+export var SkeletonRows = ({ cols, rows = 3 }) => jsxDEV(Fragment, { children: Array.from({ length: rows }, () => jsxDEV("tr", { class: "pm-skel", "aria-hidden": "true", children: jsxDEV("td", { colspan: cols, children: jsxDEV("span", { class: "pm-skel-line" }) }) })) });

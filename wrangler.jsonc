@@ -1,0 +1,66 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "push-marketing-system",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-07-07",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pms-dev",
+      "database_id": "901c8baa-e8f2-4c37-8b3a-24313ef55836",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Generated images and white-label logos, served through /media/:key and
+  // /wl-logo/:accountId. Both routes scope the key to the caller's account.
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "pms-media" }
+  ],
+
+  // Auth rate limiting, team invite tokens, and the digest cycle cursor.
+  "kv_namespaces": [
+    { "binding": "RL", "id": "2373de3110174814845c94825a9d39d2" }
+  ],
+
+  "ai": { "binding": "AI" },
+
+  // Scroll is reached over a service binding when the ingest URL is on
+  // workers.dev, and over public fetch otherwise. Both paths exist in
+  // src/routes/studio.ts.
+  "services": [
+    { "binding": "SCROLL", "service": "scroll-feed" }
+  ],
+
+  // VERIFY BEFORE DEPLOYING. Recovered by inference, not read from the API:
+  // the two named schedules appear in jobsForCron(), and the 5-minute default
+  // is deduced from digest drain ticks in audit_log landing at :00, :05, :10.
+  "triggers": {
+    "crons": [
+      "*/5 * * * *",   // auto-publish, recurring generations, notification prune, digest drains
+      "0 8 * * 1",     // weekly digest open + media sweep
+      "0 9 * * 1-5"    // approval digest open
+    ]
+  },
+
+  "vars": {
+    "APP_ORIGIN": "https://push-marketing-system.primeunityholding.workers.dev",
+    "ANTHROPIC_MODEL": "claude-sonnet-4-5",
+    "WORKERS_AI_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-1-schnell",
+    "EMAIL_FROM": "onboarding@resend.dev"
+  }
+
+  // Secrets — set with `wrangler secret put`, never in this file:
+  //   ANTHROPIC_API_KEY      text generation
+  //   RESEND_API_KEY         transactional email + digests
+  //   CREDENTIALS_KEY        AES key wrapping stored channel credentials
+  //   STRIPE_SECRET_KEY, STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO, STRIPE_WEBHOOK_SECRET
+  //   SEARCH_API_KEY         Tavily, used by the research suite
+  //   HF_API_KEY, HF_API_SECRET
+  //   OPERATOR_KEY           gates /hq and /api/hq
+  //   SCROLL_ADMIN_KEY       reads Scroll ROI for the operator console
+  //   ERROR_WEBHOOK_URL      optional error fan-out
+}

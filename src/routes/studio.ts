@@ -1,0 +1,813 @@
+import { Hono } from "hono";
+import { generatePosts, generateVariations } from "../ai/generate";
+import { generateImage } from "../ai/image";
+import { makeModelFn } from "../ai/model";
+import { repurpose } from "../ai/repurpose";
+import { approvalProgress, evaluateCast } from "../approval/policy";
+import { requireAuth } from "../auth/middleware";
+import { atLeast, requireRole } from "../auth/roles";
+import { planLimits } from "../billing/enforce";
+import { withinLimit } from "../billing/plans";
+import { currentPeriod, getUsage, incrUsage } from "../billing/usage";
+import { assembleBrainContext, assembleLearnings } from "../brain/assembler";
+import { findUserById, listMemberEmails } from "../db/accounts";
+import { clearApprovals, listApprovals, listApprovalsForPosts, recordApproval } from "../db/approvals";
+import { auditAsUser } from "../db/audit-actor";
+import { listFacts, resolveActiveBrand } from "../db/brands";
+import { listPendingBudgets } from "../db/campaigns";
+import { addComment, deleteComment, getComment, listComments, normalizeCommentBody } from "../db/comments";
+import { listCorrections, recordCorrection } from "../db/corrections";
+import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
+import { deleteMediaKeys } from "../db/media";
+import { listMetrics, recordMetric } from "../db/metrics";
+import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody } from "../db/posts";
+import { getScrollPush, recordScrollPush } from "../db/scroll";
+import { getApprovalPolicy, getSettings } from "../db/settings";
+import { topPerformers } from "../measure/performers";
+import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
+import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
+import { publishToChannel } from "../publish/connector";
+import { resolveConnection } from "../publish/resolve";
+import { imageToVideo } from "../publish/videogen";
+
+// src/routes/studio.ts
+var nowMs = () => Date.now();
+var WORKFLOW_LIMIT = 600;
+var WORKFLOW_WINDOW_SEC = 3600;
+var workflowKey = (accountId) => `wf:${accountId}`;
+var AI_RATE_LIMIT = 60;
+var AI_RATE_WINDOW_SEC = 86400;
+var aiRateKey = (accountId) => `ai:${accountId}`;
+var workflowLimit = rateLimit({
+  limit: WORKFLOW_LIMIT,
+  windowSec: WORKFLOW_WINDOW_SEC,
+  keyFn: (c) => workflowKey(c.get("accountId"))
+});
+var MAX_NOTE_CHARS = 1e3;
+function normalizeNote(raw2) {
+  if (typeof raw2 !== "string") return void 0;
+  const trimmed = raw2.trim();
+  if (!trimmed) return void 0;
+  const points = [...trimmed];
+  return points.length > MAX_NOTE_CHARS ? points.slice(0, MAX_NOTE_CHARS).join("") : trimmed;
+}
+async function readJson(c) {
+  const parsed = await c.req.json().catch(() => null);
+  return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+}
+async function decideOnPost(env, accountId, userId, post, decision, note, notifyOpts = {}) {
+  if (post.status === decision) return { outcome: "unchanged" };
+  if (!canReview(post.status)) return { outcome: "illegal" };
+  const policy = await getApprovalPolicy(env.DB, accountId);
+  const casts = await listApprovals(env.DB, accountId, post.id);
+  const verdict = evaluateCast({ policy, post, actorUserId: userId, casts, decision });
+  if (!verdict.allowed) return { outcome: "blocked", reason: verdict.reason, message: verdict.message };
+  if (verdict.decision === "approved" && verdict.effect === "partial") {
+    await recordApproval(env.DB, accountId, post.id, userId, "approved", note ?? null);
+    const after = await listApprovals(env.DB, accountId, post.id);
+    const settled = approvalProgress(after, policy);
+    if (settled.complete) {
+      const promoted = await reviewPost(env.DB, accountId, post.id, "approved", userId, note);
+      if (promoted) {
+        const progress3 = {
+          recorded: true,
+          have: settled.have,
+          need: settled.need,
+          remaining: 0
+        };
+        await auditAsUser(env.DB, accountId, userId, {
+          action: "post.approved",
+          entity_type: "post",
+          entity_id: post.id,
+          summary: `Approved ${post.platform} post`,
+          meta: {
+            from: post.status,
+            to: "approved",
+            ...note ? { note } : {},
+            approvals: settled.have,
+            required: settled.need,
+            raced: true
+          }
+        });
+        await notifyDecision(env, accountId, userId, post, "approved", note, notifyOpts);
+        try {
+          await addComment(env.DB, accountId, post.id, userId, decisionEntryBody("approved", note), "decision");
+        } catch {
+        }
+        return { outcome: "changed", progress: progress3 };
+      }
+    }
+    await holdForApprovals(env.DB, accountId, post.id);
+    const progress2 = {
+      recorded: true,
+      have: settled.have,
+      need: settled.need,
+      remaining: settled.remaining
+    };
+    await auditAsUser(env.DB, accountId, userId, {
+      action: "post.approval_cast",
+      entity_type: "post",
+      entity_id: post.id,
+      summary: `Approved ${post.platform} post (${progress2.have} of ${progress2.need}) \u2014 still needs sign-off`,
+      meta: { have: progress2.have, need: progress2.need, remaining: progress2.remaining, ...note ? { note } : {} }
+    });
+    await notifyApprovalNeeded(env, accountId, userId, post, progress2, casts.map((c) => c.user_id));
+    try {
+      await addComment(env.DB, accountId, post.id, userId, partialEntryBody(progress2.have, progress2.need, note), "decision");
+    } catch {
+    }
+    return { outcome: "partial", progress: progress2 };
+  }
+  const ok = await reviewPost(env.DB, accountId, post.id, decision, userId, note);
+  if (!ok) return { outcome: "illegal" };
+  if (decision === "approved") await recordApproval(env.DB, accountId, post.id, userId, "approved", note ?? null);
+  else {
+    await clearApprovals(env.DB, accountId, post.id);
+    await recordApproval(env.DB, accountId, post.id, userId, "rejected", note ?? null);
+  }
+  const progress = verdict.decision === "approved" ? { recorded: true, have: verdict.have, need: verdict.need, remaining: verdict.remaining } : { recorded: true, have: 0, need: policy.approvals_required, remaining: policy.approvals_required };
+  await auditAsUser(env.DB, accountId, userId, {
+    action: decision === "approved" ? "post.approved" : "post.rejected",
+    entity_type: "post",
+    entity_id: post.id,
+    summary: `${decision === "approved" ? "Approved" : "Rejected"} ${post.platform} post`,
+    meta: {
+      from: post.status,
+      to: decision,
+      ...note ? { note } : {},
+      // How many signatures this verdict actually rested on — the question a compliance
+      // reader asks first, and one the status alone cannot answer.
+      ...decision === "approved" ? { approvals: progress.have, required: progress.need } : {}
+    }
+  });
+  await notifyDecision(env, accountId, userId, post, decision, note, notifyOpts);
+  try {
+    await addComment(env.DB, accountId, post.id, userId, decisionEntryBody(decision, note), "decision");
+  } catch {
+  }
+  return { outcome: "changed", progress };
+}
+function decisionEntryBody(decision, note) {
+  const verb = decision === "approved" ? "Approved" : "Rejected";
+  return note ? `${verb} \u2014 ${note}` : verb;
+}
+function partialEntryBody(have, need, note) {
+  const verb = `Approved (${have} of ${need}) \u2014 awaiting further sign-off`;
+  return note ? `${verb} \xB7 ${note}` : verb;
+}
+export var studioRoutes = new Hono();
+studioRoutes.use("*", requireAuth);
+studioRoutes.post("/generate", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const { platform, goal, count } = await c.req.json();
+  const ALLOWED_PLATFORMS2 = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "telegram"];
+  if (!ALLOWED_PLATFORMS2.includes(String(platform))) return c.json({ error: "unsupported platform" }, 400);
+  const brand = await resolveActiveBrand(c.env.DB, accountId);
+  if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);
+  const { plan } = await planLimits(c.env, accountId);
+  const period = currentPeriod(Date.now());
+  const used = await getUsage(c.env.DB, accountId, period);
+  if (!withinLimit(used, plan.limits.generationsPerMonth))
+    return c.json({ error: "monthly generation limit reached \u2014 upgrade your plan", upgrade: true }, 402);
+  const facts = await listFacts(c.env.DB, accountId, brand.id);
+  const brandContext = assembleBrainContext(brand.name, facts);
+  const corrections = await listCorrections(c.env.DB, accountId, brand.id);
+  const allPosts = await listPosts(c.env.DB, accountId);
+  const approvedBodies = allPosts.filter((p) => p.brand_id === brand.id && p.status === "approved").map((p) => p.body);
+  const metrics = await listMetrics(c.env.DB, accountId);
+  const performers = topPerformers(metrics, allPosts, brand.id);
+  const learnings = assembleLearnings(corrections, approvedBodies, performers);
+  const fullContext = learnings ? `${brandContext}
+
+${learnings}` : brandContext;
+  const n = Math.min(Math.max(Number(count) || 3, 1), 10);
+  try {
+    const bodies = await generatePosts(
+      { brandContext: fullContext, platform, goal, count: n },
+      makeModelFn(c.env)
+    );
+    await insertDrafts(c.env.DB, accountId, brand.id, platform, goal, bodies);
+    await incrUsage(c.env.DB, accountId, period, bodies.length);
+    const posts = (await listPosts(c.env.DB, accountId)).slice(0, bodies.length);
+    return c.json({ posts });
+  } catch {
+    return c.json({ error: "generation failed \u2014 please try again" }, 502);
+  }
+});
+studioRoutes.post(
+  "/posts/:id/variations",
+  requireRole("editor"),
+  rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }),
+  async (c) => {
+    const accountId = c.get("accountId");
+    const id = c.req.param("id");
+    const seed = await getPost(c.env.DB, accountId, id);
+    if (!seed) return c.json({ error: "not found" }, 404);
+    const { count } = await c.req.json().catch(() => ({}));
+    const n = Math.min(Math.max(Number(count) || 3, 1), 10);
+    const brand = await resolveActiveBrand(c.env.DB, accountId);
+    if (!brand) return c.json({ error: "no brand" }, 400);
+    const { plan } = await planLimits(c.env, accountId);
+    const period = currentPeriod(Date.now());
+    const used = await getUsage(c.env.DB, accountId, period);
+    if (!withinLimit(used, plan.limits.generationsPerMonth))
+      return c.json({ error: "monthly generation limit reached \u2014 upgrade your plan", upgrade: true }, 402);
+    const facts = await listFacts(c.env.DB, accountId, brand.id);
+    const brandContext = assembleBrainContext(brand.name, facts);
+    const corrections = await listCorrections(c.env.DB, accountId, brand.id);
+    const allPosts = await listPosts(c.env.DB, accountId);
+    const approvedBodies = allPosts.filter((p) => p.brand_id === brand.id && p.status === "approved").map((p) => p.body);
+    const metrics = await listMetrics(c.env.DB, accountId);
+    const performers = topPerformers(metrics, allPosts, brand.id);
+    const learnings = assembleLearnings(corrections, approvedBodies, performers);
+    const fullContext = learnings ? `${brandContext}
+
+${learnings}` : brandContext;
+    try {
+      const bodies = await generateVariations(
+        { brandContext: fullContext, platform: seed.platform, seedBody: seed.body, count: n },
+        makeModelFn(c.env)
+      );
+      await insertDrafts(c.env.DB, accountId, brand.id, seed.platform, seed.goal, bodies);
+      await incrUsage(c.env.DB, accountId, period, bodies.length);
+      const posts = (await listPosts(c.env.DB, accountId)).slice(0, bodies.length);
+      return c.json({ posts });
+    } catch {
+      return c.json({ error: "generation failed \u2014 please try again" }, 502);
+    }
+  }
+);
+studioRoutes.post(
+  "/repurpose",
+  requireRole("editor"),
+  async (c) => {
+    const accountId = c.get("accountId");
+    const { source, postId, platforms } = await c.req.json().catch(() => ({}));
+    const ALLOWED_PLATFORMS2 = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "telegram"];
+    let sourceText;
+    if (postId != null && String(postId).length > 0) {
+      const post = await getPost(c.env.DB, accountId, String(postId));
+      if (!post) return c.json({ error: "not found" }, 404);
+      sourceText = post.body;
+    } else if (typeof source === "string" && source.trim().length > 0) {
+      sourceText = source.trim();
+    } else {
+      return c.json({ error: "provide a source idea/post or a postId" }, 400);
+    }
+    if (!Array.isArray(platforms) || platforms.length === 0) return c.json({ error: "select at least one platform" }, 400);
+    const valid = [...new Set(platforms.map((p) => String(p)))].filter((p) => ALLOWED_PLATFORMS2.includes(p)).slice(0, 8);
+    if (valid.length === 0) return c.json({ error: "no valid platforms" }, 400);
+    const brand = await resolveActiveBrand(c.env.DB, accountId);
+    if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);
+    const { plan } = await planLimits(c.env, accountId);
+    const period = currentPeriod(Date.now());
+    const used = await getUsage(c.env.DB, accountId, period);
+    if (!withinLimit(used, plan.limits.generationsPerMonth))
+      return c.json({ error: "monthly generation limit reached \u2014 upgrade your plan", upgrade: true }, 402);
+    const rate = await checkRate(c.env.RL, aiRateKey(accountId), AI_RATE_LIMIT, AI_RATE_WINDOW_SEC, valid.length);
+    if (!rate.ok) return rateLimited(c, rate.retryAfter);
+    const facts = await listFacts(c.env.DB, accountId, brand.id);
+    const brandContext = assembleBrainContext(brand.name, facts);
+    const corrections = await listCorrections(c.env.DB, accountId, brand.id);
+    const allPosts = await listPosts(c.env.DB, accountId);
+    const approvedBodies = allPosts.filter((p) => p.brand_id === brand.id && p.status === "approved").map((p) => p.body);
+    const metrics = await listMetrics(c.env.DB, accountId);
+    const performers = topPerformers(metrics, allPosts, brand.id);
+    const learnings = assembleLearnings(corrections, approvedBodies, performers);
+    const fullContext = learnings ? `${brandContext}
+
+${learnings}` : brandContext;
+    const model = makeModelFn(c.env);
+    try {
+      for (const platform of valid) {
+        const body = await repurpose({ brandContext: fullContext, source: sourceText, platform }, model);
+        await insertDrafts(c.env.DB, accountId, brand.id, platform, "repurpose", [body]);
+      }
+    } catch {
+      return c.json({ error: "repurpose failed \u2014 please try again" }, 502);
+    }
+    await incrUsage(c.env.DB, accountId, period, valid.length);
+    const posts = (await listPosts(c.env.DB, accountId)).slice(0, valid.length);
+    return c.json({ posts });
+  }
+);
+studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
+  return c.json({ posts: await listPosts(c.env.DB, c.get("accountId")) });
+});
+studioRoutes.get("/activation", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const brand = await resolveActiveBrand(c.env.DB, accountId);
+  const posts = await listPosts(c.env.DB, accountId);
+  const hasBrand = !!brand;
+  const hasFacts = hasBrand ? (await listFacts(c.env.DB, accountId, brand.id)).length > 0 : false;
+  const hasGenerated = posts.length > 0;
+  const hasPublished = posts.some((p) => p.status === "published");
+  const metrics = await listMetrics(c.env.DB, accountId);
+  const hasResults = metrics.length > 0;
+  const steps = [
+    { key: "brand", label: "Add your brand", done: hasBrand },
+    { key: "facts", label: "Teach it your voice", done: hasFacts },
+    { key: "generate", label: "Generate posts", done: hasGenerated },
+    { key: "publish", label: "Approve & publish one", done: hasPublished },
+    { key: "results", label: "Record the results", done: hasResults }
+  ];
+  const complete = steps.filter((s) => s.done).length;
+  return c.json({ steps, complete, total: steps.length });
+});
+studioRoutes.post("/posts/:id/submit", requireRole("editor"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  if (await submitForReview(c.env.DB, accountId, id, userId)) {
+    const post2 = await getPost(c.env.DB, accountId, id);
+    await auditAsUser(c.env.DB, accountId, userId, {
+      action: "post.submitted",
+      entity_type: "post",
+      entity_id: id,
+      summary: `Submitted ${post2?.platform ?? "post"} for review`,
+      meta: { to: "pending_review" }
+    });
+    if (post2) await notifySubmitted(c.env, accountId, userId, post2);
+    return c.json({ ok: true });
+  }
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  return c.json({ error: `cannot submit a post in status "${post.status}"` }, 409);
+});
+studioRoutes.post("/posts/:id/review", requireRole("approver"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const payload = await readJson(c);
+  if (!payload) return c.json({ error: "invalid JSON body" }, 400);
+  const { decision, note } = payload;
+  if (decision !== "approved" && decision !== "rejected")
+    return c.json({ error: 'decision must be "approved" or "rejected"' }, 400);
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const clean = normalizeNote(note);
+  const result = await decideOnPost(c.env, accountId, userId, post, decision, clean);
+  if (result.outcome === "illegal")
+    return c.json({ error: `cannot review a post in status "${post.status}"` }, 409);
+  if (result.outcome === "blocked")
+    return c.json({ error: result.message, reason: result.reason }, 403);
+  const after = result.outcome === "partial" ? "pending_review" : decision;
+  return c.json({
+    ok: true,
+    changed: result.outcome === "changed",
+    status: result.outcome === "unchanged" ? post.status : after,
+    ...result.outcome === "changed" || result.outcome === "partial" ? { approval: result.progress } : {}
+  });
+});
+studioRoutes.post("/posts/:id/comments", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const payload = await readJson(c);
+  if (!payload) return c.json({ error: "invalid JSON body" }, 400);
+  const body = normalizeCommentBody(payload.body);
+  if (!body) return c.json({ error: "comment body required" }, 400);
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const prior = await listComments(c.env.DB, accountId, id);
+  const comment = await addComment(c.env.DB, accountId, id, userId, body);
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "post.commented",
+    entity_type: "post",
+    entity_id: id,
+    summary: `Commented on ${post.platform} post`,
+    // META CARRIES NO BODY, ONLY ITS LENGTH. Two reasons, both load-bearing:
+    // audit_log is append-only (migration 0018 blocks UPDATE/DELETE at the database)
+    // and is deliberately RETAINED past account deletion — so a comment body copied
+    // here would become permanent, unerasable free text about a named person's work,
+    // outliving both the comment and the account it belonged to. A length answers
+    // "was something substantive said?" without keeping the thing said.
+    meta: { comment_id: comment.id, length: comment.body.length }
+  });
+  await notifyComment(c.env, accountId, userId, post, comment.body, prior.map((p) => p.user_id));
+  return c.json({ ok: true, comment });
+});
+studioRoutes.get("/posts/:id/comments", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const rows = await listComments(c.env.DB, accountId, id);
+  const emailById = new Map(
+    rows.length === 0 ? [] : (await listMemberEmails(c.env.DB, accountId)).map((m) => [m.id, m.email])
+  );
+  const comments = rows.map((r) => ({
+    ...r,
+    author_email: r.user_id ? emailById.get(r.user_id) ?? null : null
+  }));
+  return c.json({ comments });
+});
+studioRoutes.delete("/comments/:commentId", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const commentId = c.req.param("commentId");
+  const comment = await getComment(c.env.DB, accountId, commentId);
+  if (!comment) return c.json({ error: "not found" }, 404);
+  if (comment.user_id !== userId) {
+    const user = await findUserById(c.env.DB, userId);
+    if (!user || !atLeast(user.role, "admin")) return c.json({ error: "insufficient role" }, 403);
+  }
+  await deleteComment(c.env.DB, accountId, commentId);
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "post.comment_deleted",
+    entity_type: "post",
+    entity_id: comment.post_id,
+    summary: "Deleted a review comment",
+    // Same no-body rule as post.commented above. `kind` and authorship are the
+    // load-bearing facts: deleting somebody ELSE's comment, or a decision entry, is
+    // what an investigator would actually be looking for.
+    meta: { comment_id: comment.id, kind: comment.kind, author_user_id: comment.user_id, own: comment.user_id === userId }
+  });
+  return c.json({ ok: true });
+});
+studioRoutes.get("/queue", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const raw2 = (c.req.query("brandId") ?? "").trim();
+  const brandId = raw2.length > 0 ? raw2 : void 0;
+  const pending = await listPendingReview(c.env.DB, accountId, brandId);
+  const allPendingBudgets = await listPendingBudgets(c.env.DB, accountId);
+  const pendingBudgets = brandId ? allPendingBudgets.filter((cp) => cp.brand_id === brandId) : allPendingBudgets;
+  const emailById = new Map(
+    pending.length === 0 && pendingBudgets.length === 0 ? [] : (await listMemberEmails(c.env.DB, accountId)).map((m) => [m.id, m.email])
+  );
+  const policy = await getApprovalPolicy(c.env.DB, accountId);
+  const castsByPost = await listApprovalsForPosts(c.env.DB, accountId, pending.map((p) => p.id));
+  const me = c.get("userId");
+  const now = Date.now();
+  const items = pending.map((p) => {
+    const casts = castsByPost.get(p.id) ?? [];
+    const progress = approvalProgress(casts, policy);
+    const verdict = evaluateCast({ policy, post: p, actorUserId: me, casts, decision: "approved" });
+    return {
+      ...p,
+      submitted_by_email: p.submitted_by ? emailById.get(p.submitted_by) ?? null : null,
+      waiting_ms: Math.max(0, now - (p.submitted_at ?? p.created_at)),
+      approvals: {
+        have: progress.have,
+        need: progress.need,
+        remaining: progress.remaining,
+        // Emails, not ids: "who has already signed off" is a question about people, and
+        // resolving it SERVER-side from this tenant's own member list is what stops an
+        // unknown id from leaking anything. An id with no member resolves to null.
+        approvers: progress.approvers.map((id) => emailById.get(id) ?? null).filter((e) => !!e)
+      },
+      can_approve: verdict.allowed,
+      approve_blocked_reason: verdict.allowed ? null : verdict.reason
+    };
+  });
+  const budgets = budgetQueueItems(pendingBudgets, await castsForBudgets(c.env.DB, accountId, pendingBudgets), me, policy, emailById);
+  return c.json({ items, budgets });
+});
+function castsForBudgets(db, accountId, pending) {
+  return listEntityApprovalsFor(db, accountId, CAMPAIGN_BUDGET, pending.map((cp) => cp.id));
+}
+function budgetQueueItems(pending, castsByCampaign, me, policy, emailById) {
+  const now = Date.now();
+  return pending.map((cp) => {
+    const casts = castsByCampaign.get(cp.id) ?? [];
+    const progress = approvalProgress(casts, policy);
+    const verdict = evaluateCast({
+      policy,
+      post: { submitted_by: cp.budget_submitted_by },
+      actorUserId: me,
+      casts,
+      decision: "approved",
+      entity: "budget"
+    });
+    return {
+      id: cp.id,
+      name: cp.name,
+      brand_id: cp.brand_id,
+      // BOTH NUMBERS, ALWAYS. "approve $50,000" is not a decision anybody should make
+      // without seeing what it is replacing.
+      budget_cents: cp.budget_cents,
+      pending_budget_cents: cp.pending_budget_cents,
+      submitted_by_email: cp.budget_submitted_by ? emailById.get(cp.budget_submitted_by) ?? null : null,
+      waiting_ms: Math.max(0, now - (cp.budget_submitted_at ?? cp.created_at)),
+      approvals: {
+        have: progress.have,
+        need: progress.need,
+        remaining: progress.remaining,
+        approvers: progress.approvers.map((id) => emailById.get(id) ?? null).filter((e) => !!e)
+      },
+      can_approve: verdict.allowed,
+      approve_blocked_reason: verdict.allowed ? null : verdict.reason
+    };
+  });
+}
+studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const payload = await readJson(c);
+  if (!payload) return c.json({ error: "invalid JSON body" }, 400);
+  const { body, status } = payload;
+  const existing = await getPost(c.env.DB, accountId, id);
+  if (!existing) return c.json({ error: "not found" }, 404);
+  const isDecision = status === "approved" || status === "rejected";
+  const willReview = isDecision && existing.status !== "published";
+  if (isDecision) {
+    const user = await findUserById(c.env.DB, userId);
+    if (!user || !atLeast(user.role, "approver")) return c.json({ error: "insufficient role" }, 403);
+  }
+  if (willReview && !canReview(existing.status))
+    return c.json({ error: `cannot review a post in status "${existing.status}"` }, 409);
+  if (willReview && status === "approved") {
+    const policy = await getApprovalPolicy(c.env.DB, accountId);
+    const casts = await listApprovals(c.env.DB, accountId, id);
+    const verdict = evaluateCast({ policy, post: existing, actorUserId: userId, casts, decision: "approved" });
+    if (!verdict.allowed) return c.json({ error: verdict.message, reason: verdict.reason }, 403);
+  }
+  if (typeof body === "string" && body !== existing.body) {
+    await recordCorrection(c.env.DB, accountId, existing.brand_id, id, existing.body, body);
+    await updateBody(c.env.DB, accountId, id, body);
+  }
+  let approval;
+  if (typeof status === "string" && ["draft", "approved", "rejected", "ready"].includes(status) && existing.status !== "published") {
+    if (willReview) {
+      const result = await decideOnPost(c.env, accountId, userId, existing, status);
+      if (result.outcome === "blocked") return c.json({ error: result.message, reason: result.reason }, 403);
+      if (result.outcome === "partial" || result.outcome === "changed") approval = result.progress;
+    } else if (existing.status !== status) {
+      await setStatus(c.env.DB, accountId, id, status);
+      await auditAsUser(c.env.DB, accountId, userId, {
+        action: "post.status_changed",
+        entity_type: "post",
+        entity_id: id,
+        summary: `Status ${existing.status} \u2192 ${status}`,
+        meta: { from: existing.status, to: status }
+      });
+    }
+  }
+  return c.json({ ok: true, ...approval ? { approval } : {} });
+});
+function deletionMeta(post) {
+  return { platform: post.platform, status: post.status, brand_id: post.brand_id };
+}
+async function forgetPostImage(env, accountId, imageKey) {
+  if (!imageKey) return;
+  try {
+    await deleteMediaKeys(env.MEDIA, accountId, [imageKey]);
+  } catch {
+  }
+}
+studioRoutes.delete("/posts/:id", requireRole("editor"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  await deletePost(c.env.DB, accountId, id);
+  await forgetPostImage(c.env, accountId, post.image_key);
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "post.deleted",
+    entity_type: "post",
+    entity_id: id,
+    summary: `Deleted ${post.platform} post (${post.status})`,
+    meta: deletionMeta(post)
+  });
+  return c.json({ ok: true });
+});
+studioRoutes.post("/posts/bulk", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const payload = await readJson(c);
+  if (!payload) return c.json({ error: "invalid JSON body" }, 400);
+  const { ids, action } = payload;
+  if (!Array.isArray(ids) || ids.length === 0) return c.json({ error: "ids required" }, 400);
+  if (typeof action !== "string" || !["approve", "reject", "delete"].includes(action))
+    return c.json({ error: "bad action" }, 400);
+  if (ids.length > 200) return c.json({ error: "too many" }, 400);
+  if (action === "approve" || action === "reject") {
+    const user = await findUserById(c.env.DB, c.get("userId"));
+    if (!user || !atLeast(user.role, "approver")) return c.json({ error: "insufficient role" }, 403);
+  }
+  const userId = c.get("userId");
+  const uniqueIds = [...new Set(ids.map(String))];
+  const rate = await checkRate(c.env.RL, workflowKey(accountId), WORKFLOW_LIMIT, WORKFLOW_WINDOW_SEC, uniqueIds.length);
+  if (!rate.ok) return rateLimited(c, rate.retryAfter);
+  let n = 0;
+  let approved = 0, partial = 0, blocked = 0;
+  for (const id of uniqueIds) {
+    const post = await getPost(c.env.DB, accountId, id);
+    if (!post) continue;
+    if (post.status === "published") continue;
+    if (action === "delete") {
+      await deletePost(c.env.DB, accountId, post.id);
+      await forgetPostImage(c.env, accountId, post.image_key);
+      await auditAsUser(c.env.DB, accountId, userId, {
+        action: "post.deleted",
+        entity_type: "post",
+        entity_id: post.id,
+        summary: `Deleted ${post.platform} post (${post.status})`,
+        meta: { ...deletionMeta(post), bulk: true }
+      });
+      n++;
+      continue;
+    }
+    const result = await decideOnPost(
+      c.env,
+      accountId,
+      userId,
+      post,
+      action === "approve" ? "approved" : "rejected",
+      void 0,
+      { email: false }
+    );
+    if (result.outcome === "changed") {
+      n++;
+      if (action === "approve") approved++;
+    } else if (result.outcome === "partial") partial++;
+    else if (result.outcome === "blocked") blocked++;
+  }
+  return c.json({ ok: true, affected: n, approved, partial, blocked });
+});
+var NEVER_SHIPPABLE = ["rejected", "pending_review"];
+function terminalRefusal(status, verb) {
+  return NEVER_SHIPPABLE.includes(status) ? `a ${status} post cannot be ${verb} \u2014 resubmit it for review first` : null;
+}
+studioRoutes.post("/posts/:id/schedule", requireRole("approver"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const { when } = await c.req.json();
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const refusal = terminalRefusal(post.status, "scheduled");
+  if (refusal) return c.json({ error: refusal }, 409);
+  const settings = await getSettings(c.env.DB, accountId);
+  if (settings.social_requires_approval && !["approved", "ready"].includes(post.status)) {
+    return c.json({ error: "approval required before scheduling" }, 409);
+  }
+  const whenMs = Number(when);
+  if (!Number.isFinite(whenMs)) return c.json({ error: "invalid when" }, 400);
+  if (whenMs < Date.now() - 6e4) return c.json({ error: "cannot schedule in the past" }, 400);
+  await schedulePost(c.env.DB, accountId, id, whenMs);
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "post.scheduled",
+    entity_type: "post",
+    entity_id: id,
+    summary: `Scheduled ${post.platform} post for autonomous publish`,
+    meta: { platform: post.platform, from: post.status, scheduled_at: whenMs }
+  });
+  return c.json({ ok: true });
+});
+studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const refusal = terminalRefusal(post.status, "published");
+  if (refusal) return c.json({ error: refusal }, 409);
+  const settings = await getSettings(c.env.DB, accountId);
+  if (settings.social_requires_approval && !["approved", "ready"].includes(post.status)) {
+    return c.json({ error: "approval required before publishing" }, 409);
+  }
+  const conn = await resolveConnection(c.env, accountId, post.platform);
+  const result = await publishToChannel(post, conn);
+  if (!result.ok) return c.json({ error: "publish failed", detail: result.error }, 502);
+  await markPublished(c.env.DB, accountId, id, nowMs());
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "post.published",
+    entity_type: "post",
+    entity_id: id,
+    summary: `Published to ${post.platform}`,
+    meta: { platform: post.platform, from: post.status, external_id: result.externalId ?? null }
+  });
+  return c.json({ ok: true, externalId: result.externalId });
+});
+studioRoutes.post("/posts/:id/retry-publish", requireRole("approver"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status !== "failed")
+    return c.json({ error: `only a failed post can be retried \u2014 this one is ${post.status}` }, 409);
+  const whenMs = nowMs();
+  if (!await retryFailedPublish(c.env.DB, accountId, id, whenMs))
+    return c.json({ error: "post is no longer failed" }, 409);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "post.publish_retried",
+    entity_type: "post",
+    entity_id: id,
+    summary: `Requeued failed ${post.platform} post for autonomous publish`,
+    meta: {
+      platform: post.platform,
+      failed_attempts: post.publish_attempts ?? 0,
+      // Already sanitised when it was written (src/publish/failure.ts) — never re-derived
+      // from a raw connector string here.
+      last_error: post.publish_last_error ?? null,
+      failed_at: post.publish_failed_at ?? null,
+      scheduled_at: whenMs
+    }
+  });
+  return c.json({ ok: true, scheduled_at: whenMs });
+});
+studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const conn = await resolveConnection(c.env, accountId, "scroll");
+  if (!conn) return c.json({ error: "connect Scroll first (Settings \u2192 Connected channels)", configured: false }, 400);
+  if (!post.image_key) return c.json({ error: "generate an image for this post first" }, 400);
+  const imgObj = await c.env.MEDIA.get(post.image_key);
+  if (!imgObj) return c.json({ error: "image missing" }, 400);
+  const video = await imageToVideo(c.env, await imgObj.arrayBuffer());
+  if (!video) return c.json({ error: "video generation not configured \u2014 add a video generator (Higgsfield) to auto-post to Scroll", configured: false }, 503);
+  const form2 = new FormData();
+  form2.set("video", new Blob([video], { type: "video/mp4" }), "promo.mp4");
+  form2.set("caption", post.body.slice(0, 200));
+  form2.set("price", "0");
+  form2.set("currency", "EGP");
+  const productUrl = conn.creds.productUrl ? String(conn.creds.productUrl) : "https://pushholding.com";
+  form2.set("product_url", productUrl);
+  form2.set("source", "push-marketing-system");
+  if (conn.creds.merchantHandle) form2.set("merchant_handle", String(conn.creds.merchantHandle));
+  const _ingestUrl = String(conn.creds.ingestUrl);
+  const _useBinding = c.env.SCROLL && new URL(_ingestUrl).hostname.endsWith(".workers.dev");
+  const res = _useBinding ? await c.env.SCROLL.fetch(_ingestUrl, { method: "POST", headers: { "x-ingest-key": String(conn.creds.ingestKey) }, body: form2 }) : await fetch(_ingestUrl, { method: "POST", headers: { "x-ingest-key": String(conn.creds.ingestKey) }, body: form2 });
+  if (!res.ok) return c.json({ error: "scroll rejected the promo", status: res.status }, 502);
+  const data = await res.json().catch(() => ({}));
+  if (data && data.id != null) await recordScrollPush(c.env.DB, accountId, id, String(data.id));
+  return c.json({ ok: true, scroll: data });
+});
+studioRoutes.post("/posts/:id/sync-scroll", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const push = await getScrollPush(c.env.DB, accountId, id);
+  if (!push) return c.json({ error: "this post wasn't sent to Scroll" }, 400);
+  const conn = await resolveConnection(c.env, accountId, "scroll");
+  if (!conn) return c.json({ error: "connect Scroll first" }, 400);
+  const origin = new URL(String(conn.creds.ingestUrl)).origin;
+  const _url = `${origin}/api/ingest/economics/${push.scroll_post_id}`;
+  let eco;
+  try {
+    const useBinding = c.env.SCROLL && new URL(_url).hostname.endsWith(".workers.dev");
+    const res = useBinding ? await c.env.SCROLL.fetch(_url, { headers: { "x-ingest-key": String(conn.creds.ingestKey) } }) : await fetch(_url, { headers: { "x-ingest-key": String(conn.creds.ingestKey) } });
+    if (!res.ok) return c.json({ error: "could not fetch Scroll economics", status: res.status }, 502);
+    eco = await res.json();
+  } catch {
+    return c.json({ error: "could not reach Scroll" }, 502);
+  }
+  await recordMetric(c.env.DB, accountId, id, {
+    revenue_cents: Number(eco.revenue_cents) || 0,
+    spend_cents: Number(eco.spend_cents) || 0,
+    impressions: Number(eco.impressions) || 0,
+    clicks: Number(eco.taps) || 0
+  });
+  return c.json({ ok: true, synced: { revenue_cents: eco.revenue_cents, spend_cents: eco.spend_cents, roi_pct: eco.roi_pct } });
+});
+studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `img:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const prompt = `Social media photo for an ${post.platform} post. On-brand, vibrant, no text overlay. Post copy: ${post.body}`.slice(0, 900);
+  let bytes;
+  try {
+    bytes = await generateImage(c.env.AI, c.env.WORKERS_AI_IMAGE_MODEL, prompt);
+  } catch {
+    return c.json({ error: "image generation failed \u2014 please try again" }, 502);
+  }
+  const key = `${accountId}/${id}.jpg`;
+  await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
+  await setImageKey(c.env.DB, accountId, id, key);
+  return c.json({ ok: true, image_key: key });
+});
+studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
+  const posts = await listPosts(c.env.DB, c.get("accountId"));
+  const items = posts.filter((p) => p.scheduled_at != null || p.published_at != null).map((p) => ({
+    id: p.id,
+    when: p.published_at ?? p.scheduled_at,
+    // published date wins if present
+    status: p.status,
+    platform: p.platform,
+    snippet: (p.body ?? "").slice(0, 60),
+    // Only the COUNT, so the grid can mark a post that is mid-backoff — still
+    // `scheduled`, but already failing — instead of painting it as healthy. The error
+    // text, the attempt budget and the Retry control stay on the studio row; widening
+    // this payload to carry them would put a third-party error string on a surface
+    // that has no room to show it.
+    publish_attempts: p.publish_attempts ?? 0
+  }));
+  return c.json({ items });
+});
+studioRoutes.get("/export", requireRole("viewer"), async (c) => {
+  const posts = (await listPosts(c.env.DB, c.get("accountId"))).filter((p) => p.status === "approved" || p.status === "ready");
+  const esc = (v) => {
+    let s = String(v ?? "");
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const rows = ["platform,goal,status,body", ...posts.map((p) => [p.platform, p.goal, p.status, p.body].map(esc).join(","))];
+  return new Response(rows.join("\n"), {
+    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="posts.csv"' }
+  });
+});
