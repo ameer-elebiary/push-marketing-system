@@ -733,7 +733,7 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), async (c) => {
   const _useBinding = c.env.SCROLL && new URL(_ingestUrl).hostname.endsWith(".workers.dev");
   const res = _useBinding ? await c.env.SCROLL.fetch(_ingestUrl, { method: "POST", headers: { "x-ingest-key": String(conn.creds.ingestKey) }, body: form2 }) : await fetch(_ingestUrl, { method: "POST", headers: { "x-ingest-key": String(conn.creds.ingestKey) }, body: form2 });
   if (!res.ok) return c.json({ error: "scroll rejected the promo", status: res.status }, 502);
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json<{ id?: string | number }>().catch(() => ({}) as { id?: string | number });
   if (data && data.id != null) await recordScrollPush(c.env.DB, accountId, id, String(data.id));
   return c.json({ ok: true, scroll: data });
 });

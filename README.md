@@ -36,14 +36,34 @@ they are the evidence that this tree matches production. Re-running
 
 - **Types** were erased by the compiler. `src/types.ts` restores `Env`, the row
   shapes and the external wire formats, threaded through the Hono generic on
-  every router. `npm run typecheck` went from 565 errors to 33. The rest are
-  genuine unknowns — third-party responses whose shape nobody wrote down — and
-  are best narrowed as each call site is touched.
+  every router. `npm run typecheck` went from 565 errors to zero, so it is a
+  real gate again. `strict` stays off: turning it on across a codebase whose
+  annotations were only just recovered would bury the signal.
 - **JSX syntax** is back. All 1,662 `jsxDEV(...)` calls were converted to JSX by
   `tools/dejsx.py` and verified by `tools/render-check.sh`.
 - **Migration history** is gone for good. 30 migrations had been applied, so
   `migrations/0001_init.sql` is the live schema squashed into one baseline, read
   out of `sqlite_master`. New changes go in `0002_*.sql` and up.
+
+### Tests
+
+```bash
+npm test        # 122 tests, ~1s, no infrastructure
+npm run check   # typecheck, tests, then a dry-run build
+```
+
+They cover the logic that is pure and highest-stakes: credential redaction
+(whose output lands in an append-only audit log), the approval and budget
+rules, the ROI arithmetic, the media sweep's safety rails, the digest cycle's
+coverage invariant, the model-output JSON parsers, and password and AES-GCM
+handling. Everything runs in plain Node -- anything needing D1 or R2 is faked at
+the call boundary, which is why the suite finishes in about a second.
+
+Two of them are written to fail one day, on purpose. The connector test pins
+that every platform except Telegram still returns `stub-<platform>-<id>`, so a
+real connector cannot land silently. The ROI tests pin that a rate with a zero
+denominator is `null` rather than `0` -- reporting 0% ROI on a post with no
+spend would claim a measurement nobody made.
 
 ### Verifying a UI change
 

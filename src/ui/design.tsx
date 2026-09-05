@@ -4,7 +4,7 @@ type PageHeadProps = { eyebrow?: any; title?: any; lede?: any; children?: any };
 type PanelProps = { title?: any; sub?: any; id?: any; style?: any; class?: any; actions?: any; children?: any };
 type SectionProps = { id?: any; title?: any; sub?: any; danger?: any; children?: any };
 type SecNavProps = { items?: any };
-type SkeletonRowsProps = { cols?: any };
+type SkeletonRowsProps = { cols?: any; rows?: number };
 
 // src/ui/design.tsx
 var CSS_TOKENS = `:root{
@@ -712,7 +712,7 @@ function sparkArea(values,w,h,opts){
 }
 `;
 export var TopNav = ({ current }: TopNavProps) => {
-  const tab = (href, label, id) => <a class="pm-tab" href={href} aria-current={current === href ? "page" : void 0}>
+  const tab = (href, label, id?) => <a class="pm-tab" href={href} aria-current={current === href ? "page" : void 0}>
     {label}
     {id ? <span class="count" id={id} /> : null}
   </a>;

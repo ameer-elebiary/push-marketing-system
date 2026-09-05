@@ -1,5 +1,6 @@
 import type { Env } from "../types";
 import { summarize } from "../measure/roi";
+import type { PlanKey } from "../types";
 
 // src/hq/stats.ts
 export async function marketingStats(env: Env) {
@@ -8,7 +9,8 @@ export async function marketingStats(env: Env) {
   const posts = await one("SELECT COUNT(*) n FROM posts");
   const brands = await one("SELECT COUNT(*) n FROM brands");
   const generations_total = await one("SELECT COALESCE(SUM(generations),0) n FROM usage");
-  const planRows = (await env.DB.prepare("SELECT plan, COUNT(*) n FROM accounts GROUP BY plan").all()).results;
+  const planRows = (await env.DB.prepare("SELECT plan, COUNT(*) n FROM accounts GROUP BY plan")
+    .all<{ plan: PlanKey; n: number }>()).results;
   const plans = { free: 0, starter: 0, pro: 0 };
   for (const r of planRows) if (r.plan in plans) plans[r.plan] = r.n;
   const raw2 = (await env.DB.prepare(

@@ -5,7 +5,7 @@ function timingSafeEqual2(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-export function checkOperator(c) {
+export function checkOperator(c): { ok: boolean; status?: 401 | 503 } {
   const expected = c.env.OPERATOR_KEY;
   if (!expected) return { ok: false, status: 503 };
   const provided = c.req.header("x-operator-key") ?? c.req.query("key") ?? "";

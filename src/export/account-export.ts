@@ -1,6 +1,7 @@
 // src/export/account-export.ts
 var EXPORT_ROW_CAP = 5e4;
-var EXPORT_TABLE_POLICIES = {
+type ExportPolicy = { mode: "all" } | { mode: "columns"; columns: string[] };
+var EXPORT_TABLE_POLICIES: Record<string, ExportPolicy> = {
   // Non-sensitive account content — exported in full.
   metrics: { mode: "all" },
   corrections: { mode: "all" },

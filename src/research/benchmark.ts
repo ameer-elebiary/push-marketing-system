@@ -27,7 +27,7 @@ function sanitizeBenchmark(o) {
       typical: str(r.typical),
       verdict: str(r.verdict),
       grounded
-    };
+    } as { metric: string; yours: string; typical: string; verdict: string; grounded: boolean; source?: string; note?: string };
     if (grounded && typeof r.source === "string" && r.source) row.source = r.source.slice(0, 400);
     if (typeof r.note === "string" && r.note) row.note = r.note.slice(0, 400);
     return row;

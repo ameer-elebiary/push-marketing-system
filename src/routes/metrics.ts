@@ -9,6 +9,7 @@ import { getPost, listPosts } from "../db/posts";
 import { audienceByPlatform } from "../measure/audience";
 import { TREND_DEFAULT_DAYS, TREND_MAX_DAYS, bucketByDay, summarize, summarizeByGroup, summarizeByPost } from "../measure/roi";
 import { snippet } from "../notify/workflow";
+import type { Post } from "../types";
 
 // src/routes/metrics.ts
 export var metricsRoutes = new Hono<AppEnv>();
@@ -21,7 +22,7 @@ metricsRoutes.get("/by-post", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");
   const metrics = await listMetrics(c.env.DB, accountId);
   const posts = await listPosts(c.env.DB, accountId);
-  const pmap = new Map(posts.map((p) => [p.id, p]));
+  const pmap = new Map((posts as Post[]).map((p) => [p.id, p]));
   const rows = summarizeByPost(metrics).map((r) => ({
     ...r,
     platform: pmap.get(r.post_id)?.platform ?? "unknown",

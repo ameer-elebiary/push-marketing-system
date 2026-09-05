@@ -11,7 +11,7 @@ export async function webSearch(env: Env, query, max = 5, fetchImpl = fetch) {
       body: JSON.stringify({ api_key: env.SEARCH_API_KEY, query, max_results: max, search_depth: "basic" })
     });
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = await res.json<{ results?: Array<{ url: string; title: string; content?: string }> }>();
     return (data.results ?? []).slice(0, max).map((r) => ({ url: r.url, title: r.title, snippet: r.content ?? "" }));
   } catch {
     return null;

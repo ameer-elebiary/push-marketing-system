@@ -6,6 +6,7 @@ import { listPosts } from "../db/posts";
 import { audienceByPlatform } from "../measure/audience";
 import { summarize, summarizeByPost } from "../measure/roi";
 import { snippet } from "../notify/workflow";
+import type { Post } from "../types";
 
 // src/dashboard/public.ts
 export async function buildPublicDashboard(env: Env, accountId, nowMs2) {
@@ -13,7 +14,7 @@ export async function buildPublicDashboard(env: Env, accountId, nowMs2) {
   const metrics = await listMetrics(env.DB, accountId);
   const roi = summarize(metrics);
   const posts = await listPosts(env.DB, accountId);
-  const pmap = new Map(posts.map((p) => [p.id, p]));
+  const pmap = new Map((posts as Post[]).map((p) => [p.id, p]));
   const byPost = summarizeByPost(metrics).sort((a, b) => b.revenue_cents - a.revenue_cents);
   const topPosts = byPost.slice(0, 5).map((r) => ({
     platform: pmap.get(r.post_id)?.platform ?? "\u2014",

@@ -132,7 +132,7 @@ whitelabelRoutes.get("/", requireRole("viewer"), async (c) => {
 });
 whitelabelRoutes.post("/", requireRole("admin"), async (c) => {
   const body = await c.req.json().catch(() => ({}));
-  const fields = {};
+  const fields: { brand_name?: string | null; accent?: string | null; logo_key?: string | null } = {};
   if ("brand_name" in body) {
     if (body.brand_name == null || String(body.brand_name).trim() === "") {
       fields.brand_name = null;
