@@ -48,15 +48,16 @@ they are the evidence that this tree matches production. Re-running
 ### Tests
 
 ```bash
-npm test        # 122 tests, ~1s, no infrastructure
+npm test        # 184 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 
 They cover the logic that is pure and highest-stakes: credential redaction
 (whose output lands in an append-only audit log), the approval and budget
 rules, the ROI arithmetic, the media sweep's safety rails, the digest cycle's
-coverage invariant, the model-output JSON parsers, and password and AES-GCM
-handling. Everything runs in plain Node -- anything needing D1 or R2 is faked at
+coverage invariant, the rate limiter's window, the account export's secret
+allowlist, the model-output JSON parsers, and password, reset-token and
+AES-GCM handling. Everything runs in plain Node -- anything needing D1 or R2 is faked at
 the call boundary, which is why the suite finishes in about a second.
 
 Two of them are written to fail one day, on purpose. The connector test pins
