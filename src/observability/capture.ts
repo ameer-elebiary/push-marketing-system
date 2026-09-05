@@ -33,7 +33,13 @@ function sanitizeStack(raw2) {
 export async function captureError(env: Env, ctx, err, fetchImpl = fetch) {
   try {
     const c = typeof ctx === "string" ? { source: ctx } : ctx;
-    const source = truncate2(String(c.source ?? "unknown"), 200);
+    // `source` is built from the request path, and two paths carry a bearer
+    // credential in a path SEGMENT rather than a query: /r/<share_token> and
+    // /d/<dashboard_token>, both 32 hex characters. Unscrubbed they were
+    // persisted to error_log and POSTed to ERROR_WEBHOOK_URL — handing a report
+    // or dashboard link to a third party. message and stack were already
+    // scrubbed; this closes the one field that was not.
+    const source = truncate2(scrubSecrets(String(c.source ?? "unknown")), 200);
     const message = sanitizeError(err);
     const stack = sanitizeStack(err);
     const severity = c.severity === "critical" ? "critical" : "error";
