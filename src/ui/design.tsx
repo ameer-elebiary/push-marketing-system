@@ -1,4 +1,11 @@
 
+type TopNavProps = { current?: any };
+type PageHeadProps = { eyebrow?: any; title?: any; lede?: any; children?: any };
+type PanelProps = { title?: any; sub?: any; id?: any; style?: any; class?: any; actions?: any; children?: any };
+type SectionProps = { id?: any; title?: any; sub?: any; danger?: any; children?: any };
+type SecNavProps = { items?: any };
+type SkeletonRowsProps = { cols?: any };
+
 // src/ui/design.tsx
 var CSS_TOKENS = `:root{
 --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
@@ -704,7 +711,7 @@ function sparkArea(values,w,h,opts){
   return line+' L'+lastX+' '+baseY+' L'+firstX+' '+baseY+' Z';
 }
 `;
-export var TopNav = ({ current }) => {
+export var TopNav = ({ current }: TopNavProps) => {
   const tab = (href, label, id) => <a class="pm-tab" href={href} aria-current={current === href ? "page" : void 0}>
     {label}
     {id ? <span class="count" id={id} /> : null}
@@ -745,13 +752,13 @@ export var PageHead = ({
   title,
   lede,
   children
-}) => <header class="pm-head">
+}: PageHeadProps) => <header class="pm-head">
   {eyebrow ? <span class="pm-eyebrow">{eyebrow}</span> : null}
   <h1 class="pm-title">{title}</h1>
   {lede ? <p class="pm-lede">{lede}</p> : null}
   {children}
 </header>;
-export var Panel = ({ title, sub, id, style, class: cls, actions, children }) => <section id={id} style={style} class={"pm-panel" + (cls ? " " + cls : "")}>
+export var Panel = ({ title, sub, id, style, class: cls, actions, children }: PanelProps) => <section id={id} style={style} class={"pm-panel" + (cls ? " " + cls : "")}>
   {title ? <div class="pm-hd">
     <div style="flex:1;min-width:180px">
       <h2>{title}</h2>
@@ -761,14 +768,14 @@ export var Panel = ({ title, sub, id, style, class: cls, actions, children }) =>
   </div> : null}
   {children}
 </section>;
-export var Section = ({ id, title, sub, danger, children }) => <section id={id} class={"pm-sec" + (danger ? " pm-sec-danger" : "")}>
+export var Section = ({ id, title, sub, danger, children }: SectionProps) => <section id={id} class={"pm-sec" + (danger ? " pm-sec-danger" : "")}>
   <div class="pm-sec-hd">
     <h2>{title}</h2>
     {sub ? <p>{sub}</p> : null}
   </div>
   {children}
 </section>;
-export var SecNav = ({ items }) => <nav class="pm-secnav" aria-label="Sections">{items.map((i) => <a href={i.href} class={i.danger ? "danger" : void 0}>{i.label}</a>)}</nav>;
+export var SecNav = ({ items }: SecNavProps) => <nav class="pm-secnav" aria-label="Sections">{items.map((i) => <a href={i.href} class={i.danger ? "danger" : void 0}>{i.label}</a>)}</nav>;
 export var Skeleton = ({ rows = 3 }) => <>
   <div class="pm-skel" aria-hidden="true">
     {Array.from({ length: rows }, () => <div class="pm-skel-row">
@@ -779,6 +786,6 @@ export var Skeleton = ({ rows = 3 }) => <>
   </div>
   <span class="pm-sr" role="status">{"Loading\u2026"}</span>
 </>;
-export var SkeletonRows = ({ cols, rows = 3 }) => <>
+export var SkeletonRows = ({ cols, rows = 3 }: SkeletonRowsProps) => <>
   {Array.from({ length: rows }, () => <tr class="pm-skel" aria-hidden="true"><td colspan={cols}><span class="pm-skel-line" /></td></tr>)}
 </>;

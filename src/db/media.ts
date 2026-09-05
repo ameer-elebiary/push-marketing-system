@@ -9,7 +9,7 @@ function ownsMediaKey(accountId, key) {
   if (!accountId || !key) return false;
   return key.startsWith(accountMediaPrefix(accountId)) || key === `wl/${accountId}.png`;
 }
-export async function sweepAccountMedia(bucket, accountId, opts = {}) {
+export async function sweepAccountMedia(bucket, accountId, opts: Record<string, any> = {}) {
   if (!accountId) throw new Error("sweepAccountMedia: accountId required");
   const pageSize = opts.pageSize ?? MEDIA_LIST_PAGE;
   const batchSize = opts.batchSize ?? MEDIA_DELETE_BATCH;

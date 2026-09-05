@@ -1,5 +1,7 @@
 import { DESIGN_CSS } from "./design";
 
+type HqPageProps = { hasKey?: any; keyValue?: any };
+
 // src/ui/hq.tsx
 var HQ_CSS = `
 .hq-top{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;
@@ -318,7 +320,7 @@ var Dashboard2 = () => <div class="pm-wrap">
   </div>
   <script dangerouslySetInnerHTML={{ __html: HQ_JS }} />
 </div>;
-export var HqPage = ({ hasKey, keyValue }) => <html lang="en">
+export var HqPage = ({ hasKey, keyValue }: HqPageProps) => <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

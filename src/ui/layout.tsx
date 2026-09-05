@@ -1,9 +1,11 @@
 import { DESIGN_CSS, UI_JS } from "./design";
 
+type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any };
+
 // src/ui/layout.tsx
 var APP_ORIGIN = "https://push-marketing-system.primeunityholding.workers.dev";
 var OG_IMAGE = `${APP_ORIGIN}/og.png`;
-export var Layout = ({ title, description, wide, chrome, children }) => (
+export var Layout = ({ title, description, wide, chrome, children }: LayoutProps) => (
   // The design system is Studio Dark: the APP is dark by default, the marketing
   // Landing/pricing (wide) are a light Keynote showcase. Pinning data-theme on <html>
   // lets each surface win over the reader's OS preference in its own direction, while

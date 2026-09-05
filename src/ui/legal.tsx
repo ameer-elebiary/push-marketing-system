@@ -1,7 +1,11 @@
 import { Layout } from "./layout";
 
+type PhProps = { t?: any };
+type LegalDocProps = { title?: any; eyebrow?: any; desc?: any; children?: any };
+type FooterProps = { compact?: any };
+
 // src/ui/legal.tsx
-var Ph = ({ t }) => <code class="lg-ph">{t}</code>;
+var Ph = ({ t }: PhProps) => <code class="lg-ph">{t}</code>;
 var LegalNav = () => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href="/">
@@ -32,7 +36,7 @@ var LegalDoc = ({
   eyebrow,
   desc,
   children
-}) => <Layout title={`${title} \u2014 PUSH Marketing System`} description={desc} wide chrome={<LegalNav />}>
+}: LegalDocProps) => <Layout title={`${title} \u2014 PUSH Marketing System`} description={desc} wide chrome={<LegalNav />}>
   <div class="lg">
     <div class="pm-wrap">
       <span class="pm-eyebrow">{eyebrow}</span>
@@ -51,7 +55,7 @@ var LegalDoc = ({
   <Footer />
   <ConsentBanner />
 </Layout>;
-export var Footer = ({ compact }) => compact ? <footer class="pm-foot compact">
+export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-foot compact">
   <div class="pm-wrap">
     <div class="pm-foot-btm">
       <span>

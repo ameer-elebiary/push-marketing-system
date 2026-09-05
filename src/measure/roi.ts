@@ -26,7 +26,7 @@ function clampDays(days) {
   if (!Number.isFinite(n) || n < 1) return TREND_DEFAULT_DAYS;
   return Math.min(n, TREND_MAX_DAYS);
 }
-export function bucketByDay(metrics, opts = {}) {
+export function bucketByDay(metrics, opts: Record<string, any> = {}) {
   const days = clampDays(opts.days);
   const now = Number.isFinite(opts.now) ? opts.now : Date.now();
   const todayIndex = Math.floor(now / DAY_MS2);

@@ -1,4 +1,5 @@
 import type { Env } from "../types";
+import type { ResendResult } from "../types";
 
 // src/email/send.ts
 export async function sendEmail(env: Env, msg, fetchImpl = fetch) {
@@ -19,7 +20,7 @@ export async function sendEmail(env: Env, msg, fetchImpl = fetch) {
       const body = await res.text().catch(() => "");
       return { sent: false, error: `resend ${res.status}: ${body.slice(0, 200)}` };
     }
-    const data = await res.json().catch(() => ({}));
+    const data = await res.json<ResendResult>().catch(() => ({}));
     return { sent: true, id: data.id };
   } catch (e) {
     return { sent: false, error: e instanceof Error ? e.message : "email error" };

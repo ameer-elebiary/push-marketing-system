@@ -47,7 +47,7 @@ async function referencedKeys(db, column, table, keys, chunk) {
   }
   return found;
 }
-async function sweepOrphanMedia(bucket, db, kv, opts = {}) {
+async function sweepOrphanMedia(bucket, db, kv, opts: Record<string, any> = {}) {
   const now = opts.now ?? Date.now();
   const graceMs = opts.graceMs ?? MEDIA_SWEEP_GRACE_MS;
   const maxObjects = opts.maxObjects ?? SWEEP_MAX_OBJECTS_PER_RUN;
@@ -167,6 +167,6 @@ async function sweepOrphanMedia(bucket, db, kv, opts = {}) {
     }
   }
 }
-export async function runMediaSweep(env: Env, opts = {}) {
+export async function runMediaSweep(env: Env, opts: Record<string, any> = {}) {
   return await sweepOrphanMedia(env.MEDIA, env.DB, env.RL, opts);
 }

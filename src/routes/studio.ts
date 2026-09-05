@@ -56,7 +56,7 @@ async function readJson(c) {
   const parsed = await c.req.json().catch(() => null);
   return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
 }
-async function decideOnPost(env: Env, accountId, userId, post, decision, note?, notifyOpts = {}) {
+async function decideOnPost(env: Env, accountId, userId, post, decision, note?, notifyOpts: Record<string, any> = {}) {
   if (post.status === decision) return { outcome: "unchanged" };
   if (!canReview(post.status)) return { outcome: "illegal" };
   const policy = await getApprovalPolicy(env.DB, accountId);

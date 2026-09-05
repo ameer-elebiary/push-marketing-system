@@ -38,7 +38,7 @@ export async function recordAudit(db, entry) {
   } catch {
   }
 }
-export async function listAudit(db, accountId, opts = {}) {
+export async function listAudit(db, accountId, opts: Record<string, any> = {}) {
   const where = ["account_id = ?"];
   const vals = [accountId];
   if (opts.entityType !== void 0) {

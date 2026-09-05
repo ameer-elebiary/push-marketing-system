@@ -32,20 +32,41 @@ python3 tools/parity.py recovered/worker-bundle.js dist/index.js
 they are the evidence that this tree matches production. Re-running
 `tools/reconstruct.py` regenerates `src/` from them and will discard your work.
 
-### What did not survive
+### What did not survive, and what has been rebuilt
 
-- **Types.** The bundle is compiled JS, no `.map` was uploaded. Every
-  annotation is gone, so `npm run typecheck` reports ~560 errors, nearly all
-  `unknown` from `.json()` calls. It does not block the build (esbuild is the
-  deploy path) and it is not evidence of breakage. Restoring types is real
-  work, not a codemod.
-- **JSX syntax.** The 8 `.tsx` files still call `jsxDEV(...)` directly, which
-  is what the compiler emitted. That is a genuine `hono/jsx` export, so they
-  build and deploy exactly as they do today — but they read badly. Converting
-  them back to JSX is a separate pass.
-- **Migration history.** 30 migrations had been applied. The files are gone, so
-  `migrations/0001_init.sql` is the live schema squashed into one baseline,
-  read out of `sqlite_master`. New changes go in `0002_*.sql` and up.
+- **Types** were erased by the compiler. `src/types.ts` restores `Env`, the row
+  shapes and the external wire formats, threaded through the Hono generic on
+  every router. `npm run typecheck` went from 565 errors to 33. The rest are
+  genuine unknowns — third-party responses whose shape nobody wrote down — and
+  are best narrowed as each call site is touched.
+- **JSX syntax** is back. All 1,662 `jsxDEV(...)` calls were converted to JSX by
+  `tools/dejsx.py` and verified by `tools/render-check.sh`.
+- **Migration history** is gone for good. 30 migrations had been applied, so
+  `migrations/0001_init.sql` is the live schema squashed into one baseline, read
+  out of `sqlite_master`. New changes go in `0002_*.sql` and up.
+
+### Verifying a UI change
+
+`tools/parity.py` only works while the emitted bundle still matches production;
+it cannot vet a change to the UI. `tools/render-check.sh` does, by diffing the
+rendered HTML of all 25 server-rendered routes:
+
+```bash
+npx wrangler d1 migrations apply pms-dev --local
+npx wrangler dev --port 8787 --local          # in another shell
+curl -s -c /tmp/pms.jar -X POST localhost:8787/auth/signup \
+  -H 'content-type: application/json' \
+  -d '{"email":"render-check@local.test","password":"localdev123","accountName":"Render Check"}'
+
+tools/render-check.sh before
+# ...make the change...
+tools/render-check.sh after && diff -ru .render/before .render/after
+```
+
+It earns its keep: converting the JSX broke an em-dash into a literal
+`\u2014`, silently ate the space in `"New here? "` before an adjacent link, and
+500'd eight authed pages. All three showed up as HTML diffs, not as build
+errors.
 
 ## Infrastructure
 

@@ -1,4 +1,5 @@
 import type { Env } from "../types";
+import type { HiggsfieldStatus, HiggsfieldSubmit, HiggsfieldUpload } from "../types";
 
 // src/publish/videogen.ts
 var HF_BASE = "https://platform.higgsfield.ai";
@@ -24,7 +25,7 @@ function findVideoUrl(node) {
   if (urls.length === 0) return null;
   return urls.find((u) => u.toLowerCase().includes(".mp4")) ?? urls.find((u) => u.toLowerCase().includes("video")) ?? null;
 }
-export async function imageToVideo(env: Env, imageBytes, fetchImpl = fetch, opts = {}) {
+export async function imageToVideo(env: Env, imageBytes, fetchImpl = fetch, opts: Record<string, any> = {}) {
   if (!env.HF_API_KEY || !env.HF_API_SECRET) return null;
   const AUTH = `Key ${env.HF_API_KEY}:${env.HF_API_SECRET}`;
   const attempts = opts.attempts ?? 8;
@@ -36,7 +37,7 @@ export async function imageToVideo(env: Env, imageBytes, fetchImpl = fetch, opts
       body: JSON.stringify({ content_type: "image/jpeg" })
     });
     if (!upRes.ok) return null;
-    const up = await upRes.json().catch(() => null);
+    const up = await upRes.json<HiggsfieldUpload>().catch(() => null);
     const publicUrl = up?.public_url;
     const uploadUrl = up?.upload_url;
     if (!publicUrl || !uploadUrl) return null;
@@ -58,7 +59,7 @@ export async function imageToVideo(env: Env, imageBytes, fetchImpl = fetch, opts
       })
     });
     if (!subRes.ok) return null;
-    const sub = await subRes.json().catch(() => null);
+    const sub = await subRes.json<HiggsfieldSubmit>().catch(() => null);
     if (!sub) return null;
     const requestId = sub.request_id ?? sub.id;
     const statusUrl = sub.status_url ?? (requestId ? `${HF_BASE}/requests/${requestId}/status` : null);
@@ -66,7 +67,7 @@ export async function imageToVideo(env: Env, imageBytes, fetchImpl = fetch, opts
     for (let i = 0; i < attempts; i++) {
       const stRes = await fetchImpl(statusUrl, { headers: { Authorization: AUTH } });
       if (stRes.ok) {
-        const st = await stRes.json().catch(() => null);
+        const st = await stRes.json<HiggsfieldStatus>().catch(() => null);
         const state = String(st?.status ?? st?.state ?? "").toLowerCase();
         if (/(fail|error|cancel|reject)/.test(state)) return null;
         if (/(done|complet|success|succeed|finish|ready)/.test(state)) {

@@ -2,8 +2,10 @@ import { PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav } from
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 
+type MarketingNavProps = { home?: any };
+
 // src/ui/pages.tsx
-var MarketingNav = ({ home }) => <nav class="mk-nav">
+var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href={home || "#top"}>
       <span class="pm-mark">P</span>

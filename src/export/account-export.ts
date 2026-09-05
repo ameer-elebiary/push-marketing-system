@@ -30,7 +30,7 @@ var EXPORT_TABLE_POLICIES = {
   // verbatim; audit meta never carries a credential by construction (docs/DATA-RETENTION.md §2).
   audit_log: { mode: "columns", columns: ["seq", "id", "account_id", "actor_user_id", "actor_email", "actor_role", "action", "entity_type", "entity_id", "summary", "meta", "created_at"] }
 };
-export async function assembleAccountExport(db, accountId, opts = {}) {
+export async function assembleAccountExport(db, accountId, opts: Record<string, any> = {}) {
   const now = opts.now ?? Date.now();
   const rowCap = Math.max(1, Math.trunc(opts.rowCap ?? EXPORT_ROW_CAP));
   const account = await db.prepare(

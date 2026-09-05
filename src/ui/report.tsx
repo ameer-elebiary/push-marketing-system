@@ -1,6 +1,17 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
 
+type Section2Props = { title?: any; children?: any };
+type BulletsProps = { items?: any };
+type SourceListProps = { sources?: any };
+type CompetitorBodyProps = { d?: any };
+type MarketBodyProps = { d?: any };
+type PersonasBodyProps = { d?: any };
+type BenchmarkBodyProps = { d?: any };
+type StrategyBodyProps = { d?: any };
+type BodyProps = { kind?: any; data?: any };
+type PublicReportProps = { kind?: any; title?: any; createdAt?: any; data?: any; branding?: any };
+
 // src/ui/report.tsx
 function hostOf(url) {
   try {
@@ -9,28 +20,28 @@ function hostOf(url) {
     return url;
   }
 }
-var Section2 = ({ title, children }) => <section class="sec">
+var Section2 = ({ title, children }: Section2Props) => <section class="sec">
   <h2>{title}</h2>
   {children}
 </section>;
-var Bullets = ({ items }) => {
+var Bullets = ({ items }: BulletsProps) => {
   const arr = Array.isArray(items) ? items.filter((x) => x != null && String(x) !== "") : [];
   if (!arr.length) return null;
   return <ul>{arr.map((x) => <li>{String(x)}</li>)}</ul>;
 };
-var SourceList = ({ sources }) => {
+var SourceList = ({ sources }: SourceListProps) => {
   const arr = Array.isArray(sources) ? sources.map(String).filter(Boolean) : [];
   if (!arr.length) return null;
   return <ul class="src">{arr.map((s) => <li><a href={s} target="_blank" rel="noopener nofollow">{hostOf(s)}</a></li>)}</ul>;
 };
-var CompetitorBody = ({ d }) => <>
+var CompetitorBody = ({ d }: CompetitorBodyProps) => <>
   {d.positioning ? <p class="lede">{String(d.positioning)}</p> : null}
   {Array.isArray(d.offerings) && d.offerings.length ? <Section2 title="Offerings"><Bullets items={d.offerings} /></Section2> : null}
   {Array.isArray(d.strengths) && d.strengths.length ? <Section2 title="Strengths"><Bullets items={d.strengths} /></Section2> : null}
   {Array.isArray(d.weaknesses) && d.weaknesses.length ? <Section2 title="Weaknesses"><Bullets items={d.weaknesses} /></Section2> : null}
   {Array.isArray(d.opportunities_for_us) && d.opportunities_for_us.length ? <Section2 title="Opportunities for us"><Bullets items={d.opportunities_for_us} /></Section2> : null}
 </>;
-var MarketBody = ({ d }) => {
+var MarketBody = ({ d }: MarketBodyProps) => {
   const citations = Array.isArray(d.citations) ? d.citations : [];
   return <>
     {d.overview ? <p class="lede">{String(d.overview)}</p> : null}
@@ -52,7 +63,7 @@ var MarketBody = ({ d }) => {
     </Section2> : Array.isArray(d.sources) && d.sources.length ? <Section2 title="Sources"><SourceList sources={d.sources} /></Section2> : null}
   </>;
 };
-var PersonasBody = ({ d }) => {
+var PersonasBody = ({ d }: PersonasBodyProps) => {
   const personas = Array.isArray(d.personas) ? d.personas : [];
   if (!personas.length) return <p class="lede">No personas.</p>;
   return <>
@@ -78,7 +89,7 @@ var PersonasBody = ({ d }) => {
     </div>)}
   </>;
 };
-var BenchmarkBody = ({ d }) => {
+var BenchmarkBody = ({ d }: BenchmarkBodyProps) => {
   const rows = Array.isArray(d.rows) ? d.rows : [];
   return <>
     {d.summary ? <p class="lede">{String(d.summary)}</p> : null}
@@ -118,7 +129,7 @@ var BenchmarkBody = ({ d }) => {
     </p>
   </>;
 };
-var StrategyBody = ({ d }) => {
+var StrategyBody = ({ d }: StrategyBodyProps) => {
   const pillars = Array.isArray(d.pillars) ? d.pillars : [];
   const cadence = Array.isArray(d.cadence) ? d.cadence : [];
   const angles = Array.isArray(d.angles_by_persona) ? d.angles_by_persona : [];
@@ -174,7 +185,7 @@ var StrategyBody = ({ d }) => {
     </Section2> : null}
   </>;
 };
-var Body = ({ kind, data }) => {
+var Body = ({ kind, data }: BodyProps) => {
   const d = data || {};
   switch (kind) {
     case "market":
@@ -312,7 +323,7 @@ p.lede,.posbox-txt{font-size:11.5pt}
 .sec h2{font-size:13pt}
 .rpt-head h1{font-size:20pt}
 }`;
-export var PublicReport = ({ kind, title, createdAt, data, branding }) => {
+export var PublicReport = ({ kind, title, createdAt, data, branding }: PublicReportProps) => {
   const dateStr = new Date(Number(createdAt) || Date.now()).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" });
   const kindLabel = KIND_LABEL[kind] || "Research Report";
   const brandName = branding?.name || "PUSH Marketing System";

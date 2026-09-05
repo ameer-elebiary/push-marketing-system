@@ -1,3 +1,5 @@
+import type { TelegramSendResult } from "../types";
+
 // src/publish/connector.ts
 async function telegramPublish(creds, text, fetchImpl = fetch) {
   try {
@@ -6,7 +8,7 @@ async function telegramPublish(creds, text, fetchImpl = fetch) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ chat_id: creds.chatId, text })
     });
-    const data = await res.json();
+    const data = await res.json<TelegramSendResult>();
     if (!res.ok || !data.ok) return { ok: false, error: data.description ?? `telegram ${res.status}` };
     return { ok: true, externalId: `tg-${data.result?.message_id ?? "?"}` };
   } catch (e) {

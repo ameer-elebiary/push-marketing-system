@@ -14,7 +14,7 @@ export function snippet(body) {
   const points = [...trimmed];
   return points.length > SNIPPET_CHARS ? points.slice(0, SNIPPET_CHARS).join("") + "\u2026" : trimmed;
 }
-export async function notifyDecision(env: Env, accountId, actorUserId, post, decision, note, opts = {}) {
+export async function notifyDecision(env: Env, accountId, actorUserId, post, decision, note, opts: Record<string, any> = {}) {
   try {
     const recipient = post.submitted_by ?? null;
     if (!recipient || recipient === actorUserId) return;

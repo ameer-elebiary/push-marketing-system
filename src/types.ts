@@ -170,3 +170,50 @@ export interface PublishResult {
   externalId?: string;
   error?: string;
 }
+
+// --- external API wire formats ---------------------------------------------
+// `Response.json()` is typed `Promise<unknown>`, so every field read off a
+// third-party response errors. These describe only the fields this code
+// actually touches, which doubles as a record of what each integration depends
+// on. They are not the providers' full schemas.
+
+/** POST https://api.anthropic.com/v1/messages */
+export interface AnthropicMessage {
+  content: Array<{ type: string; text?: string }>;
+}
+
+/** Stripe checkout session / billing portal session. */
+export interface StripeSession {
+  url?: string;
+}
+
+/** POST https://api.telegram.org/bot<token>/sendMessage */
+export interface TelegramSendResult {
+  ok: boolean;
+  description?: string;
+  result?: { message_id?: number };
+}
+
+/** POST https://api.resend.com/emails */
+export interface ResendResult {
+  id?: string;
+}
+
+/** Higgsfield image-to-video. Only the fields src/publish/videogen.ts reads. */
+export interface HiggsfieldUpload {
+  public_url?: string;
+  upload_url?: string;
+}
+
+export interface HiggsfieldSubmit {
+  request_id?: string;
+  id?: string;
+  status_url?: string;
+}
+
+export interface HiggsfieldStatus {
+  /** The API has used both spellings; videogen.ts accepts either. */
+  status?: string;
+  state?: string;
+  [key: string]: unknown;
+}

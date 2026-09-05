@@ -37,7 +37,7 @@ export async function listMemberEmails(db, accountId) {
   const { results } = await db.prepare("SELECT id, email FROM users WHERE account_id = ? ORDER BY created_at").bind(accountId).all();
   return results;
 }
-export async function listAccountsWithOwnerPage(db, opts = {}) {
+export async function listAccountsWithOwnerPage(db, opts: Record<string, any> = {}) {
   const limit = Math.max(1, Math.trunc(opts.limit ?? 100));
   const after = opts.after ?? null;
   const keyset = after ? "AND (a.created_at > ? OR (a.created_at = ? AND a.id > ?))" : "";

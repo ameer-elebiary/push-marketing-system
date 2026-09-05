@@ -23,7 +23,7 @@ function clampLimit(raw2) {
   const requested = Math.trunc(Number(raw2));
   return Number.isFinite(requested) && requested > 0 ? Math.min(requested, MAX_LIMIT2) : DEFAULT_LIMIT2;
 }
-export async function listNotifications(db, accountId, userId, opts = {}) {
+export async function listNotifications(db, accountId, userId, opts: Record<string, any> = {}) {
   const where = ["account_id = ?", "user_id = ?"];
   if (opts.unreadOnly) where.push("read_at IS NULL");
   const { results } = await db.prepare(

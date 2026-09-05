@@ -1,6 +1,8 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
 
+type PublicDashboardPageProps = { token?: any; branding?: any };
+
 // src/ui/dashboard-public.tsx
 var DASH_CSS = `
 .cd-top{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;
@@ -170,7 +172,7 @@ var DASH_JS = `
   setInterval(tick, 1000);    // keep the "Xs ago" indicator fresh
 })();
 `;
-export var PublicDashboardPage = ({ token, branding }) => {
+export var PublicDashboardPage = ({ token, branding }: PublicDashboardPageProps) => {
   const brandName = branding?.name || "PUSH Marketing System";
   const palette = brandPalette(branding?.accent);
   const logoUrl = branding?.logoUrl || null;

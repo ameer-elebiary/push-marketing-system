@@ -1,4 +1,5 @@
 import type { Env } from "../types";
+import type { StripeSession } from "../types";
 
 // src/billing/stripe.ts
 export async function createCheckout(env: Env, opts, fetchImpl = fetch) {
@@ -18,7 +19,7 @@ export async function createCheckout(env: Env, opts, fetchImpl = fetch) {
       body: form2.toString()
     });
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = await res.json<StripeSession>();
     return data.url ? { url: data.url } : null;
   } catch {
     return null;
@@ -36,7 +37,7 @@ export async function createPortalSession(env: Env, opts, fetchImpl = fetch) {
       body: form2.toString()
     });
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = await res.json<StripeSession>();
     return data.url ? { url: data.url } : null;
   } catch {
     return null;
