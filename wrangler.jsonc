@@ -50,6 +50,11 @@
     "ANTHROPIC_MODEL": "claude-sonnet-4-5",
     "WORKERS_AI_MODEL": "@cf/meta/llama-3.1-8b-instruct",
     "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-1-schnell",
+
+    // Image generation uses Workers AI unless GEMINI_API_KEY is set, in which
+    // case it goes to Gemini ("nano banana"). Keep this on a Flash model --
+    // those have a free tier, gemini-3-pro-image does not.
+    "GEMINI_IMAGE_MODEL": "gemini-3.1-flash-image",
     "EMAIL_FROM": "onboarding@resend.dev"
 
     // Set SECURITY_CONTACT to the address vulnerability reports should go to
@@ -59,6 +64,7 @@
 
   // Secrets — set with `wrangler secret put`, never in this file:
   //   ANTHROPIC_API_KEY      text generation
+  //   GEMINI_API_KEY         image generation; unset falls back to Workers AI
   //   RESEND_API_KEY         transactional email + digests
   //   CREDENTIALS_KEY        AES key wrapping stored channel credentials
   //   STRIPE_SECRET_KEY, STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO, STRIPE_WEBHOOK_SECRET

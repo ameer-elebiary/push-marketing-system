@@ -24,12 +24,16 @@ export interface Env {
   ANTHROPIC_MODEL?: string;
   WORKERS_AI_MODEL?: string;
   WORKERS_AI_IMAGE_MODEL?: string;
+  /** Gemini "nano banana" image model. Flash models have a free tier; Pro does not. */
+  GEMINI_IMAGE_MODEL?: string;
   EMAIL_FROM?: string;
 
   // --- secrets (wrangler secret put). All optional: the code degrades rather
   // than throwing when one is unset, and several features are meant to stay off
   // until their key is provided.
   ANTHROPIC_API_KEY?: string;
+  /** When set, image generation goes to Gemini instead of Workers AI. */
+  GEMINI_API_KEY?: string;
   RESEND_API_KEY?: string;
   /** AES-GCM key wrapping stored channel credentials. */
   CREDENTIALS_KEY?: string;

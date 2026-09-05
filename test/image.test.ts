@@ -1,0 +1,132 @@
+import { describe, it, expect } from "vitest";
+import { makeImageFn } from "../src/ai/image";
+import { extractImageBase64, generateImageGemini } from "../src/ai/image-gemini";
+
+const PNG_B64 = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
+
+describe("extractImageBase64", () => {
+  // The provider has moved this payload around between API versions and SDKs,
+  // so the extractor searches for the shape instead of following one path.
+  // Each of these is a shape the docs or an SDK has actually produced.
+  it("finds the image in the documented interactions response", () => {
+    expect(extractImageBase64({
+      steps: [{ type: "model_output", content: [{ type: "image", data: PNG_B64, mime_type: "image/png" }] }],
+    })).toBe(PNG_B64);
+  });
+
+  it("finds it under inlineData, as generateContent returns it", () => {
+    expect(extractImageBase64({
+      candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG_B64 } }] } }],
+    })).toBe(PNG_B64);
+  });
+
+  it("finds it under snake_case inline_data", () => {
+    expect(extractImageBase64({ inline_data: { mime_type: "image/png", data: PNG_B64 } })).toBe(PNG_B64);
+  });
+
+  it("skips text parts and returns the image", () => {
+    expect(extractImageBase64({
+      steps: [{ content: [{ type: "text", text: "Here is your image" }, { type: "image", data: PNG_B64 }] }],
+    })).toBe(PNG_B64);
+  });
+
+  it("returns null when there is no image rather than guessing", () => {
+    for (const payload of [
+      null, undefined, {}, [], "a string",
+      { steps: [{ content: [{ type: "text", text: "I cannot make that" }] }] },
+      { steps: [{ content: [{ type: "image", data: "" }] }] },
+    ]) {
+      expect(extractImageBase64(payload as never), JSON.stringify(payload)).toBeNull();
+    }
+  });
+
+  it("does not hang on a self-referencing payload", () => {
+    const loop: any = { a: {} };
+    loop.a.back = loop;
+    expect(extractImageBase64(loop)).toBeNull();
+  });
+});
+
+describe("generateImageGemini", () => {
+  it("posts the prompt and decodes the returned image", async () => {
+    let seen: any = null;
+    const bytes = await generateImageGemini("key123", "gemini-3.1-flash-image", "a cat", (async (url, init) => {
+      seen = { url, headers: init.headers, body: JSON.parse(init.body) };
+      return { ok: true, json: async () => ({ steps: [{ content: [{ type: "image", data: PNG_B64 }] }] }) } as any;
+    }) as never);
+
+    expect(seen.url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
+    expect(seen.body).toEqual({ model: "gemini-3.1-flash-image", input: [{ type: "text", text: "a cat" }] });
+    expect(Array.from(bytes)).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  });
+
+  it("sends the key as a header, never in the URL or body", async () => {
+    // A key in a query string ends up in logs and referrers.
+    let seen: any = null;
+    await generateImageGemini("secret-key", "m", "p", (async (url, init) => {
+      seen = { url, headers: init.headers, body: init.body };
+      return { ok: true, json: async () => ({ data: PNG_B64, mime_type: "image/png" }) } as any;
+    }) as never);
+    expect(seen.headers["x-goog-api-key"]).toBe("secret-key");
+    expect(seen.url).not.toContain("secret-key");
+    expect(seen.body).not.toContain("secret-key");
+  });
+
+  it("falls back to a free-tier Flash model when none is named", async () => {
+    let model = "";
+    await generateImageGemini("k", "", "p", (async (_u, init) => {
+      model = JSON.parse(init.body).model;
+      return { ok: true, json: async () => ({ data: PNG_B64, mime_type: "image/png" }) } as any;
+    }) as never);
+    expect(model).toBe("gemini-3.1-flash-image");
+    expect(model).not.toContain("pro");     // Pro is not on the free tier
+  });
+
+  it("raises with the status when the API refuses", async () => {
+    await expect(generateImageGemini("k", "m", "p", (async () => ({
+      ok: false, status: 429, text: async () => "quota exceeded",
+    })) as any)).rejects.toThrow(/429.*quota exceeded/);
+  });
+
+  it("raises rather than returning empty bytes when no image comes back", async () => {
+    await expect(generateImageGemini("k", "m", "p", (async () => ({
+      ok: true, json: async () => ({ steps: [{ content: [{ type: "text", text: "refused" }] }] }),
+    })) as any)).rejects.toThrow(/no image/);
+  });
+});
+
+describe("makeImageFn", () => {
+  it("uses Workers AI when no Gemini key is set", async () => {
+    // The free path has to be the default: an account with no keys configured
+    // must still be able to generate an image.
+    let ran: any = null;
+    const env: any = {
+      AI: { async run(model: string, args: any) { ran = { model, args }; return { image: PNG_B64 }; } },
+      WORKERS_AI_IMAGE_MODEL: "@cf/black-forest-labs/flux-1-schnell",
+    };
+    const bytes = await makeImageFn(env)("a cat");
+    expect(ran.model).toBe("@cf/black-forest-labs/flux-1-schnell");
+    expect(ran.args).toEqual({ prompt: "a cat" });
+    expect(Array.from(bytes)).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  });
+
+  it("prefers Gemini once a key is present", async () => {
+    const env: any = {
+      GEMINI_API_KEY: "k",
+      AI: { async run() { throw new Error("Workers AI must not be called"); } },
+    };
+    // Reaching the network at all proves it routed to Gemini.
+    await expect(makeImageFn(env)("a cat")).rejects.not.toThrow("Workers AI must not be called");
+  });
+
+  it("ignores an empty key rather than routing to a provider that cannot work", async () => {
+    let ran = false;
+    const env: any = {
+      GEMINI_API_KEY: "",
+      AI: { async run() { ran = true; return { image: PNG_B64 }; } },
+      WORKERS_AI_IMAGE_MODEL: "m",
+    };
+    await makeImageFn(env)("a cat");
+    expect(ran).toBe(true);
+  });
+});

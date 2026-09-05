@@ -1,7 +1,7 @@
 import type { AppEnv, Env } from "../types";
 import { Hono } from "hono";
 import { generatePosts, generateVariations } from "../ai/generate";
-import { generateImage } from "../ai/image";
+import { makeImageFn } from "../ai/image";
 import { makeModelFn } from "../ai/model";
 import { repurpose } from "../ai/repurpose";
 import { approvalProgress, evaluateCast } from "../approval/policy";
@@ -799,7 +799,7 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   const prompt = `Social media photo for an ${post.platform} post. On-brand, vibrant, no text overlay. Post copy: ${post.body}`.slice(0, 900);
   let bytes;
   try {
-    bytes = await generateImage(c.env.AI, c.env.WORKERS_AI_IMAGE_MODEL, prompt);
+    bytes = await makeImageFn(c.env)(prompt);
   } catch {
     return c.json({ error: "image generation failed \u2014 please try again" }, 502);
   }

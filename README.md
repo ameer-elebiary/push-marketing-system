@@ -48,7 +48,7 @@ they are the evidence that this tree matches production. Re-running
 ### Tests
 
 ```bash
-npm test        # 184 tests, ~1s, no infrastructure
+npm test        # 206 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 
@@ -97,7 +97,7 @@ errors.
 | D1 | `pms-dev` — 25 tables |
 | R2 | `pms-media` — generated images, white-label logos |
 | KV | `RL` — auth rate limits, invite tokens, digest cursor |
-| Workers AI | `AI` — text and image models |
+| Workers AI | `AI` — text, and images unless a Gemini key is set |
 | Service | `SCROLL` → the `scroll-feed` worker |
 
 Secrets are listed in `.dev.vars.example` and set with `wrangler secret put`.
@@ -124,6 +124,24 @@ the research suite, ROI and audience measurement, Stripe checkout/portal/webhook
 with three enforced plans, public share links for reports and dashboards, an
 append-only audit log, error capture, the `/hq` operator console, account export
 and delete, and media retention sweeps.
+
+### Swapping the AI providers
+
+Both are routed, and both fall back to something free:
+
+| | configured | fallback |
+| --- | --- | --- |
+| Text | `ANTHROPIC_API_KEY` → Claude | Workers AI |
+| Images | `GEMINI_API_KEY` → Gemini "nano banana" | Workers AI |
+
+Keep `GEMINI_IMAGE_MODEL` on a Flash model — those have a free daily tier.
+`gemini-3-pro-image` (Nano Banana Pro) does not.
+
+The Gemini wire format in `src/ai/image-gemini.ts` was taken from the published
+docs and covered with tests, but has never been run against the live API from
+here — that needs a key. The response parser searches for the image shape
+rather than following one path, because that payload has moved between API
+versions, so the first real call is the thing to watch.
 
 **The gap is publishing.** `src/publish/connector.ts` only really posts to
 Telegram. Instagram, TikTok, LinkedIn, X and Facebook all fall through to:
