@@ -8,6 +8,9 @@ import { credentialsKeyProblem, encryptSecret } from "../crypto/secrets";
 import { auditAsUser } from "../db/audit-actor";
 import { deleteConnection, getConnection, listConnections, upsertConnection } from "../db/connections";
 import { isDiscordWebhook, isSlackWebhook } from "../publish/channels/webhook";
+import { resolveConnection } from "../publish/resolve";
+import { VERIFIABLE, verifyConnection } from "../publish/verify";
+import { rateLimit } from "../mw/ratelimit";
 
 // src/routes/connections.ts
 export var connectionRoutes = new Hono<AppEnv>();
@@ -93,6 +96,34 @@ connectionRoutes.post("/:platform", requireRole("admin"), async (c) => {
     meta: { platform }
   });
   return c.json({ ok: true });
+});
+connectionRoutes.post("/:platform/verify", requireRole("admin"), rateLimit({
+  limit: 20, windowSec: 900, keyFn: (c) => `connverify:${c.get("accountId")}`,
+}), async (c) => {
+  const platform = c.req.param("platform");
+  if (!VERIFIABLE.includes(platform)) return c.json({ error: "no check available for this channel" }, 400);
+  const accountId = c.get("accountId");
+
+  let conn;
+  try {
+    conn = await resolveConnection(c.env, accountId, platform);
+  } catch (e) {
+    // A row that will not decrypt is exactly what this button exists to
+    // surface, so report it rather than letting it 500.
+    return c.json({ ok: false, error: e instanceof Error ? e.message : "credentials unreadable" }, 200);
+  }
+  if (!conn) return c.json({ error: "not connected" }, 404);
+
+  const result = await verifyConnection(platform, conn.creds);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "connection.verified",
+    entity_type: "connection",
+    entity_id: platform,
+    summary: result.ok ? `Checked ${platform} — working` : `Checked ${platform} — failed`,
+    // result.error is already scrubbed in verify.ts; audit_log is append-only.
+    meta: { platform, ok: result.ok, detail: result.detail ?? null, error: result.error ?? null },
+  });
+  return c.json(result);
 });
 connectionRoutes.delete("/:platform", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");

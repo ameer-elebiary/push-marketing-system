@@ -2762,14 +2762,40 @@ export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing Syste
           return '<div class="pm-item" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
             +'<span style="flex:1;min-width:180px;font-weight:560">'+esc(x.platform)
               +' <span class="pill pill-ok">connected</span></span>'
+            +'<span class="pm-note connState" id="connState-'+esc(x.platform)+'" style="flex-basis:100%;margin:0;font-size:12.5px"></span>'
+            +'<button type="button" class="btn btn-sm connCheck" data-platform="'+esc(x.platform)+'">Check</button>'
             +'<button type="button" class="btn btn-sm btn-danger connDel" data-platform="'+esc(x.platform)+'">Disconnect</button>'
             +'</div>';
         }).join('') : '<div class="pm-empty"><strong>No channels connected yet</strong>Connect one below to publish for real.</div>';
       }
       document.getElementById('connList').addEventListener('click',function(ev){
-        var b=ev.target&&ev.target.closest?ev.target.closest('.connDel'):null;
-        if(b) disconnect(b.dataset.platform);
+        var t=ev.target&&ev.target.closest?ev.target:null; if(!t) return;
+        var del=t.closest('.connDel'); if(del){ disconnect(del.dataset.platform); return; }
+        var chk=t.closest('.connCheck'); if(chk) checkConnection(chk);
       });
+      async function checkConnection(btn){
+        var platform=btn.dataset.platform;
+        var out=document.getElementById('connState-'+platform);
+        var label=btn.textContent;
+        btn.disabled=true; btn.textContent='Checking\u2026';
+        if(out){ out.textContent=''; out.style.color='var(--ink-3)'; }
+        try{
+          var r=await fetch('/api/connections/'+platform+'/verify',{method:'POST'});
+          var j=await r.json().catch(function(){return {};});
+          if(out){
+            if(j.ok){
+              // An unverified pass is not a pass: say so rather than showing a
+              // tick for something that was never actually exercised.
+              out.textContent=(j.unverified?'\u2014 ':'\u2713 ')+(j.detail||'working');
+              out.style.color=j.unverified?'var(--warn)':'var(--ok)';
+            } else {
+              out.textContent='\u2717 '+(j.error||'could not verify');
+              out.style.color='var(--bad)';
+            }
+          }
+        } catch(e){ if(out){ out.textContent='\u2717 could not reach the server'; out.style.color='var(--bad)'; } }
+        finally { btn.disabled=false; btn.textContent=label; }
+      }
       async function connectTelegram(f){ event.preventDefault();
         const btn=document.getElementById('tgBtn'); const label=btn.textContent;
         btn.disabled=true; btn.textContent='Connecting\u2026';
