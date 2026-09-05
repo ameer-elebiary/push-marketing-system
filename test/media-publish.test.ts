@@ -7,7 +7,7 @@ import { MEDIA_LIMITS, loadPostMedia, mediaFitsPlatform } from "../src/publish/m
 // dropped on the way out. These cover the path that closes that, and the
 // fallbacks that keep the copy going out when the image cannot.
 
-const IMG = { bytes: new Uint8Array([1, 2, 3, 4]), contentType: "image/jpeg" };
+const IMG = { bytes: new Uint8Array([1, 2, 3, 4]), contentType: "image/jpeg", alt: "A flat lay of coffee beans" };
 const post = (over = {}) => ({ id: "p1", platform: "telegram", body: "hello", image_key: null, ...over });
 const okJson = (body: any) => ({ ok: true, status: 200, json: async () => body, text: async () => "" }) as any;
 
@@ -23,10 +23,11 @@ describe("loadPostMedia", () => {
   it("reads the bytes and the stored content type", async () => {
     const media = await loadPostMedia(
       envWithObject({ arrayBuffer: async () => new Uint8Array([9, 8]).buffer, httpMetadata: { contentType: "image/png" } }),
-      post({ image_key: "acct/p1.jpg" }),
+      post({ image_key: "acct/p1.jpg", image_alt: "A flat lay of coffee beans" }),
     );
     expect(Array.from(media!.bytes)).toEqual([9, 8]);
     expect(media!.contentType).toBe("image/png");
+    expect(media!.alt).toBe("A flat lay of coffee beans");
   });
 
   it("defaults the content type when R2 has none recorded", async () => {
@@ -62,7 +63,7 @@ describe("mediaFitsPlatform", () => {
   });
 
   it("refuses an image over the platform limit", () => {
-    const big = { bytes: new Uint8Array(MEDIA_LIMITS.bluesky + 1), contentType: "image/jpeg" };
+    const big = { bytes: new Uint8Array(MEDIA_LIMITS.bluesky + 1), contentType: "image/jpeg", alt: null };
     expect(mediaFitsPlatform(big, "bluesky")).toBe(false);
     expect(mediaFitsPlatform(big, "telegram")).toBe(true);
   });
@@ -127,7 +128,8 @@ describe("publishing with an image", () => {
     const record = JSON.parse(calls.at(-1)!.init.body).record;
     expect(record.embed.$type).toBe("app.bsky.embed.images");
     expect(record.embed.images[0].image).toEqual({ $type: "blob", ref: { $link: "x" } });
-    expect(record.embed.images[0].alt).toBe("hello");   // alt is required by the lexicon
+    // A description of the image, not the marketing copy next to it.
+    expect(record.embed.images[0].alt).toBe("A flat lay of coffee beans");
   });
 
   it("still posts the text when the Bluesky blob upload fails", async () => {
@@ -142,7 +144,7 @@ describe("publishing with an image", () => {
   });
 
   it("drops an oversized image rather than failing the post", async () => {
-    const huge = { bytes: new Uint8Array(MEDIA_LIMITS.bluesky + 1), contentType: "image/jpeg" };
+    const huge = { bytes: new Uint8Array(MEDIA_LIMITS.bluesky + 1), contentType: "image/jpeg", alt: null };
     let uploaded = false;
     const res = await publishToChannel(post({ platform: "bluesky" }),
       { platform: "bluesky", creds: { identifier: "a", appPassword: "p" } },

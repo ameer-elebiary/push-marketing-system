@@ -1,6 +1,7 @@
 import type { AppEnv, Env } from "../types";
 import { Hono } from "hono";
 import { generatePosts, generateVariations } from "../ai/generate";
+import { altTextFromPrompt } from "../ai/alt-text";
 import { makeImageFn } from "../ai/image";
 import { makeModelFn } from "../ai/model";
 import { repurpose } from "../ai/repurpose";
@@ -807,8 +808,11 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   }
   const key = `${accountId}/${id}.jpg`;
   await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
-  await setImageKey(c.env.DB, accountId, id, key);
-  return c.json({ ok: true, image_key: key });
+  // The prompt is the only description of this image the system has, and it is
+  // already in hand -- no extra model call to make the image accessible.
+  const alt = altTextFromPrompt(prompt, post.body);
+  await setImageKey(c.env.DB, accountId, id, key, alt);
+  return c.json({ ok: true, image_key: key, image_alt: alt });
 });
 studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
   const posts = await listPosts(c.env.DB, c.get("accountId"));

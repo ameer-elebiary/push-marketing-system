@@ -122,6 +122,8 @@ export interface Post {
   scheduled_at: number | null;
   published_at: number | null;
   image_key: string | null;
+  /** Description of the generated image, for platforms that require alt text. */
+  image_alt: string | null;
   campaign_id: string | null;
   submitted_at: number | null;
   /** NULL for cron and recurring posts: the system submitted them, not a person. */

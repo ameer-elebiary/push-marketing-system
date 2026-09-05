@@ -41,6 +41,9 @@ they are the evidence that this tree matches production. Re-running
   annotations were only just recovered would bury the signal.
 - **JSX syntax** is back. All 1,662 `jsxDEV(...)` calls were converted to JSX by
   `tools/dejsx.py` and verified by `tools/render-check.sh`.
+Generated images carry alt text derived from the prompt they were made from —
+required by Bluesky's lexicon, and used for the `<img>` in the studio too.
+
 - **Migration history** is gone for good. 30 migrations had been applied, so
   `migrations/0001_init.sql` is the live schema squashed into one baseline, read
   out of `sqlite_master`. New changes go in `0002_*.sql` and up.
@@ -48,7 +51,7 @@ they are the evidence that this tree matches production. Re-running
 ### Tests
 
 ```bash
-npm test        # 274 tests, ~1s, no infrastructure
+npm test        # 281 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 

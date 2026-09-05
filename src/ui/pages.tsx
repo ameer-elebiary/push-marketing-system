@@ -1311,7 +1311,9 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
           // Why it failed, or that it is mid-backoff. Exactly one of these can render
           // (they key off different statuses), and both are silent for a healthy post.
           +failureHtml(p)+backoffHtml(p)
-          +(p.image_key?'<img src="/media/'+encodeURIComponent(p.image_key)+'" alt="Generated image for this post" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
+          // Use the generated description when there is one. "Generated image
+          // for this post" tells a screen-reader user nothing about the image.
+          +(p.image_key?'<img src="/media/'+encodeURIComponent(p.image_key)+'" alt="'+esc(p.image_alt||'Generated image for this post')+'" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
           +'<div class="st-acts">'
           // Approve AND Reject are both review decisions the API gates at approver+.
           // Showing either to an editor would only hand them a 403.

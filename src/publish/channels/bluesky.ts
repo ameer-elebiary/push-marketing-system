@@ -93,9 +93,9 @@ export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now
       if (blob) {
         embed = {
           $type: "app.bsky.embed.images",
-          // alt text is required by the lexicon; the copy is the best
-          // description available without asking the model for another one.
-          images: [{ alt: text.slice(0, 300), image: blob }],
+          // Required by the lexicon. Prefer a real description of the image;
+          // fall back to the copy only for posts whose image predates alt text.
+          images: [{ alt: media.alt ?? text.slice(0, 300), image: blob }],
         };
       }
     }

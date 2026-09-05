@@ -18,6 +18,8 @@ export const MEDIA_LIMITS = {
 export interface PostMedia {
   bytes: Uint8Array;
   contentType: string;
+  /** Description of the image itself; null for posts whose image predates it. */
+  alt: string | null;
 }
 
 /**
@@ -36,6 +38,7 @@ export async function loadPostMedia(env: Env, post): Promise<PostMedia | null> {
     return {
       bytes: new Uint8Array(buf),
       contentType: obj.httpMetadata?.contentType ?? "image/jpeg",
+      alt: post.image_alt ?? null,
     };
   } catch {
     return null;
