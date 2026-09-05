@@ -141,9 +141,9 @@ describe("publishToChannel", () => {
     expect(res).toEqual({ ok: false, error: "connection reset" });
   });
 
-  it("still only stubs every platform except Telegram", async () => {
-    // Not aspirational -- this pins today's behaviour so the day a real
-    // connector lands, this test fails and has to be updated deliberately.
+  it("still stubs the platforms that need app review", async () => {
+    // Telegram, Discord, Slack and Bluesky publish for real now; these five
+    // need platform approval and still write the documented placeholder.
     for (const platform of ["instagram", "facebook", "linkedin", "x", "tiktok", "threads"]) {
       const res = await publishToChannel({ ...post, platform }, null, (async () => {
         throw new Error("must not be called");

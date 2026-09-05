@@ -1,0 +1,99 @@
+import type { BlueskyRecord, BlueskySession } from "../../types";
+import { scrubSecrets } from "../failure";
+/**
+ * Bluesky, over the AT Protocol.
+ *
+ * Free, and an app password is issued from the account's own settings — no
+ * developer program, no review queue. Two calls:
+ *   com.atproto.server.createSession  {identifier, password} -> {accessJwt, did}
+ *   com.atproto.repo.createRecord     {repo, collection, record}
+ *
+ * See https://docs.bsky.app/blog/create-post.
+ *
+ * Posts go out as plain text. Bluesky needs "facets" for a link or a mention to
+ * be clickable, which means byte-offset ranges over the text; without them a
+ * URL still appears, just not as a link. Worth adding, deliberately not
+ * guessed at here.
+ */
+
+export const BLUESKY_MAX_GRAPHEMES = 300;
+const DEFAULT_PDS = "https://bsky.social";
+
+/**
+ * Bluesky counts graphemes, not UTF-16 code units, so "🇪🇬" is one character to
+ * them and two to `String.length`. Intl.Segmenter gets this right; the length
+ * fallback only over-counts, which fails safe.
+ */
+export function graphemeLength(text) {
+  try {
+    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    let n = 0;
+    for (const _ of seg.segment(text)) n++;
+    return n;
+  } catch {
+    return [...text].length;
+  }
+}
+
+function pdsHost(creds) {
+  const raw = typeof creds?.service === "string" ? creds.service.trim() : "";
+  if (!raw) return DEFAULT_PDS;
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" ? u.origin : DEFAULT_PDS;
+  } catch {
+    return DEFAULT_PDS;
+  }
+}
+
+export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now = () => new Date()) {
+  const identifier = typeof creds?.identifier === "string" ? creds.identifier.trim() : "";
+  const password = typeof creds?.appPassword === "string" ? creds.appPassword : "";
+  if (!identifier || !password) return { ok: false, error: "bluesky handle and app password required" };
+
+  const graphemes = graphemeLength(text);
+  if (graphemes > BLUESKY_MAX_GRAPHEMES) {
+    return { ok: false, error: `post is ${graphemes} characters; Bluesky allows ${BLUESKY_MAX_GRAPHEMES}` };
+  }
+
+  const host = pdsHost(creds);
+  try {
+    const authRes = await fetchImpl(`${host}/xrpc/com.atproto.server.createSession`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ identifier, password }),
+    });
+    if (!authRes.ok) {
+      // Never echo the body here: a failed auth response can repeat the
+      // identifier, and the app password is in the request we just sent.
+      return { ok: false, error: `bluesky sign-in failed (${authRes.status})` };
+    }
+    const session = await authRes.json<BlueskySession>().catch(() => null);
+    const jwt = session?.accessJwt;
+    const repo = session?.did ?? identifier;
+    if (!jwt) return { ok: false, error: "bluesky sign-in returned no token" };
+
+    const postRes = await fetchImpl(`${host}/xrpc/com.atproto.repo.createRecord`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${jwt}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        repo,
+        collection: "app.bsky.feed.post",
+        record: {
+          $type: "app.bsky.feed.post",
+          text,
+          createdAt: now().toISOString(),
+        },
+      }),
+    });
+    if (!postRes.ok) {
+      const raw = await postRes.text?.().catch(() => "") ?? "";
+      const detail = scrubSecrets(raw).slice(0, 120);
+      return { ok: false, error: `bluesky ${postRes.status}${detail ? `: ${detail}` : ""}` };
+    }
+    const created = await postRes.json<BlueskyRecord>().catch(() => null);
+    return { ok: true, externalId: created?.uri ?? `bluesky-${postId}` };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "bluesky error" };
+  }
+}

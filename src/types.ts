@@ -200,6 +200,17 @@ export interface TelegramSendResult {
   result?: { message_id?: number };
 }
 
+/** POST /xrpc/com.atproto.server.createSession */
+export interface BlueskySession {
+  accessJwt?: string;
+  did?: string;
+}
+
+/** POST /xrpc/com.atproto.repo.createRecord */
+export interface BlueskyRecord {
+  uri?: string;
+}
+
 /** POST https://api.resend.com/emails */
 export interface ResendResult {
   id?: string;

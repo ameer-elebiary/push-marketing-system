@@ -616,6 +616,9 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
                 <option value="x">x</option>
                 <option value="threads">threads</option>
                 <option value="telegram">telegram</option>
+                <option value="discord">discord</option>
+                <option value="slack">slack</option>
+                <option value="bluesky">bluesky</option>
               </select>
             </div>
             <div style="flex:1;min-width:170px">
@@ -715,6 +718,10 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
             <option value="facebook">facebook</option>
             <option value="x">x</option>
             <option value="threads">threads</option>
+            <option value="telegram">telegram</option>
+            <option value="discord">discord</option>
+            <option value="slack">slack</option>
+            <option value="bluesky">bluesky</option>
           </select>
         </div>
         <div style="flex:1;min-width:160px">
@@ -1640,6 +1647,9 @@ export var Dashboard = () => <Layout title={"ROI Dashboard \u2014 PUSH Marketing
             <option value="x">x</option>
             <option value="threads">threads</option>
             <option value="telegram">telegram</option>
+            <option value="discord">discord</option>
+            <option value="slack">slack</option>
+            <option value="bluesky">bluesky</option>
           </select>
         </div>
         <div>
@@ -2258,7 +2268,7 @@ export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing Syste
     <div class="card">
       <h2>Connected channels</h2>
       <p style="margin-top:0;color:var(--ink-3)">
-        Connect a channel to publish for real. Once connected, publishing a Telegram post sends it for real. Other platforms are coming (they need each platform's API approval).
+        {"Connect a channel and publishing sends the real thing. Telegram, Discord, Slack and Bluesky are all free and need no approval \u2014 you can be live today. Instagram, TikTok, LinkedIn, X and Facebook are still placeholders; they need each platform's API approval."}
       </p>
       <div id="connList"><Skeleton rows={2} /></div>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
@@ -2272,6 +2282,41 @@ export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing Syste
           <label>Channel / chat id</label>
           <input name="chatId" required placeholder="@mychannel or -1001234567890" />
           <button type="submit" id="tgBtn">Connect</button>
+        </form>
+      </div>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect Discord</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          {"Server Settings \u2192 Integrations \u2192 Webhooks \u2192 New Webhook, pick a channel, then Copy Webhook URL."}
+        </p>
+        <form onsubmit="return connectWebhookChannel(this,'discord','dcBtn')">
+          <label>Webhook URL</label>
+          <input name="webhookUrl" required placeholder="https://discord.com/api/webhooks/..." />
+          <button type="submit" id="dcBtn">Connect</button>
+        </form>
+      </div>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect Slack</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          {"Create a Slack app, turn on Incoming Webhooks, add one to a channel, then copy its URL."}
+        </p>
+        <form onsubmit="return connectWebhookChannel(this,'slack','skBtn')">
+          <label>Webhook URL</label>
+          <input name="webhookUrl" required placeholder="https://hooks.slack.com/services/..." />
+          <button type="submit" id="skBtn">Connect</button>
+        </form>
+      </div>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect Bluesky</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          {"Bluesky \u2192 Settings \u2192 Privacy and security \u2192 App passwords. Use an app password, never your account password. Posts are capped at 300 characters."}
+        </p>
+        <form onsubmit="return connectBluesky(this)">
+          <label>Handle</label>
+          <input name="identifier" required placeholder="yourbrand.bsky.social" />
+          <label>App password</label>
+          <input name="appPassword" type="password" required placeholder="xxxx-xxxx-xxxx-xxxx" />
+          <button type="submit" id="bsBtn">Connect</button>
         </form>
       </div>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
@@ -2733,6 +2778,26 @@ export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing Syste
           const r=await fetch('/api/connections/telegram',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
           if(r.ok){ alert('Telegram connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+        } finally { btn.disabled=false; btn.textContent=label; }
+        return false; }
+      async function connectWebhookChannel(f,platform,btnId){ event.preventDefault();
+        const btn=document.getElementById(btnId); const label=btn.textContent;
+        btn.disabled=true; btn.textContent='Connecting\u2026';
+        try{
+          const d=Object.fromEntries(new FormData(f).entries());
+          const r=await fetch('/api/connections/'+platform,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
+          const j=await r.json();
+          if(r.ok){ alert(platform+' connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+        } finally { btn.disabled=false; btn.textContent=label; }
+        return false; }
+      async function connectBluesky(f){ event.preventDefault();
+        const btn=document.getElementById('bsBtn'); const label=btn.textContent;
+        btn.disabled=true; btn.textContent='Connecting\u2026';
+        try{
+          const d=Object.fromEntries(new FormData(f).entries());
+          const r=await fetch('/api/connections/bluesky',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
+          const j=await r.json();
+          if(r.ok){ alert('Bluesky connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function connectScroll(f){ event.preventDefault();

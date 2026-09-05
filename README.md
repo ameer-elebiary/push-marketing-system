@@ -48,7 +48,7 @@ they are the evidence that this tree matches production. Re-running
 ### Tests
 
 ```bash
-npm test        # 206 tests, ~1s, no infrastructure
+npm test        # 227 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 
@@ -143,14 +143,23 @@ here — that needs a key. The response parser searches for the image shape
 rather than following one path, because that payload has moved between API
 versions, so the first real call is the thing to watch.
 
-**The gap is publishing.** `src/publish/connector.ts` only really posts to
-Telegram. Instagram, TikTok, LinkedIn, X and Facebook all fall through to:
+**Publishing is real on the channels that let you in for free.**
+`src/publish/connector.ts` holds a registry; four platforms publish today, and
+every one of them costs nothing and needs no app review:
+
+| Platform | What the customer pastes in |
+| --- | --- |
+| Telegram | a bot token from @BotFather plus a chat id |
+| Discord | an incoming webhook URL |
+| Slack | an incoming webhook URL |
+| Bluesky | a handle and an app password |
+
+Instagram, TikTok, LinkedIn, X and Facebook still fall through to:
 
 ```js
 return { ok: true, externalId: `stub-${post.platform}-${post.id}` };
 ```
 
-Everything upstream of the actual post — strategy, generation, approval,
-scheduling, retry and failure handling — is real. The last inch is not. The
-settings UI says so out loud: *"Until something is connected, publishing writes
-a placeholder instead of a post."*
+They need each platform's API approval, which is the remaining gap. Everything
+upstream — strategy, generation, approval, scheduling, retry and failure
+handling — has always been real.

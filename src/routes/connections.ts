@@ -7,11 +7,19 @@ import { withinLimit } from "../billing/plans";
 import { encryptSecret } from "../crypto/secrets";
 import { auditAsUser } from "../db/audit-actor";
 import { deleteConnection, getConnection, listConnections, upsertConnection } from "../db/connections";
+import { isDiscordWebhook, isSlackWebhook } from "../publish/channels/webhook";
 
 // src/routes/connections.ts
 export var connectionRoutes = new Hono<AppEnv>();
 connectionRoutes.use("*", requireAuth);
-var SUPPORTED = ["telegram", "scroll"];
+/**
+ * Platforms a customer can connect today. Every one of these is free and needs
+ * no app review -- a bot token, a webhook URL, or an app password from the
+ * account's own settings. Instagram, TikTok, LinkedIn, X and Facebook are
+ * absent because they need platform approval, and publishing to them still
+ * writes the documented placeholder.
+ */
+var SUPPORTED = ["telegram", "discord", "slack", "bluesky", "scroll"];
 function isHttpUrl(v) {
   if (typeof v !== "string") return false;
   try {
@@ -21,6 +29,33 @@ function isHttpUrl(v) {
     return false;
   }
 }
+
+/**
+ * Reject a credential set before it is encrypted and stored. Catching a typo
+ * here is the difference between "that webhook URL is not valid" and a post
+ * that silently fails days later on a cron.
+ */
+function validateCreds(platform, creds) {
+  if (platform === "telegram") {
+    if (!creds?.botToken || !creds?.chatId) return "botToken and chatId required";
+    return null;
+  }
+  if (platform === "discord") {
+    if (!isDiscordWebhook(creds?.webhookUrl)) return "a discord.com webhook URL is required";
+    return null;
+  }
+  if (platform === "slack") {
+    if (!isSlackWebhook(creds?.webhookUrl)) return "a slack.com webhook URL is required";
+    return null;
+  }
+  if (platform === "bluesky") {
+    if (typeof creds?.identifier !== "string" || !creds.identifier.trim()) return "your Bluesky handle is required";
+    if (typeof creds?.appPassword !== "string" || !creds.appPassword) return "a Bluesky app password is required";
+    return null;
+  }
+  return null;
+}
+
 connectionRoutes.get("/", requireRole("viewer"), async (c) => {
   const conns = await listConnections(c.env.DB, c.get("accountId"));
   return c.json({ connections: conns.map((x) => ({ platform: x.platform, created_at: x.created_at })), supported: SUPPORTED });
@@ -29,7 +64,8 @@ connectionRoutes.post("/:platform", requireRole("admin"), async (c) => {
   const platform = c.req.param("platform");
   if (!SUPPORTED.includes(platform)) return c.json({ error: "unsupported platform" }, 400);
   const creds = await c.req.json().catch(() => null);
-  if (platform === "telegram" && (!creds?.botToken || !creds?.chatId)) return c.json({ error: "botToken and chatId required" }, 400);
+  const invalid = validateCreds(platform, creds);
+  if (invalid) return c.json({ error: invalid }, 400);
   if (platform === "scroll") {
     if (!isHttpUrl(creds?.ingestUrl)) return c.json({ error: "ingestUrl (http/https) and ingestKey required" }, 400);
     if (typeof creds?.ingestKey !== "string" || !creds.ingestKey) return c.json({ error: "ingestUrl (http/https) and ingestKey required" }, 400);
