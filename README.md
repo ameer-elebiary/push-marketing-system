@@ -51,6 +51,23 @@ required by Bluesky's lexicon, and used for the `<img>` in the studio too.
   `migrations/0001_init.sql` is the live schema squashed into one baseline, read
   out of `sqlite_master`. New changes go in `0002_*.sql` and up.
 
+### Generating a logo
+
+`tools/logo.mjs` calls the same Gemini image API the app uses for post images,
+so one free key from [AI Studio](https://aistudio.google.com/apikey) does both
+jobs — and setting `GEMINI_API_KEY` in `.dev.vars` also switches the app's
+post-image generation over to Gemini.
+
+```bash
+node tools/logo.mjs --n 4                                  # brief only
+node tools/logo.mjs --n 4 --ref tools/ref-push-holding.png # sibling to the group mark
+```
+
+The brief lives in `tools/logo-brief.txt` so it can be edited without touching
+the script. Reference images do more than a longer brief: these models take an
+image as input and hold on to its style, so passing the PUSH Holding mark asks
+for a sibling to it, which no amount of describing gets you.
+
 ### Naming
 
 `src/brand/identity.ts` is the only place the product is named. It used to be

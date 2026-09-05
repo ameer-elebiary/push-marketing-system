@@ -1,0 +1,36 @@
+Design a logo mark for "Inhouse", a B2B software product.
+
+WHAT IT IS
+Inhouse replaces a marketing agency with software. It writes the copy,
+generates the images, routes them through approval, publishes them to
+social channels, and reports the revenue they earned. The name is the
+pitch: work that used to go out to an agency now happens in-house.
+
+THE IDEA TO DRAW
+A single geometric mark suggesting "brought inside" — a container, an
+enclosure, a threshold, a bracket that holds something. It may read as
+an abstract house or doorway, but it must not look like a real estate
+or property logo. Prefer the enclosure reading over the building one.
+No arrows, no swooshes, no speech bubbles, no megaphones.
+
+FORM
+Flat vector. One solid colour on a transparent background. Even stroke
+weight. Geometric construction on a visible grid logic. No gradient, no
+bevel, no drop shadow, no 3D, no texture, no outline-plus-fill mixing.
+Generous internal negative space so it survives being scaled down.
+
+COLOUR
+Deep maroon #7A2C39, the colour of the parent group PUSH Holding.
+
+COMPOSITION
+The mark alone, centred on a square canvas, with even padding on all
+four sides. Absolutely no text, no letters, no wordmark, no tagline.
+
+IT MUST WORK AT 32 PIXELS
+This becomes a browser favicon. Two or three shapes at most. If a detail
+would disappear at 32px, leave it out.
+
+TONE
+Restrained and institutional, in the register of Stripe, Linear or
+Vercel. This is bought by companies, not consumers. Not playful, not
+rounded-and-friendly, not gradient-heavy, not AI-startup purple.
