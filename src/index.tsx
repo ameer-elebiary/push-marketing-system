@@ -21,6 +21,7 @@ import { JOB, runCronJob } from "./observability/cron";
 import { systemHealth } from "./observability/health";
 import { publishToChannel } from "./publish/connector";
 import { MAX_PUBLISH_ATTEMPTS } from "./publish/failure";
+import { loadPostMedia } from "./publish/media";
 import { resolveConnection } from "./publish/resolve";
 import { runDueGenerations } from "./recurring/run";
 import { runMediaSweep } from "./retention/media-sweep";
@@ -229,7 +230,8 @@ async function runScheduledPublish(env: Env) {
   for (const post of due) {
     try {
       const conn = await resolveConnection(env, post.account_id, post.platform);
-      const res = await publishToChannel(post, conn);
+      const media = await loadPostMedia(env, post);
+      const res = await publishToChannel(post, conn, fetch, media);
       if (res.ok) {
         await markPublishedById(env.DB, post.id, Date.now());
         await auditAsSystem(env.DB, post.account_id, {

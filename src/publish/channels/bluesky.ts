@@ -1,5 +1,6 @@
 import type { BlueskyRecord, BlueskySession } from "../../types";
 import { scrubSecrets } from "../failure";
+import { mediaFitsPlatform } from "../media";
 /**
  * Bluesky, over the AT Protocol.
  *
@@ -46,7 +47,22 @@ function pdsHost(creds) {
   }
 }
 
-export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now = () => new Date()) {
+async function uploadBlob(host, jwt, media, fetchImpl) {
+  try {
+    const res = await fetchImpl(`${host}/xrpc/com.atproto.repo.uploadBlob`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${jwt}`, "content-type": media.contentType },
+      body: media.bytes,
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { blob?: unknown };
+    return body?.blob ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now = () => new Date(), media = null) {
   const identifier = typeof creds?.identifier === "string" ? creds.identifier.trim() : "";
   const password = typeof creds?.appPassword === "string" ? creds.appPassword : "";
   if (!identifier || !password) return { ok: false, error: "bluesky handle and app password required" };
@@ -73,18 +89,33 @@ export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now
     const repo = session?.did ?? identifier;
     if (!jwt) return { ok: false, error: "bluesky sign-in returned no token" };
 
+    // An image is a separate upload first; the returned blob reference is then
+    // embedded in the record. A failed upload must not lose the post, so the
+    // text still goes out on its own.
+    let embed;
+    if (mediaFitsPlatform(media, "bluesky")) {
+      const blob = await uploadBlob(host, jwt, media, fetchImpl);
+      if (blob) {
+        embed = {
+          $type: "app.bsky.embed.images",
+          // alt text is required by the lexicon; the copy is the best
+          // description available without asking the model for another one.
+          images: [{ alt: text.slice(0, 300), image: blob }],
+        };
+      }
+    }
+
+    const record: Record<string, unknown> = {
+      $type: "app.bsky.feed.post",
+      text,
+      createdAt: now().toISOString(),
+    };
+    if (embed) record.embed = embed;
+
     const postRes = await fetchImpl(`${host}/xrpc/com.atproto.repo.createRecord`, {
       method: "POST",
       headers: { authorization: `Bearer ${jwt}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        repo,
-        collection: "app.bsky.feed.post",
-        record: {
-          $type: "app.bsky.feed.post",
-          text,
-          createdAt: now().toISOString(),
-        },
-      }),
+      body: JSON.stringify({ repo, collection: "app.bsky.feed.post", record }),
     });
     if (!postRes.ok) {
       const raw = await postRes.text?.().catch(() => "") ?? "";

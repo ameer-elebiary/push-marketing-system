@@ -48,7 +48,7 @@ they are the evidence that this tree matches production. Re-running
 ### Tests
 
 ```bash
-npm test        # 227 tests, ~1s, no infrastructure
+npm test        # 247 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 
@@ -153,6 +153,12 @@ every one of them costs nothing and needs no app review:
 | Discord | an incoming webhook URL |
 | Slack | an incoming webhook URL |
 | Bluesky | a handle and an app password |
+
+A post's generated image goes out with it: as a Telegram photo with the copy as
+caption, a Discord multipart attachment, or a Bluesky blob embed. Slack is text
+only — an incoming webhook cannot upload, and the alternative is making the
+asset public. When an image will not fit a platform's ceiling, or its upload
+fails, the copy still goes out without it.
 
 Instagram, TikTok, LinkedIn, X and Facebook still fall through to:
 

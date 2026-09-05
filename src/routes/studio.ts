@@ -28,6 +28,7 @@ import { topPerformers } from "../measure/performers";
 import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
 import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
 import { publishToChannel } from "../publish/connector";
+import { loadPostMedia } from "../publish/media";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { imageToVideo } from "../publish/videogen";
 
@@ -691,7 +692,8 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   }
   const resolved = await resolveConnectionOr409(c, accountId, post.platform);
   if (resolved.response) return resolved.response;
-  const result = await publishToChannel(post, resolved.conn);
+  const media = await loadPostMedia(c.env, post);
+  const result = await publishToChannel(post, resolved.conn, fetch, media);
   if (!result.ok) return c.json({ error: "publish failed", detail: result.error }, 502);
   await markPublished(c.env.DB, accountId, id, nowMs());
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {

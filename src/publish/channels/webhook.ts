@@ -1,4 +1,5 @@
 import { scrubSecrets } from "../failure";
+import { mediaFitsPlatform } from "../media";
 
 /**
  * Discord and Slack incoming webhooks.
@@ -36,6 +37,26 @@ export function isSlackWebhook(v) {
   return isHttpsUrl(v, "slack.com");
 }
 
+function fileNameFor(media) {
+  const ext = String(media.contentType).includes("png") ? "png" : "jpg";
+  return `image.${ext}`;
+}
+
+async function postMultipart(url, form, fetchImpl, label) {
+  try {
+    // No content-type header: it has to carry the generated multipart boundary,
+    // so fetch must set it from the FormData body.
+    const res = await fetchImpl(url, { method: "POST", body: form });
+    if (!res.ok) {
+      const raw = await res.text?.().catch(() => "") ?? "";
+      return { ok: false, error: `${label} ${res.status}${raw ? `: ${scrubSecrets(raw).slice(0, 120)}` : ""}` };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : `${label} error` };
+  }
+}
+
 async function postWebhook(url, body, fetchImpl, label) {
   try {
     const res = await fetchImpl(url, {
@@ -58,7 +79,7 @@ async function postWebhook(url, body, fetchImpl, label) {
   }
 }
 
-export async function discordPublish(creds, text, postId, fetchImpl = fetch) {
+export async function discordPublish(creds, text, postId, fetchImpl = fetch, media = null) {
   if (!isDiscordWebhook(creds?.webhookUrl)) {
     return { ok: false, error: "discord webhook URL is not valid" };
   }
@@ -67,10 +88,29 @@ export async function discordPublish(creds, text, postId, fetchImpl = fetch) {
     // operator gets a notification and can shorten the post themselves.
     return { ok: false, error: `post is ${text.length} characters; Discord allows ${DISCORD_MAX_CHARS}` };
   }
+
+  if (mediaFitsPlatform(media, "discord")) {
+    // Discord takes an attachment as multipart: the JSON body moves into a
+    // payload_json part alongside the file.
+    const form = new FormData();
+    form.set("payload_json", JSON.stringify({ content: text }));
+    form.set("files[0]", new Blob([media.bytes], { type: media.contentType }), fileNameFor(media));
+    const res = await postMultipart(creds.webhookUrl, form, fetchImpl, "discord");
+    return res.ok ? { ok: true, externalId: `discord-${postId}` } : res;
+  }
+
   const res = await postWebhook(creds.webhookUrl, { content: text }, fetchImpl, "discord");
   return res.ok ? { ok: true, externalId: `discord-${postId}` } : res;
 }
 
+/**
+ * Slack, text only.
+ *
+ * An incoming webhook cannot upload a file — Slack's blocks reference an image
+ * by public URL, and this system's media sits behind an authenticated route on
+ * purpose. Publishing a post with an image sends the copy and drops the image
+ * rather than making that asset public.
+ */
 export async function slackPublish(creds, text, postId, fetchImpl = fetch) {
   if (!isSlackWebhook(creds?.webhookUrl)) {
     return { ok: false, error: "slack webhook URL is not valid" };
