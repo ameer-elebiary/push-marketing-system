@@ -1,4 +1,5 @@
 import { isDiscordWebhook, isSlackWebhook } from "./channels/webhook";
+import { isMastodonInstance } from "./channels/mastodon";
 import { scrubSecrets } from "./failure";
 
 /**
@@ -70,6 +71,19 @@ async function verifyBluesky(creds, fetchImpl) {
   return ok(`signed in as ${body.handle ?? identifier}`);
 }
 
+async function verifyMastodon(creds, fetchImpl) {
+  if (!isMastodonInstance(creds?.instanceUrl)) return fail("instance URL must be an https origin");
+  if (!creds?.accessToken) return fail("access token required");
+  const origin = new URL(creds.instanceUrl.trim()).origin;
+  const res = await fetchImpl(`${origin}/api/v1/accounts/verify_credentials`, {
+    headers: { authorization: `Bearer ${creds.accessToken}` },
+  });
+  if (!res.ok) return fail(`token rejected (${res.status})`);
+  const body = (await res.json().catch(() => null)) as any;
+  if (!body?.username) return fail("instance returned no account");
+  return ok(`signed in as @${body.username}@${new URL(origin).hostname}`);
+}
+
 function verifySlack(creds): VerifyResult {
   if (!isSlackWebhook(creds?.webhookUrl)) return fail("webhook URL is not a slack.com URL");
   // Deliberately not exercised: the only way to test an incoming webhook is to
@@ -82,13 +96,14 @@ function verifySlack(creds): VerifyResult {
 }
 
 /** Platforms with a check. */
-export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky"];
+export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky", "mastodon"];
 
 export async function verifyConnection(platform, creds, fetchImpl = fetch): Promise<VerifyResult> {
   try {
     if (platform === "telegram") return await verifyTelegram(creds, fetchImpl);
     if (platform === "discord") return await verifyDiscord(creds, fetchImpl);
     if (platform === "bluesky") return await verifyBluesky(creds, fetchImpl);
+    if (platform === "mastodon") return await verifyMastodon(creds, fetchImpl);
     if (platform === "slack") return verifySlack(creds);
     return { ok: false, error: `no check available for ${platform}` };
   } catch (e) {

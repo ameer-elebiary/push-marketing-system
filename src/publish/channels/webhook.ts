@@ -1,4 +1,4 @@
-import { scrubSecrets } from "../failure";
+import { redactKnown } from "../failure";
 import { mediaFitsPlatform } from "../media";
 import { limitFor } from "../limits";
 
@@ -49,7 +49,7 @@ async function postMultipart(url, form, fetchImpl, label) {
     const res = await fetchImpl(url, { method: "POST", body: form });
     if (!res.ok) {
       const raw = await res.text?.().catch(() => "") ?? "";
-      return { ok: false, error: `${label} ${res.status}${raw ? `: ${scrubSecrets(raw).slice(0, 120)}` : ""}` };
+      return { ok: false, error: `${label} ${res.status}${raw ? `: ${redactKnown(raw, url).slice(0, 120)}` : ""}` };
     }
     return { ok: true };
   } catch (e) {
@@ -70,7 +70,7 @@ async function postWebhook(url, body, fetchImpl, label) {
       // same scrubber the publish-failure path uses, which keeps the host and
       // drops the path where the token lives.
       const raw = await res.text?.().catch(() => "") ?? "";
-      const detail = scrubSecrets(raw).slice(0, 120);
+      const detail = redactKnown(raw, url).slice(0, 120);
       return { ok: false, error: `${label} ${res.status}${detail ? `: ${detail}` : ""}` };
     }
     return { ok: true };

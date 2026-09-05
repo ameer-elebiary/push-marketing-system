@@ -46,6 +46,27 @@ export function scrubSecrets(text) {
   for (const [pattern, replacement] of SCRUBBERS) text = text.replace(pattern, replacement);
   return text;
 }
+/**
+ * Redact secrets we hold the exact value of, then run the pattern scrubber.
+ *
+ * scrubSecrets can only recognise a secret by its SHAPE, so it misses a short
+ * or low-entropy one -- a Mastodon token like `tok_abc123` is under the
+ * entropy threshold and is not in key=value form, so a provider echoing
+ * "bad token tok_abc123" leaked it verbatim. At a connector we always know the
+ * credential we just used, and matching it by value catches what no pattern
+ * can. Belt and braces, in that order.
+ */
+export function redactKnown(text, ...secrets) {
+  let out = String(text ?? "");
+  for (const secret of secrets) {
+    // Only substantial values: redacting a 3-character "token" would blank
+    // half the message and tell the operator nothing.
+    if (typeof secret !== "string" || secret.length < 6) continue;
+    out = out.split(secret).join(REDACTED);
+  }
+  return scrubSecrets(out);
+}
+
 export function sanitizeError(raw2) {
   let text = typeof raw2 === "string" ? raw2 : raw2 instanceof Error ? raw2.message : "";
   if (!text || !text.trim()) return "publish failed (no error detail)";

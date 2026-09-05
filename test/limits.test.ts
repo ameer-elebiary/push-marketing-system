@@ -20,7 +20,7 @@ describe("one source of truth", () => {
   it("covers every platform a post can be created for", () => {
     // Matches ALLOWED_PLATFORMS in src/routes/recurring.ts.
     for (const p of ["instagram", "linkedin", "tiktok", "facebook", "x", "threads",
-                     "telegram", "discord", "slack", "bluesky"]) {
+                     "telegram", "discord", "slack", "bluesky", "mastodon"]) {
       expect(PLATFORM_LIMITS[p], p).toBeTruthy();
       expect(PLATFORM_LIMITS[p].max, p).toBeGreaterThan(0);
     }

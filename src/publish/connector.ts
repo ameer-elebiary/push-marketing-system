@@ -1,5 +1,6 @@
 import type { TelegramSendResult } from "../types";
 import { blueskyPublish } from "./channels/bluesky";
+import { mastodonPublish } from "./channels/mastodon";
 import { discordPublish, slackPublish } from "./channels/webhook";
 import { mediaFitsPlatform } from "./media";
 import { limitFor } from "./limits";
@@ -41,7 +42,8 @@ async function telegramPublish(creds, text, fetchImpl = fetch, media = null) {
  * Platforms that actually publish, by name.
  *
  * Everything here is free to connect and needs no app review: a Telegram bot
- * token, a Discord or Slack incoming webhook URL, a Bluesky app password. The
+ * token, a Discord or Slack incoming webhook URL, a Bluesky app password, a
+ * Mastodon access token from the customer's own instance. The
  * platforms that DO need review -- Instagram, TikTok, LinkedIn, X, Facebook --
  * are deliberately absent and still fall through to the stub below.
  */
@@ -51,6 +53,7 @@ const CONNECTORS = {
   // Slack takes no attachment: an incoming webhook cannot upload one.
   slack: (post, creds, fetchImpl) => slackPublish(creds, post.body, post.id, fetchImpl),
   bluesky: (post, creds, fetchImpl, media) => blueskyPublish(creds, post.body, post.id, fetchImpl, undefined, media),
+  mastodon: (post, creds, fetchImpl, media) => mastodonPublish(creds, post.body, post.id, fetchImpl, media),
 };
 
 /** Platform names with a working connector. */

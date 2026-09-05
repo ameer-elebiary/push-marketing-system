@@ -43,6 +43,11 @@ export const PLATFORM_LIMITS: Record<string, PlatformLimit> = {
     unit: "characters",
     guidance: "Slack is generous, but keep it scannable — a few short paragraphs at most.",
   },
+  mastodon: {
+    max: 500,
+    unit: "characters",
+    guidance: "Mastodon is 500 characters on most instances.",
+  },
   x: {
     max: 280,
     unit: "characters",

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   MAX_PUBLISH_ATTEMPTS,
+  redactKnown,
   backoffMs,
   shouldAbandon,
   sanitizeError,
@@ -102,5 +103,36 @@ describe("publish retry schedule", () => {
   it("gives up only at the attempt cap", () => {
     expect(shouldAbandon(MAX_PUBLISH_ATTEMPTS - 1)).toBe(false);
     expect(shouldAbandon(MAX_PUBLISH_ATTEMPTS)).toBe(true);
+  });
+});
+
+describe("redactKnown", () => {
+  it("catches a secret the pattern scrubber cannot see", () => {
+    // scrubSecrets recognises a secret by shape, so a short, low-entropy token
+    // in prose slips through. At a connector we know the exact value.
+    const token = "tok_abc123";
+    expect(scrubSecrets(`bad token ${token}`)).toContain(token);
+    expect(redactKnown(`bad token ${token}`, token)).not.toContain(token);
+  });
+
+  it("still applies the pattern scrubber underneath", () => {
+    const out = redactKnown("Authorization: Bearer sk-live-0123456789abcdef", "unrelated-value");
+    expect(out).not.toContain("sk-live-0123456789abcdef");
+  });
+
+  it("removes every occurrence, not just the first", () => {
+    const out = redactKnown("tok_abc123 then tok_abc123 again", "tok_abc123");
+    expect(out).not.toContain("tok_abc123");
+  });
+
+  it("ignores a value too short to redact safely", () => {
+    // Blanking a 3-character secret would blank half the message and leave the
+    // operator with nothing to read.
+    expect(redactKnown("channel not found", "not")).toBe("channel not found");
+  });
+
+  it("tolerates undefined secrets and input", () => {
+    expect(redactKnown("plain message", undefined as never, null as never)).toBe("plain message");
+    expect(redactKnown(undefined as never, "secret-value")).toBe("");
   });
 });

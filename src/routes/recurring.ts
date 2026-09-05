@@ -8,7 +8,7 @@ import { CADENCE_MS, createJob, deleteJob, getJob, listJobs, setJobActive } from
 // src/routes/recurring.ts
 // The ones with a working connector (telegram, discord, slack, bluesky) publish
 // for real; the rest are still placeholders pending each platform's approval.
-var ALLOWED_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "telegram", "discord", "slack", "bluesky"];
+var ALLOWED_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "telegram", "discord", "slack", "bluesky", "mastodon"];
 var ALLOWED_CADENCE = ["daily", "weekly"];
 export var recurringRoutes = new Hono<AppEnv>();
 recurringRoutes.use("*", requireAuth);

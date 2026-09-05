@@ -12,7 +12,7 @@ const failJson = (status: number, text = "") =>
 
 describe("the connector registry", () => {
   it("implements the platforms that are free and need no review", () => {
-    expect(IMPLEMENTED_PLATFORMS.sort()).toEqual(["bluesky", "discord", "slack", "telegram"]);
+    expect(IMPLEMENTED_PLATFORMS.sort()).toEqual(["bluesky", "discord", "mastodon", "slack", "telegram"]);
   });
 
   it("still stubs the platforms that need app review", () => {

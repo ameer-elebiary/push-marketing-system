@@ -619,6 +619,8 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
                 <option value="discord">discord</option>
                 <option value="slack">slack</option>
                 <option value="bluesky">bluesky</option>
+                <option value="mastodon">mastodon</option>
+            <option value="mastodon">mastodon</option>
               </select>
             </div>
             <div style="flex:1;min-width:170px">
@@ -722,6 +724,7 @@ export var AppShell = () => <Layout title={"Studio \u2014 PUSH Marketing System"
             <option value="discord">discord</option>
             <option value="slack">slack</option>
             <option value="bluesky">bluesky</option>
+            <option value="mastodon">mastodon</option>
           </select>
         </div>
         <div style="flex:1;min-width:160px">
@@ -1692,6 +1695,7 @@ export var Dashboard = () => <Layout title={"ROI Dashboard \u2014 PUSH Marketing
             <option value="discord">discord</option>
             <option value="slack">slack</option>
             <option value="bluesky">bluesky</option>
+            <option value="mastodon">mastodon</option>
           </select>
         </div>
         <div>
@@ -2362,6 +2366,19 @@ export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing Syste
         </form>
       </div>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect Mastodon</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          {"On your instance: Preferences \u2192 Development \u2192 New application, with the write:statuses and write:media scopes. Paste the access token here."}
+        </p>
+        <form onsubmit="return connectMastodon(this)">
+          <label>Instance URL</label>
+          <input name="instanceUrl" required placeholder="https://mastodon.social" />
+          <label>Access token</label>
+          <input name="accessToken" type="password" required placeholder="your application access token" />
+          <button type="submit" id="mdBtn">Connect</button>
+        </form>
+      </div>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
         <h3 style="margin:0 0 4px">Connect Scroll</h3>
         <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
           Push promos into your Scroll shopping feed (pending review). Needs a video generator to be configured before it can auto-post.
@@ -2856,6 +2873,16 @@ export var Settings = () => <Layout title={"Settings \u2014 PUSH Marketing Syste
           const r=await fetch('/api/connections/'+platform,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
           if(r.ok){ alert(platform+' connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+        } finally { btn.disabled=false; btn.textContent=label; }
+        return false; }
+      async function connectMastodon(f){ event.preventDefault();
+        const btn=document.getElementById('mdBtn'); const label=btn.textContent;
+        btn.disabled=true; btn.textContent='Connecting\u2026';
+        try{
+          const d=Object.fromEntries(new FormData(f).entries());
+          const r=await fetch('/api/connections/mastodon',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
+          const j=await r.json();
+          if(r.ok){ alert('Mastodon connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function connectBluesky(f){ event.preventDefault();

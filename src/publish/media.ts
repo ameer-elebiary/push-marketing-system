@@ -13,6 +13,7 @@ export const MEDIA_LIMITS = {
   telegram: 10 * 1024 * 1024,
   discord: 8 * 1024 * 1024,
   bluesky: 976 * 1024,
+  mastodon: 8 * 1024 * 1024,
 };
 
 export interface PostMedia {

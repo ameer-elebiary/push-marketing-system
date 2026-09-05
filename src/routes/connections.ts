@@ -8,6 +8,7 @@ import { credentialsKeyProblem, encryptSecret } from "../crypto/secrets";
 import { auditAsUser } from "../db/audit-actor";
 import { deleteConnection, getConnection, listConnections, upsertConnection } from "../db/connections";
 import { isDiscordWebhook, isSlackWebhook } from "../publish/channels/webhook";
+import { isMastodonInstance } from "../publish/channels/mastodon";
 import { resolveConnection } from "../publish/resolve";
 import { VERIFIABLE, verifyConnection } from "../publish/verify";
 import { rateLimit } from "../mw/ratelimit";
@@ -22,7 +23,7 @@ connectionRoutes.use("*", requireAuth);
  * absent because they need platform approval, and publishing to them still
  * writes the documented placeholder.
  */
-var SUPPORTED = ["telegram", "discord", "slack", "bluesky", "scroll"];
+var SUPPORTED = ["telegram", "discord", "slack", "bluesky", "mastodon", "scroll"];
 function isHttpUrl(v) {
   if (typeof v !== "string") return false;
   try {
@@ -49,6 +50,11 @@ function validateCreds(platform, creds) {
   }
   if (platform === "slack") {
     if (!isSlackWebhook(creds?.webhookUrl)) return "a slack.com webhook URL is required";
+    return null;
+  }
+  if (platform === "mastodon") {
+    if (!isMastodonInstance(creds?.instanceUrl)) return "an https instance URL is required, e.g. https://mastodon.social";
+    if (typeof creds?.accessToken !== "string" || !creds.accessToken) return "a Mastodon access token is required";
     return null;
   }
   if (platform === "bluesky") {

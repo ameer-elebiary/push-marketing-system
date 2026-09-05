@@ -51,7 +51,7 @@ required by Bluesky's lexicon, and used for the `<img>` in the studio too.
 ### Tests
 
 ```bash
-npm test        # 281 tests, ~1s, no infrastructure
+npm test        # 299 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 
@@ -156,6 +156,7 @@ every one of them costs nothing and needs no app review:
 | Discord | an incoming webhook URL |
 | Slack | an incoming webhook URL |
 | Bluesky | a handle and an app password |
+| Mastodon | an instance URL and an access token |
 
 A post's generated image goes out with it: as a Telegram photo with the copy as
 caption, a Discord multipart attachment, or a Bluesky blob embed. Slack is text

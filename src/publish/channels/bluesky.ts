@@ -1,5 +1,5 @@
 import type { BlueskyRecord, BlueskySession } from "../../types";
-import { scrubSecrets } from "../failure";
+import { redactKnown } from "../failure";
 import { mediaFitsPlatform } from "../media";
 import { countForPlatform, limitFor } from "../limits";
 /**
@@ -114,7 +114,7 @@ export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now
     });
     if (!postRes.ok) {
       const raw = await postRes.text?.().catch(() => "") ?? "";
-      const detail = scrubSecrets(raw).slice(0, 120);
+      const detail = redactKnown(raw, password, jwt).slice(0, 120);
       return { ok: false, error: `bluesky ${postRes.status}${detail ? `: ${detail}` : ""}` };
     }
     const created = await postRes.json<BlueskyRecord>().catch(() => null);
