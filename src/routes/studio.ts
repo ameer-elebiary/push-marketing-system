@@ -31,6 +31,7 @@ import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, s
 import { publishToChannel } from "../publish/connector";
 import { loadPostMedia } from "../publish/media";
 import { preparePost } from "../publish/prepare";
+import { checkPublishable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { imageToVideo } from "../publish/videogen";
 
@@ -671,6 +672,10 @@ studioRoutes.post("/posts/:id/schedule", requireRole("approver"), workflowLimit,
   const whenMs = Number(when);
   if (!Number.isFinite(whenMs)) return c.json({ error: "invalid when" }, 400);
   if (whenMs < Date.now() - 6e4) return c.json({ error: "cannot schedule in the past" }, 400);
+  // Catch a post that only becomes over-length once campaign tags are added,
+  // here rather than on a cron three days from now.
+  const fits = await checkPublishable(c.env, post);
+  if (!fits.ok) return c.json({ error: fits.error, limit: fits.limit, length: fits.length }, 409);
   await schedulePost(c.env.DB, accountId, id, whenMs);
   await auditAsUser(c.env.DB, accountId, userId, {
     action: "post.scheduled",
