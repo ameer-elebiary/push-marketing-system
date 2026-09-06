@@ -11,26 +11,40 @@ A single geometric mark suggesting "brought inside" — a container, an
 enclosure, a threshold, a bracket that holds something. It may read as
 an abstract house or doorway, but it must not look like a real estate
 or property logo. Prefer the enclosure reading over the building one.
-No arrows, no swooshes, no speech bubbles, no megaphones.
+No arrows, no swooshes, no speech bubbles, no megaphones, no chat
+bubbles, no sparkles, no gradients-as-personality.
+
+COLOUR — this is the part that matters most
+One flat solid colour: #0071E3. Nothing else. No gradient, no second
+colour, no tint, no shading, no glow.
+
+That blue is the product's own accent, taken from the interface it
+belongs to. The reference image of colour bars shows the exact system
+palette: #0071E3 is the first bar. Match that bar precisely.
+
+Do NOT use the maroon #7A2C39 in the last bar. That colour belongs to
+the parent group's mark, which sits separately in the footer; using it
+here would collapse two brands into one.
+
+The mark must also survive being flipped to pure white #FFFFFF for use
+on a black background, so it cannot depend on colour to be readable —
+the silhouette alone has to carry it.
 
 FORM
-Flat vector. One solid colour on a transparent background. Even stroke
-weight. Geometric construction on a visible grid logic. No gradient, no
-bevel, no drop shadow, no 3D, no texture, no outline-plus-fill mixing.
-Generous internal negative space so it survives being scaled down.
-
-COLOUR
-Deep maroon #7A2C39, the colour of the parent group PUSH Holding.
+Flat vector. Even stroke weight. Geometric construction on a visible
+grid logic. No bevel, no drop shadow, no 3D, no texture, no outline
+mixed with fill. Generous internal negative space.
 
 COMPOSITION
 The mark alone, centred on a square canvas, with even padding on all
 four sides. Absolutely no text, no letters, no wordmark, no tagline.
+Transparent background.
 
 IT MUST WORK AT 32 PIXELS
-This becomes a browser favicon. Two or three shapes at most. If a detail
-would disappear at 32px, leave it out.
+This becomes a browser favicon. Two or three shapes at most. If a
+detail would disappear at 32px, leave it out.
 
 TONE
 Restrained and institutional, in the register of Stripe, Linear or
-Vercel. This is bought by companies, not consumers. Not playful, not
-rounded-and-friendly, not gradient-heavy, not AI-startup purple.
+Vercel. Bought by companies, not consumers. Not playful, not
+rounded-and-friendly, not AI-startup purple.

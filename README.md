@@ -59,9 +59,14 @@ jobs — and setting `GEMINI_API_KEY` in `.dev.vars` also switches the app's
 post-image generation over to Gemini.
 
 ```bash
-node tools/logo.mjs --n 4                                  # brief only
-node tools/logo.mjs --n 4 --ref tools/ref-push-holding.png # sibling to the group mark
+node tools/logo.mjs --n 4 --ref tools/ref-palette.png      # exact colour
+node tools/logo.mjs --n 4 --ref tools/ref-palette.png --ref tools/ref-push-holding.png
 ```
+
+`tools/ref-palette.png` is generated from the tokens in `src/ui/design.tsx`, so
+the colour reference cannot drift from the app. The mark is the product's blue,
+not PUSH Holding's maroon — the group colour stays on the endorsement mark in
+the footer, and putting it on both would collapse two brands into one.
 
 The brief lives in `tools/logo-brief.txt` so it can be edited without touching
 the script. Reference images do more than a longer brief: these models take an
