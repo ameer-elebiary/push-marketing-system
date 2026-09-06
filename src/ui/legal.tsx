@@ -26,9 +26,8 @@ var Ph = ({ t }: PhProps) => {
 var LegalNav = () => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href="/">
-      <span class="pm-mark">P</span>
-      {"PUSH "}
-      <span class="pm-brand-sub">Marketing System</span>
+      <span class="pm-mark">I</span>
+      {PRODUCT_NAME}
     </a>
     <div class="pm-row" style="gap:4px">
       <a class="btn btn-sm btn-quiet" href="/pricing">Pricing</a>

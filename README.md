@@ -68,6 +68,24 @@ the script. Reference images do more than a longer brief: these models take an
 image as input and hold on to its style, so passing the PUSH Holding mark asks
 for a sibling to it, which no amount of describing gets you.
 
+### Design language
+
+The palette is Apple's: system blue (`#0071E3` light, `#0A84FF` dark), neutral
+greys rather than a navy tint, true black under elevated surfaces in dark mode.
+The amber accent it replaced is the house colour of every AI product shipped in
+the last two years, and the radial mesh gradient behind the page was the other
+tell — both are gone.
+
+Type follows the WWDC rules rather than one fixed value: tracking is
+size-specific (negative on display text, near zero on body) and leading moves
+the opposite way. Buttons acknowledge on **press**, not release, because
+waiting for the click is what makes an interface feel remote. Sizes come from
+`src/ui/design.tsx`; there are no per-page overrides.
+
+`prefers-reduced-motion`, `prefers-reduced-transparency` and `prefers-contrast`
+are all honoured. Reduced motion keeps the press acknowledgement and drops the
+movement — it means gentler feedback, not none.
+
 ### Naming
 
 `src/brand/identity.ts` is the only place the product is named. It used to be

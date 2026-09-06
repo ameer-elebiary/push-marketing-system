@@ -19,7 +19,7 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
     </div>
   </div>
 </nav>;
-export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing department, as software`} description={"Fire the agency. PUSH runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand."} wide chrome={<MarketingNav />}>
+export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing department, as software`} description={`Fire the agency. ${PRODUCT_NAME} runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand.`} wide chrome={<MarketingNav />}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         .lp-hero .pm-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(32px,5vw,68px);align-items:center}
@@ -50,7 +50,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
         .lp-pillar .ico{width:26px;height:26px;color:var(--accent-ink);margin-bottom:18px;display:block}
         .lp-pillar h3{margin:0 0 8px;font-size:18px;letter-spacing:-.02em}
         .lp-pillar p{margin:0;font-size:14.5px;color:var(--ink-2)}
-        /* Comparison. A table, drawn as a table, with only the PUSH column tinted \u2014
+        /* Comparison. A table, drawn as a table, with only our own column tinted \u2014
            one place to look. */
         .lp-cmp{border-radius:var(--r-panel);overflow:hidden;background:var(--glass-1);
             box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1);margin-top:38px}
@@ -90,7 +90,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
             {"Install the department."}
           </h1>
           <p class="mk-sub">
-            {"PUSH writes it, designs it, and publishes it \u2014 then measures what it made, in money. The only marketing that proves it worked."}
+            {`${PRODUCT_NAME} writes it, designs it, and publishes it \u2014 then measures what it made, in money. The only marketing that proves it worked.`}
           </p>
           <div class="pm-row" style="gap:10px">
             <a class="btn btn-lg btn-accent" href="#start">Start free</a>
@@ -130,7 +130,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
         <p class="lp-statement">
           {"Agencies are expensive and can't "}
           <strong>prove</strong>
-          {" a single dollar came back. Tools are generic and still leave the work to you. PUSH does the work "}
+          {` a single dollar came back. Tools are generic and still leave the work to you. ${PRODUCT_NAME} does the work `}
           <strong>and</strong>
           {" shows you the money."}
         </p>
@@ -210,7 +210,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
         <div style="flex:1;min-width:280px">
           <h2 class="mk-h2">In money, not vanity metrics.</h2>
           <p class="mk-lede">
-            No impressions theatre. PUSH ties spend to revenue and shows you the number that actually matters.
+            {`No impressions theatre. ${PRODUCT_NAME} ties spend to revenue and shows you the number that actually matters.`}
           </p>
         </div>
         <div style="min-width:250px;background:rgba(255,255,255,.06);border-radius:var(--r-inner);padding:20px 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)">
@@ -234,7 +234,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
           <div class="row">
             <div class="cell head">{"\xA0"}</div>
             <div class="cell head">Agency</div>
-            <div class="cell head ps">PUSH</div>
+            <div class="cell head ps">{PRODUCT_NAME}</div>
           </div>
           <div class="row">
             <div class="cell lbl">Cost</div>
@@ -2284,7 +2284,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
     <div id="wlCard" class="card" style="display:none">
       <h2>White-label (your brand)</h2>
       <p style="margin-top:0;color:var(--ink-3)">
-        {"Your clients will see this brand on shared dashboards & reports instead of PUSH. Leave the name blank to keep the default PUSH branding."}
+        {`Your clients will see this brand on shared dashboards & reports instead of ${PRODUCT_NAME}. Leave the name blank to keep the default ${PRODUCT_NAME} branding.`}
       </p>
       <form onsubmit="return saveWhiteLabel(this)">
         <label>Brand name</label>

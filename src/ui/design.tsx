@@ -11,41 +11,55 @@ type SkeletonRowsProps = { cols?: any; rows?: number };
 var CSS_TOKENS = `:root{
 --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
 --font-mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
---navy:#1B2330;
---navy-deep:#111722;
---navy-soft:#2C3646;
---accent:#E3B341;
---accent-hover:#F0C24E;
---accent-press:#C9992F;
---accent-ink:#8A6410;
---accent-on:#1A1206;
---accent-wash:rgba(227,179,65,.12);
---ok:#17794C;      --ok-wash:rgba(23,121,76,.12);
---warn:#8A5D00;    --warn-wash:rgba(227,179,65,.16);
---bad:#C0362C;     --bad-wash:rgba(192,54,44,.10);
---info:#2E63B8;    --info-wash:rgba(46,99,184,.12);
---ink:#16181D;
---ink-2:#4A505C;
---ink-3:#63697A;
---ground:#F7F6F3;
---ground-mesh:radial-gradient(1200px 720px at 50% -22%,rgba(16,18,24,.020),transparent 60%);
+--navy:#1D1D1F;
+--navy-deep:#000000;
+--navy-soft:#424245;
+/* System blue. The amber this replaced is the house colour of every AI product
+   shipped in the last two years; blue is the accent people already read as
+   "interactive" rather than "generated". */
+--accent:#0071E3;
+--accent-hover:#0077ED;
+--accent-press:#0062C4;
+--accent-ink:#0066CC;
+--accent-on:#FFFFFF;
+--accent-wash:rgba(0,113,227,.10);
+--ok:#1D8A4E;      --ok-wash:rgba(29,138,78,.10);
+--warn:#B25000;    --warn-wash:rgba(178,80,0,.10);
+--bad:#D70015;     --bad-wash:rgba(215,0,21,.08);
+--info:#0071E3;    --info-wash:rgba(0,113,227,.10);
+/* Neutral greys, not navy-tinted. A colour cast in the text is the fastest way
+   to make an interface look themed rather than designed. */
+--ink:#1D1D1F;
+--ink-2:#515154;
+--ink-3:#86868B;
+--ground:#FFFFFF;
+/* No mesh gradient. A radial wash behind everything is decoration that never
+   earns its place, and it is the single most recognisable AI-product tell. */
+--ground-mesh:none;
 --glass-1:#FFFFFF;
---glass-2:#FBFAF8;
+--glass-2:#F5F5F7;
 --glass-solid:#FFFFFF;
---nav-bg:rgba(247,246,243,.82);
+--nav-bg:rgba(255,255,255,.72);
 --field-bg:#FFFFFF;
---hover-bg:rgba(16,18,24,.05);
---blur:blur(18px) saturate(140%);
---spec:inset 0 1px 0 rgba(255,255,255,.9);
---hairline:rgba(16,18,24,.10);
---hairline-strong:rgba(16,18,24,.16);
---hairline-2:rgba(16,18,24,.055);
---shadow-1:0 1px 2px rgba(16,18,24,.04),0 8px 24px -14px rgba(16,18,24,.16);
---shadow-2:0 2px 6px rgba(16,18,24,.06),0 24px 52px -22px rgba(16,18,24,.22);
---r-panel:16px; --r-card:14px; --r-inner:12px; --r-control:10px; --r-chip:8px;
---ease:cubic-bezier(.32,.72,0,1);
---dur:180ms;
---dur-fast:140ms;
+--hover-bg:rgba(0,0,0,.04);
+--blur:saturate(180%) blur(20px);
+--spec:none;
+--hairline:rgba(0,0,0,.10);
+--hairline-strong:rgba(0,0,0,.18);
+--hairline-2:rgba(0,0,0,.06);
+/* Shadows sit close and stay soft. Apple separates with hairlines and material,
+   not with big drop shadows. */
+--shadow-1:0 1px 2px rgba(0,0,0,.04),0 4px 14px -8px rgba(0,0,0,.10);
+--shadow-2:0 2px 6px rgba(0,0,0,.05),0 18px 40px -20px rgba(0,0,0,.16);
+/* Bigger, more continuous corners. Apple's radii are generous and consistent;
+   tight corners read as utilitarian. */
+--r-panel:18px; --r-card:16px; --r-inner:12px; --r-control:10px; --r-chip:980px;
+/* Critically damped: reaches the target and stops, no overshoot. Bounce is for
+   motion a gesture threw, and nothing here is thrown. */
+--ease:cubic-bezier(.25,.1,.25,1);
+--ease-out:cubic-bezier(.2,.8,.2,1);
+--dur:260ms;
+--dur-fast:160ms;
 }
 @supports not (backdrop-filter: blur(1px)){
 :root{--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
@@ -54,17 +68,20 @@ var CSS_TOKENS = `:root{
 html{-webkit-text-size-adjust:100%}
 body{
 margin:0;font-family:var(--font);color:var(--ink);background:var(--ground);
-font-size:15px;line-height:1.55;letter-spacing:0;
+font-size:15px;line-height:1.53;letter-spacing:-.002em;
 -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
 }
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 background:var(--ground);background-image:var(--ground-mesh)}
-h1,h2,h3,h4{margin:0;text-wrap:balance;color:var(--ink)}
-h1{font-size:var(--t-title-1,clamp(28px,3.8vw,40px));line-height:1.05;letter-spacing:-.03em;font-weight:680}
-h2{font-size:clamp(18px,2.1vw,22px);line-height:1.2;letter-spacing:-.017em;font-weight:640}
-h3{font-size:15.5px;line-height:1.3;letter-spacing:-.012em;font-weight:620}
+/* Tracking is size-specific, never one value for everything: large text reads
+   too loose as it grows and wants negative tracking, body sits near zero.
+   Leading moves the opposite way -- tight on display, comfortable on copy. */
+h1,h2,h3,h4{margin:0;text-wrap:balance;color:var(--ink);font-optical-sizing:auto}
+h1{font-size:var(--t-title-1,clamp(30px,4vw,48px));line-height:1.06;letter-spacing:-.022em;font-weight:600}
+h2{font-size:clamp(19px,2.1vw,24px);line-height:1.22;letter-spacing:-.014em;font-weight:600}
+h3{font-size:16px;line-height:1.32;letter-spacing:-.008em;font-weight:590}
 p{margin:0 0 10px}
-a{color:var(--accent-ink);text-underline-offset:3px}
+a{color:var(--accent-ink);text-underline-offset:3px;text-decoration-thickness:.06em}
 small{font-size:12.5px}
 code,kbd,.mono,.num,.tnum{font-family:var(--font-mono);letter-spacing:0;font-variant-numeric:tabular-nums}
 code,kbd,.mono{font-size:.92em}`;
@@ -484,40 +501,74 @@ background:var(--glass-1);border-radius:var(--r-card);padding:18px 20px;
 box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1)}
 .lg-index a strong{display:block;font-size:16px;letter-spacing:-.012em;margin-bottom:4px}
 .lg-index a span{color:var(--ink-3);font-size:13.5px}`;
-var CSS_MOTION_DISCIPLINE = `@media (prefers-reduced-motion: reduce){
+var CSS_MOTION_DISCIPLINE = `
+/* Feedback lands on press, not release. Waiting for the click to acknowledge a
+   button is the difference between an interface that feels direct and one that
+   feels remote -- and it costs nothing. */
+button,.btn,[role="button"],summary,.pm-tab,a.btn{
+transition:transform var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease),
+box-shadow var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease);
+touch-action:manipulation}
+button:active,.btn:active,[role="button"]:active,a.btn:active{transform:scale(.97)}
+button:disabled:active,.btn:disabled:active{transform:none}
+
+/* One focus ring everywhere, and only for keyboard users. */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{
+outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-control)}
+
+@media (prefers-reduced-motion: reduce){
 *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;
 transition-duration:.001ms !important;scroll-behavior:auto !important}
+/* Reduced motion is not "no feedback" -- keep the acknowledgement, drop the move. */
+button:active,.btn:active,[role="button"]:active,a.btn:active{transform:none;background:var(--hover-bg)}
+}
+
+/* Frostier and solid rather than translucent, for anyone who asked for that. */
+@media (prefers-reduced-transparency: reduce){
+:root{--nav-bg:var(--ground);--blur:none}
+.pm-nav,.mk-nav{background:var(--ground)}
+}
+
+/* Near-solid surfaces with a defined edge when more contrast is asked for. */
+@media (prefers-contrast: more){
+:root{--hairline:rgba(0,0,0,.34);--hairline-2:rgba(0,0,0,.22);--ink-3:#4A4A4E}
+:root:not([data-theme="light"]){--hairline:rgba(255,255,255,.40);--hairline-2:rgba(255,255,255,.24);--ink-3:#B0B0B5}
 }`;
-var DARK_VARS = `--navy:#2A3446;
---navy-deep:#0A0C10;
---navy-soft:#3A465C;
---accent:#E3B341;
---accent-hover:#F0C24E;
---accent-press:#C9992F;
---accent-ink:#E9BE55;
---accent-on:#1A1206;
---accent-wash:rgba(227,179,65,.14);
---ok:#35C08A;      --ok-wash:rgba(53,192,138,.15);
---warn:#E3B341;    --warn-wash:rgba(227,179,65,.16);
---bad:#F0645A;     --bad-wash:rgba(240,100,90,.15);
---info:#5B9CF0;    --info-wash:rgba(91,156,240,.15);
---ink:#E7E9EE;
---ink-2:#9BA1AD;
---ink-3:#6A707C;
---ground:#0C0E12;
---ground-mesh:radial-gradient(1200px 720px at 50% -22%,rgba(255,255,255,.022),transparent 60%);
---glass-1:#14171D;
---glass-2:#1B2029;
---glass-solid:#14171D;
---nav-bg:rgba(12,14,18,.78);
---field-bg:rgba(255,255,255,.03);
---hover-bg:rgba(255,255,255,.06);
---spec:inset 0 1px 0 rgba(255,255,255,.05);
---hairline:rgba(255,255,255,.08);
---hairline-strong:rgba(255,255,255,.14);
---hairline-2:rgba(255,255,255,.05);
---shadow-1:0 1px 2px rgba(0,0,0,.4),0 16px 40px -18px rgba(0,0,0,.7);
---shadow-2:0 2px 6px rgba(0,0,0,.5),0 30px 64px -22px rgba(0,0,0,.85);`;
+var DARK_VARS = `--navy:#F5F5F7;
+--navy-deep:#000000;
+--navy-soft:#424245;
+/* iOS systemBlue, which is the light blue lifted for dark surfaces rather than
+   the same hex reused. */
+--accent:#0A84FF;
+--accent-hover:#329BFF;
+--accent-press:#0A6FD6;
+--accent-ink:#4DA3FF;
+--accent-on:#FFFFFF;
+--accent-wash:rgba(10,132,255,.16);
+--ok:#30D158;      --ok-wash:rgba(48,209,88,.15);
+--warn:#FF9F0A;    --warn-wash:rgba(255,159,10,.15);
+--bad:#FF453A;     --bad-wash:rgba(255,69,58,.15);
+--info:#0A84FF;    --info-wash:rgba(10,132,255,.15);
+--ink:#F5F5F7;
+--ink-2:#A1A1A6;
+--ink-3:#6E6E73;
+/* True black ground with elevated greys above it, the way Apple builds a dark
+   surface -- not a navy tint. */
+--ground:#000000;
+--ground-mesh:none;
+--glass-1:#1C1C1E;
+--glass-2:#2C2C2E;
+--glass-solid:#1C1C1E;
+--nav-bg:rgba(0,0,0,.72);
+--field-bg:rgba(255,255,255,.05);
+--hover-bg:rgba(255,255,255,.07);
+--spec:none;
+--hairline:rgba(255,255,255,.12);
+--hairline-strong:rgba(255,255,255,.20);
+--hairline-2:rgba(255,255,255,.07);
+/* Deeper and softer on black: a shadow tuned for white ground disappears here. */
+--shadow-1:0 1px 2px rgba(0,0,0,.5),0 4px 14px -8px rgba(0,0,0,.6);
+--shadow-2:0 2px 8px rgba(0,0,0,.55),0 20px 44px -22px rgba(0,0,0,.7);`;
 var CSS_DARK_MODE_DESIGNED_NOT_INVERTED = `@media (prefers-color-scheme: dark){
 :root:not([data-theme="light"]){
 ${DARK_VARS}
