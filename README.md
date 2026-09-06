@@ -1,7 +1,7 @@
 # Inhouse
 
 **Inhouse** — your marketing department, as software.
-Built by PUSH Marketing + PUSH Design, part of [PUSH Holding](https://pushholding.com).
+Built by PUSH Digital + PUSH Design, part of [PUSH Holding](https://pushholding.com).
 
 Multi-tenant AI marketing platform on Cloudflare Workers. Brands, campaigns,
 AI post generation, approvals, scheduling, research, ROI reporting, Stripe
@@ -75,7 +75,7 @@ called "PUSH Marketing System", which collided with PUSH Marketing — an actual
 division of the group — so in writing the tool and the consultancy were hard to
 tell apart. Renaming again is a one-line change there.
 
-The footer credits the divisions that built it and carries the PUSH Holding
+The footer credits PUSH Digital + PUSH Design — this is a software product, not a marketing engagement — and and carries the PUSH Holding
 mark, served from `/brand/push-holding.png` in both polarities: the marketing
 pages are light and the app is dark, and a single-colour logo needs the
 opposite of whatever it sits on.
@@ -83,7 +83,7 @@ opposite of whatever it sits on.
 ### Tests
 
 ```bash
-npm test        # 322 tests, ~1s, no infrastructure
+npm test        # 327 tests, ~1s, no infrastructure
 npm run check   # typecheck, tests, then a dry-run build
 ```
 

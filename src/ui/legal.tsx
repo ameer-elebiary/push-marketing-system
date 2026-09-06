@@ -1,4 +1,4 @@
-import { BUILT_BY, PARENT_NAME, PARENT_URL, PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
+import { BUILT_BY, CONTACT_EMAIL, JURISDICTION, LEGAL_NAME, PARENT_NAME, PARENT_URL, PRODUCT_NAME, PRODUCT_TAGLINE, REGISTERED_ADDRESS } from "../brand/identity";
 import { Layout } from "./layout";
 
 type PhProps = { t?: any };
@@ -6,7 +6,23 @@ type LegalDocProps = { title?: any; eyebrow?: any; desc?: any; children?: any };
 type FooterProps = { compact?: any };
 
 // src/ui/legal.tsx
-var Ph = ({ t }: PhProps) => <code class="lg-ph">{t}</code>;
+/**
+ * A legal-document value: the real one once configured, the bracket otherwise.
+ *
+ * The bracket is not decoration — it is the document telling a reader, and the
+ * operator, that this clause is unfinished. Rendering an empty string instead
+ * would hide that a Terms of Service names nobody.
+ */
+var FILLED = {
+  "[COMPANY LEGAL NAME]": LEGAL_NAME,
+  "[CONTACT EMAIL]": CONTACT_EMAIL,
+  "[REGISTERED ADDRESS]": REGISTERED_ADDRESS,
+  "[JURISDICTION]": JURISDICTION,
+};
+var Ph = ({ t }: PhProps) => {
+  const filled = FILLED[t];
+  return filled ? <span>{filled}</span> : <code class="lg-ph">{t}</code>;
+};
 var LegalNav = () => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href="/">

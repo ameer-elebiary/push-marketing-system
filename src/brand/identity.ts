@@ -12,12 +12,38 @@
 export const PRODUCT_NAME = "Inhouse";
 export const PRODUCT_TAGLINE = "Your marketing department, as software.";
 
-/** The divisions that built it, credited in the footer. */
-export const BUILT_BY = "PUSH Marketing + PUSH Design";
+/**
+ * The divisions that built it, credited in the footer.
+ *
+ * Digital and Design: this is a software product, not a marketing engagement.
+ * PUSH Marketing is the division whose work it automates, which is a different
+ * relationship and not a build credit.
+ */
+export const BUILT_BY = "PUSH Digital + PUSH Design";
 
 /** The group both divisions sit under. */
 export const PARENT_NAME = "PUSH Holding";
 export const PARENT_URL = "https://pushholding.com";
+
+/**
+ * The entity that contracts with customers, named in the legal documents.
+ *
+ * Distinct from PARENT_NAME on purpose: the group brand and the legal person
+ * are the same string today, but the legal documents must name whichever
+ * entity actually signs, and that can change without the branding changing.
+ */
+export const LEGAL_NAME = "PUSH Holding";
+
+/**
+ * Still to be filled, and deliberately left empty rather than guessed.
+ *
+ * These appear in the Terms, Privacy Policy and DPA, where a wrong value is a
+ * false statement about who is liable and under which law. Set them and the
+ * bracketed placeholders disappear from the documents on their own.
+ */
+export const CONTACT_EMAIL = "";
+export const REGISTERED_ADDRESS = "";
+export const JURISDICTION = "";
 
 /** PUSH Holding's own brand colour, sampled from their logo. */
 export const PARENT_ACCENT = "#7A2C39";
