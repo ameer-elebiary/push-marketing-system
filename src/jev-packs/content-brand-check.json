@@ -1,0 +1,54 @@
+{
+  "name": "content-brand-check",
+  "description": "English or Arabic marketing copy vs a brand brief: on brand, AI-sounding, clarity, CTA present, best platform.",
+  "state_hint": "{\"copy\": \"...\", \"brand_brief\": \"voice, audience, values, do/don't\", \"intended_platform\": \"optional\"}",
+  "questions": {
+    "on_brand": {
+      "type": "noul",
+      "instructions": "Does the `copy` follow the voice, audience, and rules in the `brand_brief`?",
+      "criteria": {
+        "true": "Tone, vocabulary, claims, and formality match the brief; respects any do/don't rules",
+        "false": "Off-tone, wrong audience, breaks a stated rule, or contradicts the brand's positioning"
+      }
+    },
+    "ai_sounding": {
+      "type": "noul",
+      "instructions": "Does the `copy` read like generic AI-generated marketing text?",
+      "criteria": {
+        "true": "Stock openers, empty superlatives, rule-of-three lists, 'unlock', 'elevate', 'seamless', 'in today's fast-paced world', balanced but hollow sentences, emoji bullet lists, no concrete specifics",
+        "false": "Specific claims, a distinct voice, concrete details, rhythm and choices a human writer would make"
+      }
+    },
+    "clarity": {
+      "type": "score",
+      "instructions": "How clear is the `copy` to its intended reader on a single read?",
+      "criteria": [
+        "Confusing; unclear what is offered or who it is for",
+        "Hard work; the point is buried under jargon or long sentences",
+        "Understandable but wordy or slightly vague",
+        "Clear; the offer and the audience are obvious",
+        "Crisp; every sentence earns its place and the reader knows exactly what to do"
+      ]
+    },
+    "cta_present": {
+      "type": "noul",
+      "instructions": "Does the `copy` contain a clear call to action telling the reader what to do next?",
+      "criteria": {
+        "true": "An explicit next step: contact, book, order, visit, download, reply, follow, with or without a link",
+        "false": "No action requested, or only a vague 'learn more' with nowhere to go"
+      }
+    },
+    "platform_fit": {
+      "type": "choice",
+      "instructions": "Which platform is this `copy` best suited to, judging by length, format, tone, and conventions? If `intended_platform` is given, judge whether it fits that; otherwise pick the best home.",
+      "criteria": {
+        "linkedin": "Professional tone, first-person insight or company update, medium length, few or no hashtags",
+        "instagram": "Short, visual-first caption, emotive or playful, hashtags or emoji, story or reel hook",
+        "x": "Very short, punchy, one idea, thread-friendly",
+        "website": "Page copy: headline, sections, benefits, structured for scanning",
+        "email": "Greeting, body, sign-off, one clear ask, written to one reader",
+        "other": "Print, brochure, script, ad copy, or something that fits none of the above"
+      }
+    }
+  }
+}

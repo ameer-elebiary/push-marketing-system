@@ -33,6 +33,7 @@ import { authRoutes } from "./routes/auth";
 import { billingRoutes } from "./routes/billing";
 import { campaignRoutes } from "./routes/campaigns";
 import { connectionRoutes } from "./routes/connections";
+import { jevRoutes } from "./routes/jev";
 import { metricsRoutes } from "./routes/metrics";
 import { notificationRoutes } from "./routes/notifications";
 import { brandRoutes } from "./routes/onboarding";
@@ -100,6 +101,7 @@ app.route("/api/connections", connectionRoutes);
 app.route("/api/billing", billingRoutes);
 app.route("/api/audit", auditRoutes);
 app.route("/api/notifications", notificationRoutes);
+app.route("/api/jev", jevRoutes);
 app.get("/api/me", requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(c.get("userId")).all();
   return c.json({ email: results[0]?.email });

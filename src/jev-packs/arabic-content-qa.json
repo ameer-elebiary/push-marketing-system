@@ -1,0 +1,60 @@
+{
+  "name": "arabic-content-qa",
+  "description": "QA for Arabic marketing copy against a target market: dialect match, register, translated feel, AI feel, digit convention, tone vs brief.",
+  "state_hint": "{\"copy\": \"Arabic text\", \"target_market\": \"egypt|saudi|gulf|uae|pan_arab\", \"brief\": \"tone and audience notes\", \"channel\": \"instagram|website|print|...\"}",
+  "questions": {
+    "dialect_matches_market": {
+      "type": "noul",
+      "instructions": "Does the Arabic in `copy` match what the `target_market` audience expects? Egypt: Egyptian colloquial or MSA with Egyptian vocabulary. Saudi/Gulf/UAE: Gulf colloquial or MSA with Gulf vocabulary. Pan-Arab: neutral MSA.",
+      "criteria": {
+        "true": "Vocabulary, spelling, idioms, and colloquial forms fit the target market, or it is neutral MSA where MSA is appropriate",
+        "false": "Uses another region's dialect words or idioms, Levantine or Maghrebi forms for an Egyptian or Gulf market, or Egyptian slang for a Gulf audience"
+      }
+    },
+    "register": {
+      "type": "choice",
+      "instructions": "What register is the `copy` written in?",
+      "criteria": {
+        "formal_msa": "Classical or formal Modern Standard Arabic; official, corporate, or literary tone",
+        "neutral_msa": "Plain Modern Standard Arabic, simple and modern, as in news or mainstream ads",
+        "egyptian_colloquial": "Egyptian spoken Arabic (عامية مصرية) with its vocabulary and grammar",
+        "gulf_colloquial": "Gulf or Saudi spoken Arabic (لهجة خليجية) with its vocabulary and grammar",
+        "mixed": "Switches between MSA and a dialect, or between dialects, within the text"
+      }
+    },
+    "sounds_translated": {
+      "type": "noul",
+      "instructions": "Does the `copy` read like it was translated word-for-word from English rather than written natively in Arabic?",
+      "criteria": {
+        "true": "English sentence order, literal idioms and calques, English marketing clichés rendered word-for-word (for example 'نحن متحمسون للإعلان', 'المستوى التالي', 'عالم اليوم سريع الخطى', 'لا تتردد في التواصل'), awkward passive forms, or unnatural word choices",
+        "false": "Reads as natural Arabic a native copywriter would produce"
+      }
+    },
+    "sounds_ai_generated": {
+      "type": "noul",
+      "instructions": "Does the `copy` read like generic AI-generated Arabic marketing text?",
+      "criteria": {
+        "true": "Stock phrases, empty superlatives, over-balanced sentences, lists of three, no concrete detail, generic calls to action, or hollow enthusiasm",
+        "false": "Specific, has a distinct voice, concrete claims, and choices a human writer would make"
+      }
+    },
+    "digit_convention": {
+      "type": "choice",
+      "instructions": "Which digit style does the `copy` use for numbers?",
+      "criteria": {
+        "western": "Western Arabic numerals only (0-9)",
+        "eastern": "Eastern Arabic-Indic numerals only (٠-٩)",
+        "mixed": "Both styles appear",
+        "none": "No digits in the text"
+      }
+    },
+    "tone_matches_brief": {
+      "type": "noul",
+      "instructions": "Does the tone of the `copy` match what the `brief` asks for (and the `channel`, if given)?",
+      "criteria": {
+        "true": "The voice, formality, warmth, and energy match the brief's audience and intent",
+        "false": "Too formal or too casual for the brief, wrong energy, wrong audience, or ignores explicit tone instructions"
+      }
+    }
+  }
+}

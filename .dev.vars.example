@@ -14,3 +14,5 @@ HF_API_SECRET=
 OPERATOR_KEY=
 SCROLL_ADMIN_KEY=
 ERROR_WEBHOOK_URL=
+# Optional. TypeSafe AI (Jev) for the studio content check; unset means /api/jev/content-check answers 503.
+TYPESAFE_API_KEY=

@@ -1314,6 +1314,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Why it failed, or that it is mid-backoff. Exactly one of these can render
           // (they key off different statuses), and both are silent for a healthy post.
           +failureHtml(p)+backoffHtml(p)
+          // Jev content check (POST /api/jev/content-check): filled by qaCheck() on demand, empty until then.
+          +'<div class="pm-note st-qa" id="qa_'+esc(p.id)+'" style="margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px"></div>'
           // Use the generated description when there is one. "Generated image
           // for this post" tells a screen-reader user nothing about the image.
           +(p.image_key?'<img src="/media/'+encodeURIComponent(p.image_key)+'" alt="'+esc(p.image_alt||'Generated image for this post')+'" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
@@ -1334,6 +1336,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +retryButton(p)
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="vary3" data-id="'+esc(p.id)+'">Variations \xD73</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
+          +'<button type="button" class="btn btn-sm btn-quiet" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="repurpose" data-id="'+esc(p.id)+'">\u2194 Repurpose</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
@@ -1372,6 +1375,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         submit:submitForReview,
         vary3:function(id){ variations(id,3); },
         vary1:function(id){ variations(id,1); },
+        qa:qaCheck,
         repurpose:repurposePost,
         publish:publishNow,
         image:makeImage,
@@ -1443,6 +1447,29 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         delete __threads[id];
         await load();
         if(__threadOpen[id]) await loadThread(id); }
+      // Typed judgments from Jev over the copy as it stands in the editor. Badges only:
+      // nothing is written, and a 503 (key not set) reads as one quiet note.
+      async function qaCheck(id){
+        var box=document.getElementById('qa_'+id); var ta=document.getElementById('b_'+id); if(!box||!ta) return;
+        box.textContent='Checking…';
+        try{
+          var r=await fetch('/api/jev/content-check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({post_id:id,copy:ta.value,platform:ta.dataset.platform})});
+          var j=await r.json();
+          if(!r.ok){ box.innerHTML='<span class="pill">'+esc(j.error||('check failed ('+r.status+')'))+'</span>'; return; }
+          var f=j.flags, pct=function(n){ return Math.round(n*100)+'%'; };
+          var pills=[
+            ['on brand '+pct(f.on_brand), f.on_brand>=0.5?'pill-ok':'pill-bad'],
+            ['AI-sounding '+pct(f.ai_sounding), f.ai_sounding>=0.5?'pill-bad':'pill-ok'],
+            ['clarity '+f.clarity.toFixed(1)+'/4', f.clarity>=3?'pill-ok':(f.clarity>=2?'pill-warn':'pill-bad')],
+            ['CTA '+pct(f.cta_present), f.cta_present>=0.5?'pill-ok':'pill-warn'],
+            ['fits '+f.platform_fit, (!ta.dataset.platform||f.platform_fit===ta.dataset.platform||f.platform_fit==='other')?'':'pill-warn']
+          ];
+          if(f.arabic){ var a=f.arabic; pills.push(['dialect '+pct(a.dialect_matches_market), a.dialect_matches_market>=0.5?'pill-ok':'pill-bad'],
+            [a.register.replace(/_/g,' '), ''], ['translated '+pct(a.sounds_translated), a.sounds_translated>=0.5?'pill-bad':'pill-ok'],
+            ['digits '+a.digit_convention, a.digit_convention==='mixed'?'pill-warn':'']); }
+          box.innerHTML=pills.map(function(x){ return '<span class="pill '+x[1]+'">'+esc(x[0])+'</span>'; }).join('');
+        }catch(e){ box.innerHTML='<span class="pill">check failed</span>'; }
+      }
       async function variations(id,count){
         const r=await fetch('/api/studio/posts/'+id+'/variations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({count})});
         if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }

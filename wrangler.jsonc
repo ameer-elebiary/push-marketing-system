@@ -73,4 +73,5 @@
   //   OPERATOR_KEY           gates /hq and /api/hq
   //   SCROLL_ADMIN_KEY       reads Scroll ROI for the operator console
   //   ERROR_WEBHOOK_URL      optional error fan-out
+  //   TYPESAFE_API_KEY       TypeSafe AI (Jev) — POST /api/jev/content-check; unset means 503
 }

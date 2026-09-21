@@ -164,6 +164,28 @@ Secrets are listed in `.dev.vars.example` and set with `wrangler secret put`.
 vulnerability reports should reach and `/.well-known/security.txt` starts
 serving; leave it unset and that route 404s, which is the honest answer.
 
+### Content QA with Jev (TypeSafe AI)
+
+`POST /api/jev/content-check` (`src/routes/jev.ts`, logic in `src/jev/content-check.ts`) runs TypeSafe
+AI's **Jev** model over a draft: the `content-brand-check` pack (on brand, AI-sounding, clarity 0–4, call
+to action, platform fit) and, when the copy is Arabic (30 % or more of its letters in the Arabic block),
+the `arabic-content-qa` pack too (dialect vs market, register, translated feel, digit convention, tone).
+Body: `{ post_id }` or `{ copy, platform }`, optional `brand_brief` (defaults to the account's brand brain),
+`target_market` (`egypt | saudi | gulf | uae | pan_arab`) and `brief`. It answers typed flags plus a
+`warnings` list and never changes a post. The studio's **QA check** button on each draft renders the
+flags as pills under the editor. Packs are copies of `push-jev/packs/*.json`; the client is
+`push-jev/js/jev.ts`. About a second and well under a cent per call.
+
+It needs the `TYPESAFE_API_KEY` secret. Without it the route answers 503 and nothing else changes:
+
+```
+unset CLOUDFLARE_API_TOKEN            # the token in ~/.zshrc is dead; wrangler must use its own login
+npx wrangler secret put TYPESAFE_API_KEY
+```
+
+`test/jev.test.ts` stubs `fetch`; its last block calls the real API when `TYPESAFE_API_KEY` is in the
+environment (`source ~/.zshrc`) and is skipped otherwise.
+
 ### Cron triggers — verify before deploying
 
 `wrangler.jsonc` declares three schedules. The two named ones are read straight

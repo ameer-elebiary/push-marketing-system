@@ -48,6 +48,8 @@ export interface Env {
   OPERATOR_KEY?: string;
   SCROLL_ADMIN_KEY?: string;
   ERROR_WEBHOOK_URL?: string;
+  /** TypeSafe AI key for POST /api/jev/content-check. Unset means the route answers 503. */
+  TYPESAFE_API_KEY?: string;
   /** Published at /.well-known/security.txt. Unset means the route 404s. */
   SECURITY_CONTACT?: string;
 }
