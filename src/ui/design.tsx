@@ -97,8 +97,9 @@ var CSS_TOOLBAR_THE_APP_S_ONE_PIECE_OF_CHROME = `.pm-nav{position:sticky;top:0;z
 box-shadow:0 1px 0 var(--hairline)}
 .pm-nav-inner{display:flex;align-items:center;gap:14px;
 padding-top:10px;padding-bottom:10px;min-height:58px}
-.pm-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;
-color:var(--ink);font-weight:640;letter-spacing:-.02em;font-size:15px;white-space:nowrap}
+.pm-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+color:var(--accent);font-family:Poppins,var(--font);font-weight:600;letter-spacing:-.02em;
+font-size:17px;line-height:1;white-space:nowrap}
 .pm-mark{width:22px;height:22px;color:var(--accent);flex:none}
 .pm-brand-sub{color:var(--ink-3);font-weight:450}
 .pm-tabs{display:flex;gap:1px;align-items:center;overflow-x:auto;scrollbar-width:none;
@@ -451,7 +452,8 @@ font-size:12px;color:var(--ink-3);letter-spacing:.01em;text-align:center}
 .pm-endorse a{display:inline-flex;align-items:center;opacity:.75;
 transition:opacity var(--dur) var(--ease)}
 .pm-endorse a:hover{opacity:1}
-.pm-endorse img{height:32px;width:auto;display:block}
+.pm-endorse img{width:90px;height:auto;display:block}
+.pm-endorse .svc{color:var(--ink-3)}
 /* One mark, two polarities. The app is dark and the marketing pages are light,
    and a single-colour logo needs the opposite of whatever it sits on. */
 .pm-endorse .ph-dark{display:block}

@@ -1,4 +1,4 @@
-import { BUILT_BY, CONTACT_EMAIL, JURISDICTION, LEGAL_NAME, PARENT_NAME, PARENT_URL, PRODUCT_NAME, PRODUCT_TAGLINE, REGISTERED_ADDRESS } from "../brand/identity";
+import { CONTACT_EMAIL, CREDIT_LINE, CREDIT_SERVICES, JURISDICTION, LEGAL_NAME, PARENT_NAME, PARENT_URL, PRODUCT_NAME, PRODUCT_TAGLINE, REGISTERED_ADDRESS } from "../brand/identity";
 import { Mark } from "./design";
 import { Layout } from "./layout";
 
@@ -145,14 +145,12 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
  * both polarities because the marketing pages are light and the app is dark.
  */
 export var Endorsement = () => <div class="pm-endorse">
-  <span>
-    {"Built by "}
-    <strong>{BUILT_BY}</strong>
-  </span>
+  <span>{CREDIT_LINE}</span>
   <a href={PARENT_URL} target="_blank" rel="noopener noreferrer" aria-label={`${PARENT_NAME} \u2014 opens in a new tab`}>
-    <img src="/brand/push-holding.png" alt={PARENT_NAME} width="132" height="68" class="ph-light" />
-    <img src="/brand/push-holding-white.png" alt={PARENT_NAME} width="132" height="68" class="ph-dark" />
+    <img src="/brand/push-holding.png" alt={PARENT_NAME} width="90" height="46" class="ph-light" />
+    <img src="/brand/push-holding-white.png" alt={PARENT_NAME} width="90" height="46" class="ph-dark" />
   </a>
+  <span class="svc">{"\u00B7 "}{CREDIT_SERVICES}</span>
 </div>;
 export var ConsentBanner = () => <div id="pm-consent" class="pm-consent" role="region" aria-label="Cookie notice" hidden>
   <div class="pm-consent-in">

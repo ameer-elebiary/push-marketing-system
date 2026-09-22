@@ -22,6 +22,16 @@ export const PRODUCT_TAGLINE = "Your marketing department, as software.";
  */
 export const BUILT_BY = "PUSH Digital + PUSH Design";
 
+/**
+ * The PUSH Holding signature, the same line every site the group builds
+ * carries in its footer. Wording is fixed; do not paraphrase it.
+ */
+export const CREDIT_LINE = "Designed, built & marketed by";
+export const CREDIT_SERVICES = "Design \u00B7 Digital \u00B7 Marketing";
+
+/** Where the product lives. Custom domain on the pushholding.com zone. */
+export const APP_ORIGIN = "https://mrkd.pushholding.com";
+
 /** The group both divisions sit under. */
 export const PARENT_NAME = "PUSH Holding";
 export const PARENT_URL = "https://pushholding.com";

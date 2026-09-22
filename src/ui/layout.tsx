@@ -1,10 +1,9 @@
 import { DESIGN_CSS, UI_JS } from "./design";
-import { PRODUCT_NAME } from "../brand/identity";
+import { APP_ORIGIN, PRODUCT_NAME } from "../brand/identity";
 
 type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any };
 
 // src/ui/layout.tsx
-var APP_ORIGIN = "https://push-marketing-system.primeunityholding.workers.dev";
 var OG_IMAGE = `${APP_ORIGIN}/og.png`;
 export var Layout = ({ title, description, wide, chrome, children }: LayoutProps) => (
   // The design system is Studio Dark: the APP is dark by default, the marketing
@@ -16,6 +15,8 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <meta name="color-scheme" content="light dark" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&display=swap" />
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
       <link rel="apple-touch-icon" href="/icon-180.png" />

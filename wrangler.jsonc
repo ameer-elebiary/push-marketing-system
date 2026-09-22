@@ -5,6 +5,12 @@
   "compatibility_date": "2026-07-07",
   "compatibility_flags": ["nodejs_compat"],
 
+  // Lives at mrkd.pushholding.com. A custom domain, so Cloudflare creates the
+  // DNS record and certificate on the pushholding.com zone at deploy time; the
+  // zone must be on the same account. workers.dev stays on until the domain is
+  // verified serving, then flip it off.
+  "routes": [{ "pattern": "mrkd.pushholding.com", "custom_domain": true }],
+
   "d1_databases": [
     {
       "binding": "DB",
@@ -46,7 +52,7 @@
   },
 
   "vars": {
-    "APP_ORIGIN": "https://push-marketing-system.primeunityholding.workers.dev",
+    "APP_ORIGIN": "https://mrkd.pushholding.com",
     "ANTHROPIC_MODEL": "claude-sonnet-4-5",
     "WORKERS_AI_MODEL": "@cf/meta/llama-3.1-8b-instruct",
     "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-1-schnell",

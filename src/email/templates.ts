@@ -1,4 +1,4 @@
-import { BUILT_BY, PARENT_NAME, PRODUCT_NAME } from "../brand/identity";
+import { CREDIT_LINE, PARENT_NAME, PRODUCT_NAME } from "../brand/identity";
 
 // src/email/templates.ts
 export function inviteEmail(opts) {
@@ -72,6 +72,6 @@ function wrap(inner) {
   return `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1729">
     <div style="background:#1B2A44;color:#fff;padding:16px 20px;border-radius:0 0 14px 14px;font-weight:700">${PRODUCT_NAME}</div>
     <div style="padding:20px">${inner}</div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 by ${BUILT_BY}, part of ${PARENT_NAME}.</div>
+    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 ${CREDIT_LINE} ${PARENT_NAME}</div>
   </div>`;
 }
