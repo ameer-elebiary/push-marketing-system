@@ -1,5 +1,5 @@
 import type { Env } from "../types";
-import { listAllAccountsWithOwnerPage } from "../db/accounts";
+import { listAccountsWithOwnerPage } from "../db/accounts";
 import { auditAsSystem } from "../db/audit-actor";
 
 // src/digest/cycle.ts
@@ -49,7 +49,7 @@ export async function runAccountCycleTick(env: Env, opts) {
     if (!opts.open) return IDLE;
     state = { job: opts.job, startedAt: now, cursor: null, processed: 0, ticks: 0, carriedOver: 0 };
   }
-  const page = await listAllAccountsWithOwnerPage(env.DB, { after: state.cursor, limit: opts.batch });
+  const page = await listAccountsWithOwnerPage(env.DB, { after: state.cursor, limit: opts.batch });
   for (const account of page.rows) await opts.handle(account);
   const next = {
     ...state,

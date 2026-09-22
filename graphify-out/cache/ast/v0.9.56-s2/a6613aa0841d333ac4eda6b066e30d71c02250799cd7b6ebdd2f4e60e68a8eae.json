@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_migrations_0003_utm_tagging_sql", "label": "0003_utm_tagging.sql", "file_type": "code", "source_file": "migrations/0003_utm_tagging.sql", "source_location": null}, {"id": "settings", "label": "settings", "file_type": "code", "source_file": "", "source_location": "", "origin_file": "$graphify-root$/migrations/0003_utm_tagging.sql"}], "edges": []}

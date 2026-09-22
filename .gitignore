@@ -5,3 +5,8 @@ dist/
 .DS_Store
 .render/
 .logos/
+
+# Tool output, not source. These regenerate on demand and churn every run.
+archify-out/
+.serena/
+graphify-out/
