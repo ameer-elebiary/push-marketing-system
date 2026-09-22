@@ -111,12 +111,26 @@ describe("makeImageFn", () => {
   });
 
   it("prefers Gemini once a key is present", async () => {
+    // Proven with an injected fetch. This used to assert on a live call to
+    // Google: it made every full test run hit the network, and it failed
+    // whenever that call behaved differently.
+    let calledUrl = "";
+    const fakeFetch = async (url: string, init: any) => {
+      calledUrl = String(url);
+      expect(init.headers["x-goog-api-key"]).toBe("k");
+      return {
+        ok: true,
+        async json() {
+          return { candidates: [{ content: { parts: [{ inlineData: { data: PNG_B64 } }] } }] };
+        },
+      } as any;
+    };
     const env: any = {
       GEMINI_API_KEY: "k",
       AI: { async run() { throw new Error("Workers AI must not be called"); } },
     };
-    // Reaching the network at all proves it routed to Gemini.
-    await expect(makeImageFn(env)("a cat")).rejects.not.toThrow("Workers AI must not be called");
+    await makeImageFn(env, fakeFetch)("a cat");
+    expect(calledUrl).toContain("googleapis.com");
   });
 
   it("ignores an empty key rather than routing to a provider that cannot work", async () => {

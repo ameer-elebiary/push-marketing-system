@@ -22,10 +22,14 @@ export async function generateImage(ai, model, prompt) {
  * free allocation, so an account with no keys set still generates images
  * rather than erroring.
  */
-export function makeImageFn(env: Env) {
+export function makeImageFn(env: Env, fetchImpl = fetch) {
   if (env.GEMINI_API_KEY && env.GEMINI_API_KEY.length > 0) {
     const model = env.GEMINI_IMAGE_MODEL || DEFAULT_GEMINI_IMAGE_MODEL;
-    return (prompt) => generateImageGemini(env.GEMINI_API_KEY, model, prompt);
+    // fetchImpl is threaded rather than defaulted inside generateImageGemini so
+    // a test can prove the routing without calling Google. It used to have no
+    // seam here, so the one test covering this reached the live API on every
+    // run -- and failed whenever the network disagreed.
+    return (prompt) => generateImageGemini(env.GEMINI_API_KEY, model, prompt, fetchImpl);
   }
   return (prompt) => generateImage(env.AI, env.WORKERS_AI_IMAGE_MODEL, prompt);
 }
