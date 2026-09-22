@@ -3,13 +3,14 @@
  *
  * The product used to be called "PUSH Marketing System", which collided with
  * PUSH Marketing — an actual division of the group. In writing, the tool and
- * the consultancy were hard to tell apart. "Inhouse" is a product name; the
- * divisions are credited in the footer instead.
+ * the consultancy were hard to tell apart. "mrkd" is a product name (marked:
+ * a post is marked, then measured); the divisions are credited in the footer.
+ * Lowercase on purpose, it matches the wordmark.
  *
  * Everything user-facing reads from here, so renaming is one line.
  */
 
-export const PRODUCT_NAME = "Inhouse";
+export const PRODUCT_NAME = "mrkd";
 export const PRODUCT_TAGLINE = "Your marketing department, as software.";
 
 /**
@@ -48,7 +49,7 @@ export const JURISDICTION = "";
 /** PUSH Holding's own brand colour, sampled from their logo. */
 export const PARENT_ACCENT = "#7A2C39";
 
-/** `Inhouse — <page>` for a <title>. */
+/** `mrkd — <page>` for a <title>. */
 export function pageTitle(page?: string) {
   return page ? `${page} — ${PRODUCT_NAME}` : PRODUCT_NAME;
 }

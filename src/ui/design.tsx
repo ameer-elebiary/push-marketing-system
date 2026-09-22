@@ -1,3 +1,4 @@
+import { MARK_D } from "../brand/assets";
 import { PRODUCT_NAME } from "../brand/identity";
 
 type TopNavProps = { current?: any };
@@ -98,9 +99,7 @@ box-shadow:0 1px 0 var(--hairline)}
 padding-top:10px;padding-bottom:10px;min-height:58px}
 .pm-brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;
 color:var(--ink);font-weight:640;letter-spacing:-.02em;font-size:15px;white-space:nowrap}
-.pm-mark{width:26px;height:26px;border-radius:8px;background:var(--navy);color:#fff;
-display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;
-letter-spacing:-.02em;box-shadow:var(--spec),0 1px 2px rgba(0,0,0,.25)}
+.pm-mark{width:22px;height:22px;color:var(--accent);flex:none}
 .pm-brand-sub{color:var(--ink-3);font-weight:450}
 .pm-tabs{display:flex;gap:1px;align-items:center;overflow-x:auto;scrollbar-width:none;
 margin-left:6px;padding:2px;flex:1;min-width:0}
@@ -780,6 +779,13 @@ function sparkArea(values,w,h,opts){
   return line+' L'+lastX+' '+baseY+' L'+firstX+' '+baseY+' Z';
 }
 `;
+/** The product mark, inline so it takes the text colour of wherever it sits. */
+export var Mark = () => (
+  <svg class="pm-mark" viewBox="0 0 64 64" aria-hidden="true">
+    <path d={MARK_D} fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+  </svg>
+);
+
 export var TopNav = ({ current }: TopNavProps) => {
   const tab = (href, label, id?) => <a class="pm-tab" href={href} aria-current={current === href ? "page" : void 0}>
     {label}
@@ -788,7 +794,7 @@ export var TopNav = ({ current }: TopNavProps) => {
   return <nav class="pm-nav">
     <div class="pm-wrap pm-nav-inner">
       <a class="pm-brand" href="/app">
-        <span class="pm-mark">I</span>
+        <Mark />
         {PRODUCT_NAME}
       </a>
       <div class="pm-tabs">

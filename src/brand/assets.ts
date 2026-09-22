@@ -1,23 +1,29 @@
 import { PRODUCT_NAME } from "./identity";
 
 // src/brand/assets.ts
+// --- The mark --------------------------------------------------------------
+// Three slanted pieces that read as an "m": create, publish, measure. Flat,
+// one colour, rounded corners from a round-joined stroke rather than arcs.
+// Drawn in a 64x64 box, x 4..60, y 16..48. currentColor so the same path
+// sits on light, dark, or the blue tile.
+export var MARK_D = [
+  "M4 48 H14 L20 16 H10 Z",
+  "M24 16 H34 L40 48 H30 Z",
+  "M44 48 H54 L60 16 H50 Z",
+].join(" ");
+
+export function markSvg(color = "currentColor", attrs = "") {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" ${attrs}><path d="${MARK_D}" fill="${color}" stroke="${color}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+
+// Favicon: the mark in white on a blue squircle. The tile is the product blue
+// (#0071E3), so the tab icon matches the accent on the page.
 export var FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="${PRODUCT_NAME}">
   <title>${PRODUCT_NAME}</title>
-  <defs>
-    <linearGradient id="pmTile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1C222C"/>
-      <stop offset="1" stop-color="#0B0D11"/>
-    </linearGradient>
-  </defs>
-  <!-- Squircle tile: graphite ground, soft-rounded, NO circle, NO hard corner. -->
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#pmTile)"/>
-  <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="14.4" fill="none"
-        stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1.2"/>
-  <!-- The mark: a single geometric "P" in signal gold, its counter cut with even-odd
-       so the tile's graphite shows through (the "P" of PUSH; prove it, in money). -->
-  <path fill="#E3B341" fill-rule="evenodd" d="
-    M18.5 14 H37 C43 14 47 18 47 24.5 C47 31 43 35 37 35 H27.5 V50 H18.5 Z
-    M27.5 20 H36 C39.5 20 41.5 22 41.5 24.5 C41.5 27 39.5 29.5 36 29.5 H27.5 Z"/>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#0071E3"/>
+  <g transform="translate(8 8) scale(0.75)">
+    <path d="${MARK_D}" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+  </g>
 </svg>
 `;
 var FAVICON_32_B64 = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAABhlBMVEVMaXErLzkdICMoLjMiJywwMD4jKjEAAAApKTAkKC8jJy4nKjIhJCYwMz0jJy4mKzEnKzQiJy4jJy0aHSIgIyofIigqLTgbHiEjIyMkJCQqMTgrMDknLTYgICYgICYoLTUbHCIbHCLjs0EUGB8RFBoQExkXHCQWGyMYHSYPEhcTFx4RFRsSFRsZHicOERYVGSAQFBoOEBUSFRwSFhwVGSEZHygSFh0QExgVGiEUGSAPEhgVGiKvjDkXGyMXHCUYHSUWGiITFh2wjToNEBUaHygaICkNDxRMQiglKTIkKDAmKjMjKC8mKzQcHyQdICYbHiMbHSIeISevjDiCajGvjTmvjTobISoaHybhskAUFhogJi8ZHCMkKDElKTEkKC8jJy7Yqj8cHyUdICUdISceIiivizguKiFlVCvKoT2CaTF7ZS8XGRxaTCqMcjK9lzvOpD2IbjEoJiCjgzZfUCrfsEDFnDxvWy0kJCNIPycyLySWeTVBOiZUSClgUCx1YS4WGR+cfzVwXC4NguG1AAAAInRSTlMA0c5e6iUkAiXQz7ZcX+dd/Py1/Ob86+okI7i357O06OblbeXmsQAAAAlwSFlzAABcRgAAXEYBFJRDQQAAAaNJREFUeNqNk2dXQjEMQFFRQFEUcO8qCCoiLhw4cbCH4GI4ce+91z83aSPqO75zyNd7m6ZpolDkEqrS+obyQMDn83jSKa933e/fqCgrKVB988K8xNzs4KDNZrFMTpjN4x0dU2PDA/YVjZp41fJ/fKTNrizi+fNkOEQx3lKakOOdnUkdCHXyfHpID0Iz8RlGsXr+9Ei83whCOZ3PChCbz4L3VYIQoPy/BXb7znl3BgW6H4UZvP/+dZOxB867oiD4qD4UlkR9n4zdcd7OBaofhbio/4WxN87bd0Dw0PtQcIn3fTB2zXlvCAV6PwpnCxAnV4zdXHJuQiFN/Vn6/YoLwU3bIKSof/EfvHp6LLhzCwQv9dcF5CAWix0e7e/ReedoEAXqPwou0b8st6KwTv8jhL/cGgbBT//HBQnv4QL9LwqLEt4TAWGD/p8LEu5AoYLmgwsS7jCAUEbzg8KuhLtbQSjJzpc0v8M93whCwYo8X9Pi2GvsctyRz5dLrWyT4dW1YrWKipP/5s+vyS6vTm+szESjO6HQ9lYwGA5HIoaWJq0qp83/AnRjqfOzHd66AAAAAElFTkSuQmCC";

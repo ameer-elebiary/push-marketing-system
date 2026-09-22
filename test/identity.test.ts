@@ -14,7 +14,7 @@ describe("brand identity", () => {
 
   it("does not name the product after a division", () => {
     // The old name collided with PUSH Marketing, an actual division.
-    expect(PRODUCT_NAME).toBe("Inhouse");
+    expect(PRODUCT_NAME).toBe("mrkd");
     expect(PRODUCT_NAME).not.toContain("PUSH");
   });
 

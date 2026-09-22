@@ -1,6 +1,6 @@
-# Inhouse
+# mrkd
 
-**Inhouse** — your marketing department, as software.
+**mrkd** — your marketing department, as software.
 Built by PUSH Digital + PUSH Design, part of [PUSH Holding](https://pushholding.com).
 
 Multi-tenant AI marketing platform on Cloudflare Workers. Brands, campaigns,
@@ -20,10 +20,18 @@ one scope, `node_modules` inlined. The reconstruction undoes that — module
 boundaries back into real ESM imports/exports, esbuild's `__name` helpers
 removed, its collision renames (`title2`, `form2`) undone.
 
-**It is verified.** `tools/parity.py` rebuilds and compares against the live
-bundle module by module: 90 of 98 normalise byte-identical, and the other 8
-differ only in the checker's own `__name` unwrapping. Nothing is missing and
-nothing was invented.
+**It is verified against the deployed artifact snapshot.** `tools/parity.py`
+rebuilds this tree and compares it module by module against the bundle that was
+pulled from Cloudflare on 2026-09-05 (`recovered/worker-bundle.js`): **61 of
+98 normalise byte-identical**, and the other **37 differ** — a mix of the
+rebuilt tree being newer than the deployed snapshot (e.g. `brand/assets.ts` now
+carries logo data the deployed bundle did not have, `ui/pages.tsx` has more
+`${PRODUCT_NAME}` references), esbuild naming/normalisation artifacts the
+checker cannot fully undo, and a handful of genuine content additions. The
+tree is self-consistent — `npm run check` (typecheck + 333 tests + dry-run
+build) passes — but the deployed bundle predates part of what is in `src/`
+now. The right fix is to re-deploy from this tree and re-run parity, at which
+point the number should move back toward the high end.
 
 ```bash
 npm install
@@ -32,7 +40,7 @@ python3 tools/parity.py recovered/worker-bundle.js dist/index.js
 ```
 
 `recovered/` keeps the original bundle and the split chunks. Do not edit them —
-they are the evidence that this tree matches production. Re-running
+they are the evidence that this tree matches *a* production artifact. Re-running
 `tools/reconstruct.py` regenerates `src/` from them and will discard your work.
 
 ### What did not survive, and what has been rebuilt
