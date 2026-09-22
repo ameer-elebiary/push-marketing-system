@@ -702,7 +702,13 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   const media = await loadPostMedia(c.env, post);
   const ready = await preparePost(c.env, post);
   const result = await publishToChannel(ready, resolved.conn, fetch, media);
-  if (!result.ok) return c.json({ error: "publish failed", detail: result.error }, 502);
+  // A permanent block is the caller's problem to fix (connect the channel), not
+  // an upstream failure, so it answers 409 rather than 502.
+  if (!result.ok) {
+    return result.permanent
+      ? c.json({ error: result.error, connect: post.platform }, 409)
+      : c.json({ error: "publish failed", detail: result.error }, 502);
+  }
   await markPublished(c.env.DB, accountId, id, nowMs());
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
     action: "post.published",

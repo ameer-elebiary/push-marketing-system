@@ -256,7 +256,7 @@ async function runScheduledPublish(env: Env) {
         });
         published++;
       } else {
-        await handlePublishFailure(env, post, res.error);
+        await handlePublishFailure(env, post, res.error, res.permanent);
       }
     } catch (e) {
       await handlePublishFailure(env, post, e);
@@ -264,14 +264,14 @@ async function runScheduledPublish(env: Env) {
   }
   return published;
 }
-async function handlePublishFailure(env: Env, post, rawError) {
+async function handlePublishFailure(env: Env, post, rawError, permanent = false) {
   try {
-    await recordAndAnnouncePublishFailure(env, post, rawError);
+    await recordAndAnnouncePublishFailure(env, post, rawError, permanent);
   } catch {
   }
 }
-async function recordAndAnnouncePublishFailure(env: Env, post, rawError) {
-  const outcome = await recordPublishFailure(env.DB, post, rawError, Date.now());
+async function recordAndAnnouncePublishFailure(env: Env, post, rawError, permanent = false) {
+  const outcome = await recordPublishFailure(env.DB, post, rawError, Date.now(), permanent);
   if (!outcome.applied) return;
   const meta = {
     platform: post.platform,

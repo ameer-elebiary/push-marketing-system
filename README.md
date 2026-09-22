@@ -268,12 +268,20 @@ sign-in — so it can be pressed on a live channel without anything appearing in
 it. Slack is the exception: an incoming webhook has no read endpoint, so it is
 reported as unverified rather than shown a tick it did not earn.
 
-Instagram, TikTok, LinkedIn, X and Facebook still fall through to:
+Instagram, TikTok, LinkedIn, X and Facebook have no connector — they need each
+platform's API approval, which is the remaining gap. They now **refuse** rather
+than pretend:
 
 ```js
-return { ok: true, externalId: `stub-${post.platform}-${post.id}` };
+{ ok: false, error: "instagram publishing is not available yet", permanent: true }
 ```
 
-They need each platform's API approval, which is the remaining gap. Everything
-upstream — strategy, generation, approval, scheduling, retry and failure
-handling — has always been real.
+They used to return `{ ok: true }` and a fake `stub-` id. The caller marked the
+post published and wrote "Published to instagram" into the append-only audit
+log with nothing sent — and the same held for any platform the account had
+simply not connected, including the ones that work. A `permanent` failure
+abandons on the first attempt instead of retrying five times over two days,
+since no amount of retrying creates a connector.
+
+Everything upstream — strategy, generation, approval, scheduling, retry and
+failure handling — has always been real.

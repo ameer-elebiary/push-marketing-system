@@ -64,17 +64,42 @@ export function hasConnector(platform) {
 }
 
 /**
- * Publish a post, or return a stub for a platform with no connector.
+ * Why this post cannot be published, or null if it can.
  *
- * The stub is the documented placeholder the settings page describes, and it
- * only applies when there is genuinely nothing connected. A connection that
- * exists but cannot be decrypted raises in resolveConnection instead, so a
- * rotated key can never be mistaken for "not connected" -- see
- * src/publish/resolve.ts.
+ * Separated out because "nothing was sent" has three causes and they need
+ * different words in front of a customer: the platform has no connector yet,
+ * the account never connected one, or the stored connection is for a different
+ * platform than the post.
+ */
+export function publishBlocker(post, decryptedCreds) {
+  if (!hasConnector(post.platform)) {
+    return `${post.platform} publishing is not available yet`;
+  }
+  if (!decryptedCreds) {
+    return `no ${post.platform} connection \u2014 connect one in Settings`;
+  }
+  if (decryptedCreds.platform !== post.platform) {
+    return `the stored connection is for ${decryptedCreds.platform}, not ${post.platform}`;
+  }
+  return null;
+}
+
+/**
+ * Publish a post, or say why it could not be.
+ *
+ * This used to answer an unpublishable post with `{ ok: true }` and a fake
+ * `stub-` id. The caller then marked the post published and wrote "Published
+ * to instagram" into the append-only audit log. Nothing had been sent. A
+ * customer scheduling a month of Instagram saw a queue of green ticks and an
+ * empty feed, and the same held for any platform they had simply not connected
+ * yet -- including the ones that do work.
+ *
+ * A blocked publish is `permanent`: retrying cannot fix a missing connector or
+ * a missing connection, so the scheduler abandons it on the first attempt
+ * instead of failing five times over two days.
  */
 export async function publishToChannel(post, decryptedCreds, fetchImpl = fetch, media = null) {
-  if (decryptedCreds && hasConnector(decryptedCreds.platform) && decryptedCreds.platform === post.platform) {
-    return CONNECTORS[post.platform](post, decryptedCreds.creds, fetchImpl, media);
-  }
-  return { ok: true, externalId: `stub-${post.platform}-${post.id}` };
+  const blocked = publishBlocker(post, decryptedCreds);
+  if (blocked) return { ok: false, error: blocked, permanent: true };
+  return CONNECTORS[post.platform](post, decryptedCreds.creds, fetchImpl, media);
 }

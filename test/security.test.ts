@@ -141,25 +141,29 @@ describe("publishToChannel", () => {
     expect(res).toEqual({ ok: false, error: "connection reset" });
   });
 
-  it("still stubs the platforms that need app review", async () => {
-    // Telegram, Discord, Slack and Bluesky publish for real now; these five
-    // need platform approval and still write the documented placeholder.
+  it("refuses the platforms that need app review, and never claims they sent", async () => {
+    // These have no connector. Answering `ok` here marked the post published
+    // and wrote "Published to instagram" into an append-only audit log while
+    // nothing left the building.
     for (const platform of ["instagram", "facebook", "linkedin", "x", "tiktok", "threads"]) {
       const res = await publishToChannel({ ...post, platform }, null, (async () => {
         throw new Error("must not be called");
       }) as any);
-      expect(res.ok, platform).toBe(true);
-      expect(res.externalId, platform).toBe(`stub-${platform}-p1`);
+      expect(res.ok, platform).toBe(false);
+      expect(res.permanent, platform).toBe(true);
+      expect(res.externalId, platform).toBeUndefined();
+      expect(res.error, platform).toMatch(/not available yet/);
     }
   });
 
-  it("stubs rather than mis-sending when a connection is for another platform", async () => {
+  it("refuses a platform with no connector even when credentials are supplied", async () => {
     const res = await publishToChannel(
       { ...post, platform: "instagram" },
       { platform: "instagram", creds: { botToken: "t", chatId: "c" } },
       (async () => { throw new Error("must not be called"); }) as any,
     );
-    expect(res.externalId).toBe("stub-instagram-p1");
+    expect(res.ok).toBe(false);
+    expect(res.externalId).toBeUndefined();
   });
 });
 

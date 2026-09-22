@@ -69,12 +69,13 @@ describe("resolveConnection", () => {
 });
 
 describe("an unreadable connection must not look like no connection", () => {
-  it("no connection stubs, which is the documented placeholder behaviour", async () => {
+  it("no connection fails permanently, and never as a publish", async () => {
     const post = { id: "p1", platform: "telegram", body: "hi" };
     const res = await publishToChannel(post, null, (async () => {
       throw new Error("must not be called");
     }) as never);
-    expect(res).toEqual({ ok: true, externalId: "stub-telegram-p1" });
+    expect(res.ok).toBe(false);
+    expect(res.permanent).toBe(true);
   });
 
   it("an unreadable one raises, so the caller cannot mark the post published", async () => {

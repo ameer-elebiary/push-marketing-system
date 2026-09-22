@@ -1,0 +1,93 @@
+import { describe, it, expect } from "vitest";
+import { publishBlocker, publishToChannel } from "../src/publish/connector";
+import { recordPublishFailure } from "../src/db/posts";
+import { MAX_PUBLISH_ATTEMPTS } from "../src/publish/failure";
+
+// The failure this file exists to prevent: a post reported as published when
+// nothing was sent. It used to happen two ways -- a platform with no connector,
+// and a platform the account never connected -- and both wrote a green tick
+// into an append-only audit log.
+
+const post = (over = {}) => ({ id: "p1", platform: "telegram", body: "hi", ...over });
+const never = (async () => { throw new Error("must not be called"); }) as never;
+
+describe("publishBlocker", () => {
+  it("names the platform that has no connector", () => {
+    expect(publishBlocker(post({ platform: "instagram" }), null))
+      .toMatch(/instagram publishing is not available yet/);
+  });
+
+  it("asks for a connection when the platform could publish but none is set up", () => {
+    expect(publishBlocker(post({ platform: "telegram" }), null))
+      .toMatch(/no telegram connection/);
+  });
+
+  it("catches a connection stored against a different platform", () => {
+    const creds = { platform: "discord", creds: {} };
+    expect(publishBlocker(post({ platform: "telegram" }), creds))
+      .toMatch(/connection is for discord, not telegram/);
+  });
+
+  it("passes a platform that can publish and is connected", () => {
+    expect(publishBlocker(post(), { platform: "telegram", creds: {} })).toBeNull();
+  });
+});
+
+describe("a blocked publish", () => {
+  it("never returns an externalId, so nothing can be recorded as sent", async () => {
+    for (const platform of ["instagram", "telegram"]) {
+      const res = await publishToChannel(post({ platform }), null, never);
+      expect(res.ok, platform).toBe(false);
+      expect(res.externalId, platform).toBeUndefined();
+    }
+  });
+
+  it("does not call out to the network", async () => {
+    // `never` throws if touched. A blocked publish must decide locally.
+    await expect(publishToChannel(post({ platform: "instagram" }), null, never))
+      .resolves.toMatchObject({ ok: false });
+  });
+});
+
+// A fake D1 that reports one row changed and remembers the SQL it ran.
+function fakeDb() {
+  const runs: { sql: string; args: any[] }[] = [];
+  return {
+    runs,
+    prepare(sql: string) {
+      return {
+        bind(...args: any[]) {
+          return { async run() { runs.push({ sql, args }); return { meta: { changes: 1 } }; } };
+        },
+      };
+    },
+  } as any;
+}
+
+describe("recordPublishFailure", () => {
+  it("retries an ordinary failure", async () => {
+    const db = fakeDb();
+    const out = await recordPublishFailure(db, post(), new Error("chat not found"), 1000);
+    expect(out.abandoned).toBe(false);
+    expect(out.attempts).toBe(1);
+    expect(out.nextAttemptAt).toBeGreaterThan(1000);
+  });
+
+  it("abandons a permanent failure on the first attempt", async () => {
+    // Retrying cannot conjure a connector or a connection. Five attempts over
+    // two days only delays the notification that says so.
+    const db = fakeDb();
+    const out = await recordPublishFailure(db, post(), new Error("not available yet"), 1000, true);
+    expect(out.abandoned).toBe(true);
+    expect(out.attempts).toBe(1);
+    expect(out.attempts).toBeLessThan(MAX_PUBLISH_ATTEMPTS);
+    expect(out.nextAttemptAt).toBeNull();
+    expect(db.runs[0].sql).toContain("status = 'failed'");
+  });
+
+  it("marks the post failed, never published", async () => {
+    const db = fakeDb();
+    await recordPublishFailure(db, post(), new Error("x"), 1000, true);
+    expect(db.runs[0].sql).not.toContain("published");
+  });
+});

@@ -112,10 +112,13 @@ export async function listDuePosts(db, nowMs2) {
 export async function markPublishedById(db, postId, whenMs) {
   await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', ${CLEAR_PUBLISH_FAILURE} WHERE id = ?`).bind(whenMs, postId).run();
 }
-export async function recordPublishFailure(db, post, rawError, nowMs2) {
+export async function recordPublishFailure(db, post, rawError, nowMs2, permanent = false) {
   const attempts = (post.publish_attempts ?? 0) + 1;
   const error = sanitizeError(rawError);
-  const abandoned = shouldAbandon(attempts);
+  // A missing connector or a missing connection will still be missing in six
+  // hours, so a permanent failure abandons on the first attempt rather than
+  // burning the retry budget and delaying the notification that says so.
+  const abandoned = permanent || shouldAbandon(attempts);
   const nextAttemptAt = abandoned ? null : nowMs2 + backoffMs(attempts);
   const res = abandoned ? await db.prepare(
     "UPDATE posts SET status = 'failed', publish_attempts = ?, publish_last_error = ?, publish_next_attempt_at = NULL, publish_failed_at = ? WHERE id = ? AND status = 'scheduled'"

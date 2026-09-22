@@ -23,11 +23,13 @@ describe("the connector registry", () => {
     }
   });
 
-  it("stubs when nothing is connected", async () => {
+  it("refuses, rather than reporting success, when nothing is connected", async () => {
     const res = await publishToChannel(post({ platform: "discord" }), null, (async () => {
       throw new Error("must not be called");
     }) as never);
-    expect(res).toEqual({ ok: true, externalId: "stub-discord-p1" });
+    expect(res.ok).toBe(false);
+    expect(res.permanent).toBe(true);
+    expect(res.error).toMatch(/no discord connection/);
   });
 
   it("does not send through a connection belonging to another platform", async () => {
@@ -36,7 +38,8 @@ describe("the connector registry", () => {
       { platform: "discord", creds: { webhookUrl: "https://discord.com/api/webhooks/1/x" } },
       (async () => { throw new Error("must not be called"); }) as never,
     );
-    expect(res.externalId).toBe("stub-slack-p1");
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/connection is for discord, not slack/);
   });
 });
 
