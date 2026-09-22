@@ -65,6 +65,11 @@ async function persist(db, row) {
   await db.prepare(
     "INSERT INTO error_log (id,source,message,stack,account_id,severity,created_at) VALUES (?,?,?,?,?,?,?)"
   ).bind(crypto.randomUUID(), row.source, row.message, row.stack, row.accountId, row.severity, row.at).run();
+  // error_log is capped, not append-only: every insert prunes to the newest 500
+  // rows. That is deliberate — errors are operational signals, not a compliance
+  // record — so a long-running tenant does not fill the table with noise. The
+  // compliance-grade trail is audit_log (src/db/audit.ts), which has migration
+  // 0018 triggers blocking UPDATE/DELETE and is retained past account deletion.
   await db.prepare(
     "DELETE FROM error_log WHERE seq NOT IN (SELECT seq FROM error_log ORDER BY seq DESC LIMIT ?)"
   ).bind(ERROR_LOG_CAP).run();

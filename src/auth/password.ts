@@ -1,6 +1,6 @@
 // src/auth/password.ts
 var ITER = 1e5;
-export var MIN_PASSWORD_LENGTH = 6;
+export var MIN_PASSWORD_LENGTH = 8;
 function toB64(buf) {
   return btoa(String.fromCharCode(...new Uint8Array(buf)));
 }

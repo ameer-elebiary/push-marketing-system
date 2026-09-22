@@ -8,7 +8,7 @@ function timingSafeEqual2(a, b) {
 export function checkOperator(c): { ok: boolean; status?: 401 | 503 } {
   const expected = c.env.OPERATOR_KEY;
   if (!expected) return { ok: false, status: 503 };
-  const provided = c.req.header("x-operator-key") ?? c.req.query("key") ?? "";
+  const provided = c.req.header("x-operator-key") ?? "";
   if (!timingSafeEqual2(provided, expected)) return { ok: false, status: 401 };
   return { ok: true };
 }

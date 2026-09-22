@@ -1,6 +1,6 @@
 import { DESIGN_CSS } from "./design";
 
-type HqPageProps = { hasKey?: any; keyValue?: any };
+type HqPageProps = { hasKey: boolean; keyValue: string };
 
 // src/ui/hq.tsx
 var HQ_CSS = `
@@ -55,7 +55,7 @@ font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
 `;
 var HQ_JS = `
 (function(){
-  var KEY=document.body.getAttribute('data-key')||'';
+  var KEY = sessionStorage.getItem('hqKey') || '';
   function money(cents){ if(cents==null||isNaN(cents)) return '\u2014'; return '$'+(cents/100).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0}); }
   function pct(v){ if(v==null||isNaN(v)) return '\u2014'; return (Math.round(v*10)/10)+'%'; }
   function num(v){ if(v==null||isNaN(v)) return '\u2014'; return Number(v).toLocaleString(); }
@@ -159,14 +159,14 @@ var HQ_JS = `
     }
   }
   function loadHealth(){
-    fetch('/api/hq/health?key='+encodeURIComponent(KEY),{cache:'no-store'})
+    fetch('/api/hq/health',{headers:{'x-operator-key':KEY},cache:'no-store'})
       .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
       .then(renderHealth)
       .catch(function(){ /* the main panel already shows the reconnect state */ });
   }
 
   function load(){
-    fetch('/api/hq?key='+encodeURIComponent(KEY),{cache:'no-store'})
+    fetch('/api/hq',{headers:{'x-operator-key':KEY},cache:'no-store'})
       .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
       .then(render)
       .catch(function(){ fresh(false); setText('updated','reconnecting\u2026'); });
@@ -183,7 +183,10 @@ var GATE_JS = `
   f.addEventListener('submit', function(e){
     e.preventDefault();
     var k=document.getElementById('k').value.trim();
-    if(k) location.href='/hq?key='+encodeURIComponent(k);
+    if(k) {
+      sessionStorage.setItem('hqKey', k);
+      location.href='/hq';
+    }
   });
 })();
 `;
@@ -330,5 +333,5 @@ export var HqPage = ({ hasKey, keyValue }: HqPageProps) => <html lang="en">
     <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
     <style dangerouslySetInnerHTML={{ __html: HQ_CSS }} />
   </head>
-  <body data-key={hasKey ? String(keyValue) : void 0}>{hasKey ? <Dashboard2 /> : <KeyGate />}</body>
+  <body data-key={void 0}>{hasKey ? <Dashboard2 /> : <KeyGate />}</body>
 </html>;

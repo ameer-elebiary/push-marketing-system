@@ -294,7 +294,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
               <label for="su-email">Email</label>
               <input id="su-email" type="email" name="email" required />
               <label for="su-password">Password</label>
-              <input id="su-password" type="password" name="password" required minlength={6} />
+              <input id="su-password" type="password" name="password" required minlength={8} />
               <button type="submit" class="btn btn-lg btn-accent submit">Create account</button>
             </form>
             <p class="lp-toggle" style="margin-top:10px;color:var(--ink-3)">
@@ -1693,6 +1693,23 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         </table>
       </div>
     </Panel>
+    <Panel title="By campaign" sub="How each campaign is doing against what you recorded for its posts \\u2014 spend, revenue, and ROI. Campaigns with no recorded posts yet sit at the bottom.">
+      <div class="pm-scroll">
+        <table class="pm-tbl">
+          <thead>
+            <tr>
+              <th>Campaign</th>
+              <th class="num">Posts</th>
+              <th class="num">Spend</th>
+              <th class="num">Revenue</th>
+              <th class="num">ROI %</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody id="byCampaignBody"><SkeletonRows cols={6} rows={3} /></tbody>
+        </table>
+      </div>
+    </Panel>
     <section class="pm-panel">
       <div class="pm-hd">
         <div style="flex:1;min-width:180px">
@@ -1854,6 +1871,21 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           +'<td class="num">'+roasFmt(p.roas)+'</td></tr>'
         ).join('');
       }
+      async function loadByCampaign(){
+        const body=document.getElementById('byCampaignBody');
+        const r=await fetch('/api/metrics/by-campaign');
+        if(!r.ok){ body.innerHTML='<tr><td colspan="6" class="muted">Could not load campaign results.</td></tr>'; return; }
+        const {campaigns}=await r.json();
+        if(!campaigns.length){ body.innerHTML='<tr><td colspan="6" class="muted">No campaigns yet \\u2014 create one in the Studio.</td></tr>'; return; }
+        body.innerHTML=campaigns.map(c=>
+          '<tr><td>'+esc(c.name)+(c.goal?' <span class="pill">'+esc(c.goal)+'</span>':'')+'</td>'
+          +'<td class="num">'+c.posts+'</td>'
+          +'<td class="num">'+money(c.spend_cents)+'</td>'
+          +'<td class="num">'+money(c.revenue_cents)+'</td>'
+          +'<td class="num">'+pct(c.roi_pct)+'</td>'
+          +'<td><button type="button" class="btn btn-sm" data-cid="'+esc(c.id)+'">View</button></td>'
+        ).join('');
+      }
       // The trend, hand-drawn from the same series roi.ts buckets. sparkPath/sparkArea
       // and esc() are the shared helpers from src/ui/design.tsx. The SVG is built from
       // COMPUTED NUMBERS (path coordinates, the endpoint rect) \u2014 nothing user-controlled
@@ -1906,7 +1938,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         box.innerHTML=svg+key;
       }
       const _record=record;
-      record=async function(id){ await _record(id); await loadByPost(); await loadByPlatform(); await loadTrend(); };
+      record=async function(id){ await _record(id); await loadByPost(); await loadByPlatform(); await loadByCampaign(); await loadTrend(); };
       var fmtN = n => Number(n||0).toLocaleString('en-US');
       async function loadAudienceBrand(){
         try{ const r=await fetch('/api/brand'); if(!r.ok) return; const {brand}=await r.json();
@@ -1944,7 +1976,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         document.getElementById('audFollowers').value='';
         await loadAudience();
       }
-      loadSummary(); loadPosts(); loadByPost(); loadByPlatform(); loadTrend(); loadAudienceBrand(); loadAudience();
+      loadSummary(); loadPosts(); loadByPost(); loadByPlatform(); loadByCampaign(); loadTrend(); loadAudienceBrand(); loadAudience();
     ` }} />
 </Layout>;
 export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/calendar" />}>
@@ -2231,12 +2263,12 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
     </div>
     <div class="card">
       <h2>Change password</h2>
-      <p style="margin-top:0;color:var(--ink-3)">Enter your current password, then a new one (at least 6 characters).</p>
+      <p style="margin-top:0;color:var(--ink-3)">Enter your current password, then a new one (at least 8 characters).</p>
       <form onsubmit="return changePw(this)">
         <label>Current password</label>
         <input type="password" name="oldPassword" required />
         <label>New password</label>
-        <input type="password" name="newPassword" required minlength={6} />
+        <input type="password" name="newPassword" required minlength={8} />
         <button type="submit" id="pwBtn">Update password</button>
       </form>
     </div>
@@ -3021,7 +3053,7 @@ export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
       <p class="pm-sub" style="margin-bottom:16px">Choose a password to accept your invite.</p>
       <form onsubmit="return accept(this)">
         <label for="join-password">Password</label>
-        <input id="join-password" type="password" name="password" required minlength={6} placeholder="at least 6 characters" />
+        <input id="join-password" type="password" name="password" required minlength={8} placeholder="at least 8 characters" />
         <button type="submit" class="btn btn-lg btn-accent" id="joinBtn" style="width:100%;margin-top:12px">Join</button>
       </form>
     </div>
@@ -3130,9 +3162,9 @@ export var Reset = () => <Layout title={`Set a new password \u2014 ${PRODUCT_NAM
       <p class="pm-sub" style="margin-bottom:16px">Choose a new password for your account.</p>
       <form onsubmit="return submitReset(this)">
         <label for="rs-password">New password</label>
-        <input id="rs-password" type="password" name="password" required minlength={6} placeholder="at least 6 characters" />
+        <input id="rs-password" type="password" name="password" required minlength={8} placeholder="at least 8 characters" />
         <label for="rs-confirm">Confirm password</label>
-        <input id="rs-confirm" type="password" name="confirm" required minlength={6} placeholder="re-enter it" />
+        <input id="rs-confirm" type="password" name="confirm" required minlength={8} placeholder="re-enter it" />
         <p id="rsErr" class="pm-note" aria-live="polite" style="color:var(--bad);display:none;margin-top:8px" />
         <button type="submit" class="btn btn-lg btn-accent" id="rsBtn" style="width:100%;margin-top:12px">Set new password</button>
       </form>
@@ -3162,7 +3194,7 @@ export var Reset = () => <Layout title={`Set a new password \u2014 ${PRODUCT_NAM
         var fd=new FormData(f); var password=fd.get('password'), confirm=fd.get('confirm');
         // Client-side courtesy checks that mirror signup's rule (MIN_PASSWORD_LENGTH=6);
         // the server is the real gate and re-checks both.
-        if(String(password).length<6){ err.textContent='Password must be at least 6 characters.'; err.style.display='block'; return false; }
+        if(String(password).length<6){ err.textContent='Password must be at least 8 characters.'; err.style.display='block'; return false; }
         if(password!==confirm){ err.textContent='Those passwords do not match.'; err.style.display='block'; return false; }
         var btn=document.getElementById('rsBtn'); var label=btn.textContent;
         btn.disabled=true; btn.textContent='Saving\u2026';

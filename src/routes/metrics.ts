@@ -6,6 +6,7 @@ import { listAudience, recordFollowers } from "../db/audience";
 import { getBrandForAccount, resolveActiveBrand } from "../db/brands";
 import { listMetrics, recordMetric } from "../db/metrics";
 import { getPost, listPosts } from "../db/posts";
+import { listCampaigns } from "../db/campaigns";
 import { audienceByPlatform } from "../measure/audience";
 import { TREND_DEFAULT_DAYS, TREND_MAX_DAYS, bucketByDay, summarize, summarizeByGroup, summarizeByPost } from "../measure/roi";
 import { snippet } from "../notify/workflow";
@@ -78,4 +79,36 @@ metricsRoutes.post("/:postId", requireRole("editor"), async (c) => {
   const body = await c.req.json();
   await recordMetric(c.env.DB, accountId, postId, body);
   return c.json({ ok: true });
+});
+
+metricsRoutes.get("/by-campaign", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const campaigns = await listCampaigns(c.env.DB, accountId);
+  const metrics = await listMetrics(c.env.DB, accountId);
+  const posts = await listPosts(c.env.DB, accountId);
+  // Metrics are a time series, many rows per post. summarizeByPost folds them;
+  // a Map keyed straight off the rows kept only the last row and undercounted.
+  const metricsByPost = new Map(summarizeByPost(metrics).map((r) => [r.post_id, r]));
+  const rows = campaigns
+    .map((c) => {
+      const cposts = (posts as Post[]).filter((p) => p.campaign_id === c.id);
+      const spent = cposts.reduce((s, p) => s + (metricsByPost.get(p.id)?.spend_cents ?? 0), 0);
+      const earned = cposts.reduce((s, p) => s + (metricsByPost.get(p.id)?.revenue_cents ?? 0), 0);
+      const roi = spent > 0 ? (earned - spent) / spent * 100 : null;
+      return {
+        id: c.id,
+        name: c.name,
+        goal: c.goal,
+        budget_cents: c.budget_cents,
+        starts_at: c.starts_at,
+        ends_at: c.ends_at,
+        posts: cposts.length,
+        spend_cents: spent,
+        revenue_cents: earned,
+        roi_pct: roi,
+      };
+    })
+    .filter((r) => r.posts > 0 || r.budget_cents > 0)
+    .sort((a, b) => b.revenue_cents - a.revenue_cents);
+  return c.json({ campaigns: rows });
 });

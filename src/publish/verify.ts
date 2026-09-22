@@ -95,8 +95,10 @@ function verifySlack(creds): VerifyResult {
   };
 }
 
-/** Platforms with a check. */
-export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky", "mastodon"];
+/** Platforms with a check (Telegram, Discord, Slack, Bluesky, Mastodon, and
+ * Scroll). The first five are real connectors; Scroll is verified by reading
+ * its ingest root, not by posting anything. */
+export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky", "mastodon", "scroll"];
 
 export async function verifyConnection(platform, creds, fetchImpl = fetch): Promise<VerifyResult> {
   try {
@@ -105,8 +107,29 @@ export async function verifyConnection(platform, creds, fetchImpl = fetch): Prom
     if (platform === "bluesky") return await verifyBluesky(creds, fetchImpl);
     if (platform === "mastodon") return await verifyMastodon(creds, fetchImpl);
     if (platform === "slack") return verifySlack(creds);
+    if (platform === "scroll") return await verifyScroll(creds, fetchImpl);
     return { ok: false, error: `no check available for ${platform}` };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "check failed");
   }
+}
+
+async function verifyScroll(creds, fetchImpl) {
+  const url = typeof creds?.ingestUrl === "string" ? creds.ingestUrl.trim() : "";
+  if (!url) return fail("ingest URL is required to check Scroll");
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return fail("ingest URL must be http or https");
+  } catch {
+    return fail("ingest URL is not a valid URL");
+  }
+  if (!creds?.ingestKey) return fail("ingest key is required to check Scroll");
+  const res = await fetchImpl(url, { method: "GET", headers: { "user-agent": "PUSH-Marketing-System-Verify/1.0" } });
+  if (!res.ok) return fail(`scroll ingest returned ${res.status}`);
+  let data: any = null;
+  try { data = await res.json(); } catch { data = null; }
+  if (!data || typeof data !== "object") return ok("scroll ingest is reachable");
+  if (data.paused === true) return { ok: false, error: "scroll ingest reports it is paused" };
+  if (data.ok === false && typeof data.error === "string") return fail(data.error.slice(0, 200));
+  return ok("scroll ingest is reachable");
 }

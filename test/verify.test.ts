@@ -9,7 +9,7 @@ const json = (status: number, body: any) =>
 
 describe("verifyConnection", () => {
   it("covers every platform with a connector", () => {
-    expect(VERIFIABLE.sort()).toEqual(["bluesky", "discord", "mastodon", "slack", "telegram"]);
+    expect(VERIFIABLE.sort()).toEqual(["bluesky", "discord", "mastodon", "scroll", "slack", "telegram"]);
   });
 
   it("refuses a platform it has no check for", async () => {

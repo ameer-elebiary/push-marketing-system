@@ -232,8 +232,7 @@ app.get("/api/hq/health", async (c) => {
   return c.json(await systemHealth(c.env, Date.now()));
 });
 app.get("/hq", (c) => {
-  const key = c.req.query("key");
-  return c.html(<HqPage hasKey={!!key} keyValue={key ?? ""} />);
+  return c.html(<HqPage hasKey={false} keyValue="" />);
 });
 async function runScheduledPublish(env: Env) {
   const due = await listDuePosts(env.DB, Date.now());
