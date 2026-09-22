@@ -231,9 +231,7 @@ app.get("/api/hq/health", async (c) => {
   if (!gate.ok) return c.json({ error: gate.status === 503 ? "operator dashboard not configured" : "unauthorized" }, gate.status);
   return c.json(await systemHealth(c.env, Date.now()));
 });
-app.get("/hq", (c) => {
-  return c.html(<HqPage hasKey={false} keyValue="" />);
-});
+app.get("/hq", (c) => c.html(<HqPage />));
 async function runScheduledPublish(env: Env) {
   const due = await listDuePosts(env.DB, Date.now());
   let published = 0;

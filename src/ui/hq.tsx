@@ -1,6 +1,5 @@
 import { DESIGN_CSS } from "./design";
 
-type HqPageProps = { hasKey: boolean; keyValue: string };
 
 // src/ui/hq.tsx
 var HQ_CSS = `
@@ -56,6 +55,11 @@ font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
 var HQ_JS = `
 (function(){
   var KEY = sessionStorage.getItem('hqKey') || '';
+  // The dashboard ships on every render and is revealed client-side, because
+  // the key lives in sessionStorage and the server never sees it. Without one
+  // there is nothing to poll for.
+  if(!KEY) return;
+  function forget(){ sessionStorage.removeItem('hqKey'); location.reload(); }
   function money(cents){ if(cents==null||isNaN(cents)) return '\u2014'; return '$'+(cents/100).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0}); }
   function pct(v){ if(v==null||isNaN(v)) return '\u2014'; return (Math.round(v*10)/10)+'%'; }
   function num(v){ if(v==null||isNaN(v)) return '\u2014'; return Number(v).toLocaleString(); }
@@ -167,7 +171,13 @@ var HQ_JS = `
 
   function load(){
     fetch('/api/hq',{headers:{'x-operator-key':KEY},cache:'no-store'})
-      .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
+      .then(function(r){
+        // A rejected key is not a transient outage; sitting on "reconnecting"
+        // forever would hide the one thing the operator can act on.
+        if(r.status===401||r.status===403){ forget(); throw new Error('rejected'); }
+        if(!r.ok) throw new Error('http '+r.status);
+        return r.json();
+      })
       .then(render)
       .catch(function(){ fresh(false); setText('updated','reconnecting\u2026'); });
     loadHealth();
@@ -190,7 +200,7 @@ var GATE_JS = `
   });
 })();
 `;
-var KeyGate = () => <div class="pm-wrap">
+var KeyGate = () => <div class="pm-wrap" id="hqGate" hidden>
   <section class="pm-panel hq-gate">
     <span class="pm-eyebrow">PUSH HQ</span>
     <h1>Operator access</h1>
@@ -203,7 +213,7 @@ var KeyGate = () => <div class="pm-wrap">
   </section>
   <script dangerouslySetInnerHTML={{ __html: GATE_JS }} />
 </div>;
-var Dashboard2 = () => <div class="pm-wrap">
+var Dashboard2 = () => <div class="pm-wrap" id="hqDash" hidden>
   <header class="hq-top">
     <div>
       <span class="pm-eyebrow">{"PUSH HQ \u2014 cross-product operator dashboard"}</span>
@@ -323,7 +333,29 @@ var Dashboard2 = () => <div class="pm-wrap">
   </div>
   <script dangerouslySetInnerHTML={{ __html: HQ_JS }} />
 </div>;
-export var HqPage = ({ hasKey, keyValue }: HqPageProps) => <html lang="en">
+var BOOT_JS = `
+(function(){
+  var has = !!sessionStorage.getItem('hqKey');
+  var g=document.getElementById('hqGate'), d=document.getElementById('hqDash');
+  if(g) g.hidden = has;
+  if(d) d.hidden = !has;
+})();
+`;
+
+/**
+ * The operator console.
+ *
+ * Both views are rendered and one is revealed on load. /hq used to be handed
+ * hasKey={false} unconditionally, so it always drew the gate -- and the gate
+ * saved the key to sessionStorage and reloaded to /hq, which drew the gate
+ * again. The dashboard could not be reached at all, while the endpoints behind
+ * it worked the whole time.
+ *
+ * The key stays in sessionStorage and rides on the x-operator-key header, so
+ * the server cannot make this decision: it never sees the key on a page load,
+ * and it must not, or it would land in a request log.
+ */
+export var HqPage = () => <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -333,5 +365,9 @@ export var HqPage = ({ hasKey, keyValue }: HqPageProps) => <html lang="en">
     <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
     <style dangerouslySetInnerHTML={{ __html: HQ_CSS }} />
   </head>
-  <body data-key={void 0}>{hasKey ? <Dashboard2 /> : <KeyGate />}</body>
+  <body>
+    <KeyGate />
+    <Dashboard2 />
+    <script dangerouslySetInnerHTML={{ __html: BOOT_JS }} />
+  </body>
 </html>;
