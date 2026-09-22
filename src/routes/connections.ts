@@ -20,8 +20,8 @@ connectionRoutes.use("*", requireAuth);
  * Platforms a customer can connect today. Every one of these is free and needs
  * no app review -- a bot token, a webhook URL, or an app password from the
  * account's own settings. Instagram, TikTok, LinkedIn, X and Facebook are
- * absent because they need platform approval, and publishing to them still
- * writes the documented placeholder.
+ * absent because they need platform approval. A post to one of them is
+ * refused at schedule time rather than published.
  */
 var SUPPORTED = ["telegram", "discord", "slack", "bluesky", "mastodon", "scroll"];
 function isHttpUrl(v) {

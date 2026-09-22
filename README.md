@@ -127,10 +127,10 @@ AES-GCM handling. Everything runs in plain Node -- anything needing D1 or R2 is 
 the call boundary, which is why the suite finishes in about a second.
 
 Two of them are written to fail one day, on purpose. The connector test pins
-that every platform except Telegram still returns `stub-<platform>-<id>`, so a
-real connector cannot land silently. The ROI tests pin that a rate with a zero
-denominator is `null` rather than `0` -- reporting 0% ROI on a post with no
-spend would claim a measurement nobody made.
+the exact set of platforms that publish, so a new connector cannot land
+silently. The ROI tests pin that a rate with a zero denominator is `null`
+rather than `0` -- reporting 0% ROI on a post with no spend would claim a
+measurement nobody made.
 
 ### Verifying a UI change
 

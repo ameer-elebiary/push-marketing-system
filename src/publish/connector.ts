@@ -45,7 +45,7 @@ async function telegramPublish(creds, text, fetchImpl = fetch, media = null) {
  * token, a Discord or Slack incoming webhook URL, a Bluesky app password, a
  * Mastodon access token from the customer's own instance. The
  * platforms that DO need review -- Instagram, TikTok, LinkedIn, X, Facebook --
- * are deliberately absent and still fall through to the stub below.
+ * are deliberately absent, and a post to one of them is refused.
  */
 const CONNECTORS = {
   telegram: (post, creds, fetchImpl, media) => telegramPublish(creds, post.body, fetchImpl, media),

@@ -2,6 +2,8 @@ import { Mark, PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav 
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 import { PRODUCT_NAME } from "../brand/identity";
+import { GENERATABLE_PLATFORMS } from "../publish/limits";
+import { IMPLEMENTED_PLATFORMS } from "../publish/connector";
 
 type MarketingNavProps = { home?: any };
 
@@ -19,6 +21,22 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
     </div>
   </div>
 </nav>;
+/**
+ * The platform options, in one place, labelled with what they actually do.
+ *
+ * The two selects were hand-typed and disagreed with each other and with the
+ * server: one offered three platforms, none of which can publish; the other
+ * listed mastodon twice. Saying "draft only" on the face of the option is the
+ * honest version of what the settings page used to bury in a paragraph.
+ */
+var PlatformOptions = ({ plain }: { plain?: any }) => <>
+  {GENERATABLE_PLATFORMS.map((p) => (
+    <option value={p}>
+      {plain || IMPLEMENTED_PLATFORMS.includes(p) ? p : `${p} \u2014 draft only`}
+    </option>
+  ))}
+</>;
+
 export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing department, as software`} description={`Fire the agency. ${PRODUCT_NAME} runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand.`} wide chrome={<MarketingNav />}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
@@ -555,9 +573,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
               <div style="flex:1;min-width:150px">
                 <label>Platform</label>
                 <select name="platform">
-                  <option>instagram</option>
-                  <option>linkedin</option>
-                  <option>tiktok</option>
+                  <PlatformOptions />
                 </select>
               </div>
               <div style="flex:2;min-width:200px">
@@ -609,18 +625,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             <div>
               <label>Platform</label>
               <select id="recPlatform" style="width:auto;margin:0">
-                <option value="instagram">instagram</option>
-                <option value="linkedin">linkedin</option>
-                <option value="tiktok">tiktok</option>
-                <option value="facebook">facebook</option>
-                <option value="x">x</option>
-                <option value="threads">threads</option>
-                <option value="telegram">telegram</option>
-                <option value="discord">discord</option>
-                <option value="slack">slack</option>
-                <option value="bluesky">bluesky</option>
-                <option value="mastodon">mastodon</option>
-            <option value="mastodon">mastodon</option>
+                <PlatformOptions />
               </select>
             </div>
             <div style="flex:1;min-width:170px">
@@ -714,17 +719,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           <label>Platform</label>
           <select id="fltPlatform" onchange="render()" style="width:auto;margin:0">
             <option value="all">all platforms</option>
-            <option value="instagram">instagram</option>
-            <option value="linkedin">linkedin</option>
-            <option value="tiktok">tiktok</option>
-            <option value="facebook">facebook</option>
-            <option value="x">x</option>
-            <option value="threads">threads</option>
-            <option value="telegram">telegram</option>
-            <option value="discord">discord</option>
-            <option value="slack">slack</option>
-            <option value="bluesky">bluesky</option>
-            <option value="mastodon">mastodon</option>
+            <PlatformOptions plain />
           </select>
         </div>
         <div style="flex:1;min-width:160px">
@@ -1729,17 +1724,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         <div>
           <label>Platform</label>
           <select id="audPlatform" style="width:auto;margin:0">
-            <option value="instagram">instagram</option>
-            <option value="linkedin">linkedin</option>
-            <option value="tiktok">tiktok</option>
-            <option value="facebook">facebook</option>
-            <option value="x">x</option>
-            <option value="threads">threads</option>
-            <option value="telegram">telegram</option>
-            <option value="discord">discord</option>
-            <option value="slack">slack</option>
-            <option value="bluesky">bluesky</option>
-            <option value="mastodon">mastodon</option>
+            <PlatformOptions plain />
           </select>
         </div>
         <div>
@@ -2386,11 +2371,11 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p class="pm-note" id="utmMsg" aria-live="polite" style="margin:8px 0 0"></p>
     </div>
   </Section>
-  <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Until something is connected, publishing writes a placeholder instead of a post.">
+  <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Scheduling to a channel you have not connected is refused, not quietly dropped.">
     <div class="card">
       <h2>Connected channels</h2>
       <p style="margin-top:0;color:var(--ink-3)">
-        {"Connect a channel and publishing sends the real thing. Telegram, Discord, Slack and Bluesky are all free and need no approval \u2014 you can be live today. Instagram, TikTok, LinkedIn, X and Facebook are still placeholders; they need each platform's API approval."}
+        {"Telegram, Discord, Slack, Bluesky and Mastodon are free and need no approval \u2014 you can be live today. Instagram, TikTok, LinkedIn, X and Facebook cannot publish yet; they need each platform's API approval. You can still write and plan for them, but a post to one will not send, and nothing will tell you it did."}
       </p>
       <div id="connList"><Skeleton rows={2} /></div>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">

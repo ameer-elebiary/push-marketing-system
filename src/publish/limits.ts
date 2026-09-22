@@ -93,6 +93,17 @@ export function limitGuidance(platform: string): string | null {
   return PLATFORM_LIMITS[platform]?.guidance ?? null;
 }
 
+/**
+ * Every platform the product can write for.
+ *
+ * Generation used to carry its own hand-typed list, twice, and that list had
+ * drifted to the exact inverse of reality: it allowed the five platforms with
+ * no connector and rejected four of the five that publish. Someone who
+ * connected Bluesky could not generate a Bluesky post. Keyed off the limits
+ * table so a platform cannot be writable without a known length.
+ */
+export const GENERATABLE_PLATFORMS = Object.keys(PLATFORM_LIMITS);
+
 /** What the composer needs to render a live counter. */
 export function limitsForClient() {
   const out: Record<string, { max: number; withImage: number | null; unit: string }> = {};

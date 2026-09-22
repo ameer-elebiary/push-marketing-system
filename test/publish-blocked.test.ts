@@ -91,3 +91,45 @@ describe("recordPublishFailure", () => {
     expect(db.runs[0].sql).not.toContain("published");
   });
 });
+
+// checkSchedulable is the gate the schedule route calls. It must refuse before
+// a post is queued, rather than letting the cron discover it days later.
+describe("checkSchedulable", () => {
+  const schedEnv = (conn: any = null) => ({
+    CREDENTIALS_KEY: "",
+    DB: {
+      prepare(sql: string) {
+        const stmt: any = {
+          bind: () => stmt,
+          async first() {
+            if (sql.includes("FROM settings")) return { utm_enabled: 0, utm_medium: "social" };
+            if (sql.includes("connections")) return conn;
+            return null;
+          },
+          async all() { return { results: [] }; },
+        };
+        return stmt;
+      },
+    },
+  }) as never;
+
+  const p = (over = {}) => ({
+    id: "p1", account_id: "a1", platform: "bluesky", body: "short",
+    image_key: null, campaign_id: null, ...over,
+  });
+
+  it("refuses a channel the account has not connected", async () => {
+    const { checkSchedulable } = await import("../src/publish/publishable");
+    const res = await checkSchedulable(schedEnv(), p());
+    expect(res.ok).toBe(false);
+    expect(res.blocked).toBe(true);
+    expect(res.error).toMatch(/no bluesky connection/);
+  });
+
+  it("refuses a platform that has no connector at all", async () => {
+    const { checkSchedulable } = await import("../src/publish/publishable");
+    const res = await checkSchedulable(schedEnv(), p({ platform: "instagram" }));
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/not available yet/);
+  });
+});

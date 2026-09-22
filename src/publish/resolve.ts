@@ -7,10 +7,11 @@ import { getConnection } from "../db/connections";
  * Thrown when a connection row exists but its credentials cannot be read.
  *
  * This has to be distinguishable from "no connection configured". Both used to
- * return null, and publishToChannel answers a null connection with a stub
- * success -- so a rotated CREDENTIALS_KEY or a corrupted ciphertext marked the
- * post published without anything being sent. An account that had genuinely
- * connected Telegram would watch its queue drain into nothing.
+ * return null, and a null connection was answered with a fake success -- so a
+ * rotated CREDENTIALS_KEY or a corrupted ciphertext marked the post published
+ * without anything being sent. A null connection is now refused outright, but
+ * the two still must not be conflated: "reconnect Telegram" is the wrong thing
+ * to tell someone whose Telegram connection is intact and whose key moved.
  */
 export class ConnectionUnreadableError extends Error {
   constructor(platform) {

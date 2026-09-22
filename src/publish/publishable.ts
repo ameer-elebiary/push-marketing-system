@@ -1,6 +1,8 @@
 import type { Env } from "../types";
 import { countForPlatform, limitFor } from "./limits";
 import { preparePost } from "./prepare";
+import { publishBlocker } from "./connector";
+import { resolveConnection } from "./resolve";
 
 /**
  * Would this post survive being published, as written?
@@ -14,7 +16,18 @@ import { preparePost } from "./prepare";
  * than a client-side estimate of it, so there is one implementation of what
  * "too long" means.
  */
-export async function checkPublishable(env: Env, post) {
+export interface PublishCheck {
+  ok: boolean;
+  /** Why not, in words a customer can act on. */
+  error?: string;
+  limit?: number;
+  length?: number;
+  added?: number;
+  /** True when the channel cannot publish at all, as opposed to the post not fitting. */
+  blocked?: boolean;
+}
+
+export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
   const ready = await preparePost(env, post);
   const limit = limitFor(post.platform, !!post.image_key);
   if (!limit) return { ok: true };
@@ -33,4 +46,24 @@ export async function checkPublishable(env: Env, post) {
     length,
     added,
   };
+}
+
+/**
+ * Everything that must hold before a post may be queued: it can go out at all,
+ * and it fits.
+ *
+ * Kept separate from checkPublishable because the two answer different
+ * questions and only this one touches the network. Scheduling to a channel
+ * with no connector or no connection used to be accepted, then refused by the
+ * cron days later -- so the "gave up publishing" mail landed long after the
+ * decision that caused it.
+ *
+ * An unreadable connection raises out of resolveConnection rather than
+ * answering here, deliberately: a rotated CREDENTIALS_KEY must never read as
+ * "not connected".
+ */
+export async function checkSchedulable(env: Env, post): Promise<PublishCheck> {
+  const blocked = publishBlocker(post, await resolveConnection(env, post.account_id, post.platform));
+  if (blocked) return { ok: false, error: blocked, blocked: true };
+  return checkPublishable(env, post);
 }

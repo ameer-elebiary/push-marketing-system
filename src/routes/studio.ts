@@ -29,9 +29,10 @@ import { topPerformers } from "../measure/performers";
 import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
 import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
 import { publishToChannel } from "../publish/connector";
+import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { loadPostMedia } from "../publish/media";
 import { preparePost } from "../publish/prepare";
-import { checkPublishable } from "../publish/publishable";
+import { checkSchedulable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { imageToVideo } from "../publish/videogen";
 
@@ -186,8 +187,7 @@ studioRoutes.use("*", requireAuth);
 studioRoutes.post("/generate", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }), async (c) => {
   const accountId = c.get("accountId");
   const { platform, goal, count } = await c.req.json();
-  const ALLOWED_PLATFORMS2 = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "telegram"];
-  if (!ALLOWED_PLATFORMS2.includes(String(platform))) return c.json({ error: "unsupported platform" }, 400);
+  if (!GENERATABLE_PLATFORMS.includes(String(platform))) return c.json({ error: "unsupported platform" }, 400);
   const brand = await resolveActiveBrand(c.env.DB, accountId);
   if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);
   const { plan } = await planLimits(c.env, accountId);
@@ -269,8 +269,7 @@ studioRoutes.post(
   async (c) => {
     const accountId = c.get("accountId");
     const { source, postId, platforms } = await c.req.json().catch(() => ({}));
-    const ALLOWED_PLATFORMS2 = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "telegram"];
-    let sourceText;
+      let sourceText;
     if (postId != null && String(postId).length > 0) {
       const post = await getPost(c.env.DB, accountId, String(postId));
       if (!post) return c.json({ error: "not found" }, 404);
@@ -281,7 +280,7 @@ studioRoutes.post(
       return c.json({ error: "provide a source idea/post or a postId" }, 400);
     }
     if (!Array.isArray(platforms) || platforms.length === 0) return c.json({ error: "select at least one platform" }, 400);
-    const valid = [...new Set(platforms.map((p) => String(p)))].filter((p) => ALLOWED_PLATFORMS2.includes(p)).slice(0, 8);
+    const valid = [...new Set(platforms.map((p) => String(p)))].filter((p) => GENERATABLE_PLATFORMS.includes(p)).slice(0, 8);
     if (valid.length === 0) return c.json({ error: "no valid platforms" }, 400);
     const brand = await resolveActiveBrand(c.env.DB, accountId);
     if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);
@@ -674,8 +673,8 @@ studioRoutes.post("/posts/:id/schedule", requireRole("approver"), workflowLimit,
   if (whenMs < Date.now() - 6e4) return c.json({ error: "cannot schedule in the past" }, 400);
   // Catch a post that only becomes over-length once campaign tags are added,
   // here rather than on a cron three days from now.
-  const fits = await checkPublishable(c.env, post);
-  if (!fits.ok) return c.json({ error: fits.error, limit: fits.limit, length: fits.length }, 409);
+  const fits = await checkSchedulable(c.env, post);
+  if (!fits.ok) return c.json({ error: fits.error, limit: fits.limit, length: fits.length, connect: fits.blocked ? post.platform : undefined }, 409);
   await schedulePost(c.env.DB, accountId, id, whenMs);
   await auditAsUser(c.env.DB, accountId, userId, {
     action: "post.scheduled",
