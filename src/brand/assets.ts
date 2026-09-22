@@ -2,27 +2,23 @@ import { PRODUCT_NAME } from "./identity";
 
 // src/brand/assets.ts
 // --- The mark --------------------------------------------------------------
-// Three slanted pieces that read as an "m": create, publish, measure. Flat,
-// one colour, rounded corners from a round-joined stroke rather than arcs.
-// Drawn in a 64x64 box, x 4..60, y 16..48. currentColor so the same path
-// sits on light, dark, or the blue tile.
-export var MARK_D = [
-  "M4 48 H14 L20 16 H10 Z",
-  "M24 16 H34 L40 48 H30 Z",
-  "M44 48 H54 L60 16 H50 Z",
-].join(" ");
+// Traced from the artwork in tools/ref-mark.png. Three overlapping slanted
+// panels that read as an "m". Flat, one colour, no gradient. The viewBox is
+// the artwork's own bounds, so the mark scales by height and keeps its aspect.
+export var MARK_VIEWBOX = "0 0 100 79.7";
+export var MARK_D = "M28.2 0.8 L0 22 L0 72.4 L23.6 54.6 L30 67.1 L48.2 53.4 L56.6 50.5 L64.1 56.1 L64.1 79.7 L100 52.7 L100 0 L75.8 18.3 L69.3 29.4 L39.2 9.1 Z";
 
 export function markSvg(color = "currentColor", attrs = "") {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" ${attrs}><path d="${MARK_D}" fill="${color}" stroke="${color}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_VIEWBOX}" ${attrs}><path d="${MARK_D}" fill="${color}"/></svg>`;
 }
 
-// Favicon: the mark in white on a blue squircle. The tile is the product blue
-// (#0071E3), so the tab icon matches the accent on the page.
+// Favicon: the mark in white on a blue squircle, so the tab icon carries the
+// product blue even at 16px where the mark alone reads as a smudge.
 export var FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="${PRODUCT_NAME}">
   <title>${PRODUCT_NAME}</title>
   <rect x="2" y="2" width="60" height="60" rx="15" fill="#0071E3"/>
-  <g transform="translate(8 8) scale(0.75)">
-    <path d="${MARK_D}" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+  <g transform="translate(9 17.9) scale(0.46)">
+    <path d="${MARK_D}" fill="#FFFFFF"/>
   </g>
 </svg>
 `;

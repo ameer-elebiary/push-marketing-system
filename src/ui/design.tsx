@@ -1,4 +1,4 @@
-import { MARK_D } from "../brand/assets";
+import { MARK_D, MARK_VIEWBOX } from "../brand/assets";
 import { PRODUCT_NAME } from "../brand/identity";
 
 type TopNavProps = { current?: any };
@@ -100,7 +100,7 @@ padding-top:10px;padding-bottom:10px;min-height:58px}
 .pm-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
 color:var(--accent);font-family:Poppins,var(--font);font-weight:600;letter-spacing:-.02em;
 font-size:17px;line-height:1;white-space:nowrap}
-.pm-mark{width:22px;height:22px;color:var(--accent);flex:none}
+.pm-mark{height:17px;width:auto;color:var(--accent);flex:none;display:block}
 .pm-brand-sub{color:var(--ink-3);font-weight:450}
 .pm-tabs{display:flex;gap:1px;align-items:center;overflow-x:auto;scrollbar-width:none;
 margin-left:6px;padding:2px;flex:1;min-width:0}
@@ -783,8 +783,8 @@ function sparkArea(values,w,h,opts){
 `;
 /** The product mark, inline so it takes the text colour of wherever it sits. */
 export var Mark = () => (
-  <svg class="pm-mark" viewBox="0 0 64 64" aria-hidden="true">
-    <path d={MARK_D} fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+  <svg class="pm-mark" viewBox={MARK_VIEWBOX} aria-hidden="true">
+    <path d={MARK_D} fill="currentColor" />
   </svg>
 );
 
