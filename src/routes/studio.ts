@@ -30,6 +30,7 @@ import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
 import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
 import { publishToChannel } from "../publish/connector";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
+import { csvObjects } from "../export/csv";
 import { loadPostMedia } from "../publish/media";
 import { preparePost } from "../publish/prepare";
 import { checkSchedulable } from "../publish/publishable";
@@ -843,6 +844,54 @@ studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
     publish_attempts: p.publish_attempts ?? 0
   }));
   return c.json({ items });
+});
+/**
+ * The inverse of /export: a CSV with platform, body and optionally goal.
+ * Everything lands as a draft -- an import is not a way around approval --
+ * and a row that cannot be used is reported by number, not silently dropped.
+ */
+var IMPORT_MAX_ROWS = 500;
+var IMPORT_MAX_BODY = 10000;
+studioRoutes.post("/import", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const ct = c.req.header("content-type") ?? "";
+  const csv = ct.includes("application/json") ? String((await c.req.json().catch(() => ({}))).csv ?? "") : await c.req.text();
+  if (!csv.trim()) return c.json({ error: "empty file" }, 400);
+  const rows = csvObjects(csv);
+  if (rows.length === 0) return c.json({ error: "no rows under the header \u2014 expected columns: platform, body, goal" }, 400);
+  if (rows.length > IMPORT_MAX_ROWS) return c.json({ error: `too many rows: ${rows.length}; the limit is ${IMPORT_MAX_ROWS} per file` }, 400);
+  const brand = await resolveActiveBrand(c.env.DB, accountId);
+  if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);
+
+  const skipped: { row: number; reason: string }[] = [];
+  const groups = new Map<string, { platform: string; goal: string; bodies: string[] }>();
+  rows.forEach((r, i) => {
+    const row = i + 2; // 1-based, after the header
+    const platform = (r.platform ?? "").toLowerCase();
+    const body = r.body ?? "";
+    if (!GENERATABLE_PLATFORMS.includes(platform)) return skipped.push({ row, reason: `unknown platform "${r.platform ?? ""}"` });
+    if (!body) return skipped.push({ row, reason: "empty body" });
+    if (body.length > IMPORT_MAX_BODY) return skipped.push({ row, reason: `body is ${body.length} characters; the limit is ${IMPORT_MAX_BODY}` });
+    const goal = (r.goal ?? "").slice(0, 200) || "imported";
+    const key = `${platform}\u0000${goal}`;
+    if (!groups.has(key)) groups.set(key, { platform, goal, bodies: [] });
+    groups.get(key)!.bodies.push(body);
+  });
+  let imported = 0;
+  for (const g of groups.values()) {
+    await insertDrafts(c.env.DB, accountId, brand.id, g.platform, g.goal, g.bodies, "draft");
+    imported += g.bodies.length;
+  }
+  if (imported > 0) {
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "posts.imported",
+      entity_type: "brand",
+      entity_id: brand.id,
+      summary: `Imported ${imported} post${imported === 1 ? "" : "s"} from CSV as drafts`,
+      meta: { imported, skipped: skipped.length }
+    });
+  }
+  return c.json({ ok: true, imported, skipped });
 });
 studioRoutes.get("/export", requireRole("viewer"), async (c) => {
   const posts = (await listPosts(c.env.DB, c.get("accountId"))).filter((p) => p.status === "approved" || p.status === "ready");

@@ -30,6 +30,20 @@ function splitTrailingPunctuation(url: string): [string, string] {
 }
 
 /**
+ * Every link in the text, trailing sentence punctuation stripped, in order,
+ * without duplicates. The same regex and the same trimming that tagging uses,
+ * so a link check and the tagger never disagree about what a link is.
+ */
+export function findLinks(text: string): string[] {
+  const out: string[] = [];
+  for (const m of String(text ?? "").match(URL_RE) ?? []) {
+    const [url] = splitTrailingPunctuation(m);
+    if (url && !out.includes(url)) out.push(url);
+  }
+  return out;
+}
+
+/**
  * Slug for a campaign name: `Summer Sale 2026` -> `summer-sale-2026`.
  *
  * Analytics tools group by exact string, so a stable, lowercase, punctuation

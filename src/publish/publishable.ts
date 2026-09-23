@@ -4,6 +4,8 @@ import { preparePost } from "./prepare";
 import { TELEGRAM_CAPTION_MAX, publishBlocker } from "./connector";
 import { resolveConnection } from "./resolve";
 import { imageWarning, loadPostMedia } from "./media";
+import { findLinks } from "./utm";
+import { checkLinks } from "./links";
 
 /**
  * Would this post survive being published, as written?
@@ -65,19 +67,25 @@ export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
  * answering here, deliberately: a rotated CREDENTIALS_KEY must never read as
  * "not connected".
  */
-export async function checkSchedulable(env: Env, post): Promise<PublishCheck> {
+export async function checkSchedulable(env: Env, post, fetchImpl: typeof fetch = fetch): Promise<PublishCheck> {
   const blocked = publishBlocker(post, await resolveConnection(env, post.account_id, post.platform));
   if (blocked) return { ok: false, error: blocked, blocked: true };
   const check = await checkPublishable(env, post);
-  if (!check.ok || !post.image_key) return check;
-  // The image is dropped, not the post, so this is a warning and not a refusal
-  // -- but the author decides that at schedule time, not by discovering a
-  // text-only post in their feed three days later.
-  const media = await loadPostMedia(env, post);
+  if (!check.ok) return check;
+
+  // Warnings, not refusals: each of these still lets the post go out, but the
+  // author decides that now, not by discovering it in their feed later.
+  const warnings: string[] = [];
   const ready = await preparePost(env, post);
-  const warn = imageWarning(media, post.platform, {
-    textLength: ready.body.length,
-    captionMax: post.platform === "telegram" ? TELEGRAM_CAPTION_MAX : undefined,
-  });
-  return warn ? { ...check, warnings: [warn] } : check;
+  if (post.image_key) {
+    const media = await loadPostMedia(env, post);
+    const warn = imageWarning(media, post.platform, {
+      textLength: ready.body.length,
+      captionMax: post.platform === "telegram" ? TELEGRAM_CAPTION_MAX : undefined,
+    });
+    if (warn) warnings.push(warn);
+  }
+  // Checked on the tagged body, since that is the link the audience clicks.
+  warnings.push(...await checkLinks(findLinks(ready.body), fetchImpl));
+  return warnings.length ? { ...check, warnings } : check;
 }

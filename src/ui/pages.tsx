@@ -699,7 +699,11 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         </Panel>
       </div>
     </div>
-    <Panel title="Review & export" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<a class="btn btn-sm" href="/api/studio/export">Export approved as CSV</a>}>
+    <Panel title="Review & export" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<>
+      <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none" onchange="importCsv(this)" />
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('csvFile').click()" title="Columns: platform, body, goal. Everything imports as a draft.">Import CSV</button>
+      <a class="btn btn-sm" href="/api/studio/export">Export approved as CSV</a>
+    </>}>
       <div class="pm-row" style="align-items:flex-end;gap:10px;margin-bottom:12px">
         <div>
           <label>Status</label>
@@ -1490,6 +1494,15 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function makeImage(id){
         const r=await fetch('/api/studio/posts/'+id+'/image',{method:'POST',headers:{'content-type':'application/json'}});
         if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }
+      async function importCsv(input){
+        var f=input.files&&input.files[0]; if(!f) return;
+        var text=await f.text(); input.value='';
+        const r=await fetch('/api/studio/import',{method:'POST',headers:{'content-type':'text/csv'},body:text});
+        const j=await r.json().catch(function(){return {};});
+        if(!r.ok){ alert(j.error||'Import failed'); return; }
+        var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
+        if(j.skipped&&j.skipped.length){ msg+='\n\nSkipped '+j.skipped.length+':\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\n')+(j.skipped.length>8?'\n\u2026':''); }
+        alert(msg); await load(); }
       async function publishNow(id){
         const r=await fetch('/api/studio/posts/'+id+'/publish',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});

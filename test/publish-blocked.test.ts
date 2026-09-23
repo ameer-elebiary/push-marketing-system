@@ -165,4 +165,18 @@ describe("checkSchedulable", () => {
     const res = await checkSchedulable(env, p({ image_key: "acct/p1.jpg" }));
     expect(res).toEqual({ ok: true });
   });
+
+  it("warns about a dead link in the body, using the injected fetch", async () => {
+    const KEY = Buffer.alloc(32, 7).toString("base64");
+    const row = { credentials: await encryptSecret(JSON.stringify({ identifier: "a", appPassword: "p" }), KEY) };
+    const env = { ...(schedEnv(row) as any), CREDENTIALS_KEY: KEY } as never;
+    const { checkSchedulable } = await import("../src/publish/publishable");
+    const seen: string[] = [];
+    const fakeFetch = (async (url: string) => { seen.push(url); return { ok: false, status: 404 } as any; }) as any;
+    const res = await checkSchedulable(env, p({ body: "Sale on now: https://acme.com/sael." }), fakeFetch);
+    expect(res.ok).toBe(true);
+    expect(res.warnings).toEqual(["https://acme.com/sael returned 404"]);
+    // The trailing full stop stayed with the sentence, not the link.
+    expect(seen).toEqual(["https://acme.com/sael"]);
+  });
 });
