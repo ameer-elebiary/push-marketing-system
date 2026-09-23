@@ -6,9 +6,11 @@ import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PN
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
 import { pruneNotifications } from "./db/notifications";
-import { listDuePosts, markPublishedById, recordPublishFailure } from "./db/posts";
+import { listDuePosts, listPosts, markPublishedById, recordPublishFailure } from "./db/posts";
 import { getReportByToken } from "./db/research";
-import { getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
+import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
+import { buildCalendar } from "./calendar/ics";
+import { getAccountName } from "./db/accounts";
 import { drainApprovalDigest, runApprovalDigest } from "./digest/approvals";
 import { drainWeeklyDigest, runWeeklyDigest } from "./digest/weekly";
 import { checkOperator } from "./hq/operator";
@@ -229,6 +231,24 @@ app.get("/api/public/dashboard/:token", async (c) => {
   const accountId = await getAccountByDashboardToken(c.env.DB, c.req.param("token"));
   if (!accountId) return c.json({ error: "not found" }, 404);
   return c.json(await buildPublicDashboard(c.env, accountId, Date.now()));
+});
+// The subscribable calendar. No login: calendar apps poll this on their own
+// schedule with nothing but the URL, so the token is the whole credential.
+app.get("/cal/:token{.+\\.ics}", async (c) => {
+  const token = c.req.param("token").replace(/\.ics$/, "");
+  const accountId = await getAccountByCalendarToken(c.env.DB, token);
+  if (!accountId) return c.text("not found", 404);
+  const [name, posts] = await Promise.all([getAccountName(c.env.DB, accountId), listPosts(c.env.DB, accountId)]);
+  const body = buildCalendar(posts as any, { name: name ?? "Posts", origin: c.env.APP_ORIGIN });
+  return new Response(body, {
+    headers: {
+      "content-type": "text/calendar; charset=utf-8",
+      "content-disposition": 'inline; filename="mrkd.ics"',
+      // Calendar apps re-fetch on their own cadence, hours apart; five minutes
+      // keeps a tight refresh loop from hammering D1 without going stale.
+      "cache-control": "private, max-age=300",
+    },
+  });
 });
 app.get("/d/:token", async (c) => {
   const accountId = await getAccountByDashboardToken(c.env.DB, c.req.param("token"));

@@ -2334,6 +2334,24 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">Revoking disables the link immediately.</p>
       </div>
     </div>
+    <div id="calFeedCard" class="card" style="display:none">
+      <h2>Calendar feed</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Subscribe to your posting schedule in Google, Apple or Outlook Calendar. Every scheduled and published post shows up as an event, and the calendar keeps itself up to date. Anyone with the link can read your posts \u2014 treat it like a password."}
+      </p>
+      <div id="calNoLink">
+        <button type="button" id="calFeedBtn" onclick="createCalFeed(this)">Create feed link</button>
+      </div>
+      <div id="calHasLink" style="display:none">
+        <label style="font-size:13px;color:var(--ink-3)">Feed URL</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="calUrl" readonly onclick="this.select()" style="flex:1;min-width:240px;font-family:monospace;font-size:13px" />
+          <button type="button" onclick="copyCalFeed()">Copy</button>
+          <button type="button" onclick="revokeCalFeed()" style="background:var(--bad)">Revoke</button>
+        </div>
+        <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">{"Google Calendar: Other calendars \u2192 + \u2192 From URL. Apple Calendar: File \u2192 New Calendar Subscription. Revoking disables the link immediately."}</p>
+      </div>
+    </div>
     <div id="wlCard" class="card" style="display:none">
       <h2>White-label (your brand)</h2>
       <p style="margin-top:0;color:var(--ink-3)">
@@ -2559,6 +2577,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(a.role==='admin'||a.role==='owner'){
           document.getElementById('demoCard').style.display='block';
           document.getElementById('dashShareCard').style.display='block';
+          document.getElementById('calFeedCard').style.display='block';
+          loadCalFeed();
           document.getElementById('wlCard').style.display='block';
           document.getElementById('approvalCard').style.display='block';
           document.getElementById('budgetCard').style.display='block';
@@ -2700,6 +2720,34 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       function copyDashLink(){
         var inp=document.getElementById('dashUrl'); inp.select();
         if(navigator.clipboard){ navigator.clipboard.writeText(inp.value); } else { document.execCommand('copy'); }
+      }
+      function showCalFeed(url){
+        document.getElementById('calUrl').value=url;
+        document.getElementById('calNoLink').style.display='none';
+        document.getElementById('calHasLink').style.display='block';
+      }
+      async function loadCalFeed(){
+        try{ const r=await fetch('/api/account/calendar-feed'); if(!r.ok) return; const j=await r.json(); if(j.url) showCalFeed(j.url); }catch(e){}
+      }
+      async function createCalFeed(btn){
+        if(btn){ btn.disabled=true; btn.textContent='Creating\u2026'; }
+        try{
+          const r=await fetch('/api/account/calendar-feed',{method:'POST'});
+          if(!r.ok){ const j=await r.json().catch(function(){return {};}); alert(j.error||'Could not create feed'); return; }
+          showCalFeed((await r.json()).url);
+        } finally { if(btn){ btn.disabled=false; btn.textContent='Create feed link'; } }
+      }
+      function copyCalFeed(){
+        var inp=document.getElementById('calUrl'); inp.select();
+        if(navigator.clipboard){ navigator.clipboard.writeText(inp.value); } else { document.execCommand('copy'); }
+      }
+      async function revokeCalFeed(){
+        if(!confirm('Revoke the calendar feed? Every calendar subscribed to it stops updating immediately.')) return;
+        const r=await fetch('/api/account/calendar-feed',{method:'DELETE'});
+        if(!r.ok){ alert((await r.json().catch(()=>({}))).error||'Could not revoke'); return; }
+        document.getElementById('calHasLink').style.display='none';
+        document.getElementById('calNoLink').style.display='block';
+        document.getElementById('calUrl').value='';
       }
       async function revokeDashLink(){
         if(!confirm('Revoke this live link? Anyone using it will lose access immediately.')) return;

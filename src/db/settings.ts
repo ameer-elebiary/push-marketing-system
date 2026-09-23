@@ -111,6 +111,18 @@ export async function getDashboardToken(db, accountId) {
   const r = await db.prepare("SELECT dashboard_token FROM settings WHERE account_id = ?").bind(accountId).first();
   return r?.dashboard_token ?? null;
 }
+export async function setCalendarToken(db, accountId, token) {
+  await db.prepare("UPDATE settings SET calendar_token = ? WHERE account_id = ?").bind(token, accountId).run();
+}
+export async function getCalendarToken(db, accountId) {
+  const r = await db.prepare("SELECT calendar_token FROM settings WHERE account_id = ?").bind(accountId).first();
+  return r?.calendar_token ?? null;
+}
+export async function getAccountByCalendarToken(db, token) {
+  if (!token) return null;
+  const r = await db.prepare("SELECT account_id FROM settings WHERE calendar_token = ?").bind(token).first();
+  return r?.account_id ?? null;
+}
 export async function getAccountByDashboardToken(db, token) {
   if (!token) return null;
   const r = await db.prepare("SELECT account_id FROM settings WHERE dashboard_token = ?").bind(token).first();

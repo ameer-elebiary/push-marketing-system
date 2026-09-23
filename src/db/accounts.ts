@@ -10,6 +10,10 @@ export async function createAccountWithUser(db, accountName, email, passwordHash
   ]);
   return { account, user };
 }
+export async function getAccountName(db, accountId) {
+  const r = await db.prepare("SELECT name FROM accounts WHERE id = ?").bind(accountId).first();
+  return r?.name ?? null;
+}
 export async function getAccountBilling(db, accountId) {
   const r = await db.prepare("SELECT plan, plan_status, stripe_customer_id, stripe_subscription_id FROM accounts WHERE id = ?").bind(accountId).first();
   return r ?? { plan: "free", plan_status: "active", stripe_customer_id: null, stripe_subscription_id: null };

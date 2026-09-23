@@ -7,7 +7,7 @@ import { deleteAccountCascade, findUserById, updatePassword } from "../db/accoun
 import { recordAudit } from "../db/audit";
 import { auditAsUser, resolveActor } from "../db/audit-actor";
 import { deleteMediaKeys, sweepAccountMedia } from "../db/media";
-import { getDashboardToken, getSettings, getWhiteLabelLogoKey, setDashboardToken, setWhiteLabel } from "../db/settings";
+import { getCalendarToken, getDashboardToken, getSettings, getWhiteLabelLogoKey, setCalendarToken, setDashboardToken, setWhiteLabel } from "../db/settings";
 import { seedDemo } from "../demo/seed";
 import { sendEmail } from "../email/send";
 import { assembleAccountExport } from "../export/account-export";
@@ -84,6 +84,43 @@ accountRoutes.post("/dashboard-share", requireRole("admin"), async (c) => {
     });
   }
   return c.json({ token, url: new URL(c.req.url).origin + "/d/" + token });
+});
+// The calendar feed. Same shape as the dashboard link: a token in settings,
+// created on demand, revoked by nulling it. The URL ends in .ics because
+// Google Calendar's "from URL" importer keys on the extension.
+var calendarUrl = (c, token) => new URL(c.req.url).origin + "/cal/" + token + ".ics";
+accountRoutes.get("/calendar-feed", requireRole("admin"), async (c) => {
+  const token = await getCalendarToken(c.env.DB, c.get("accountId"));
+  return c.json({ url: token ? calendarUrl(c, token) : null });
+});
+accountRoutes.post("/calendar-feed", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  let token = await getCalendarToken(c.env.DB, accountId);
+  if (!token) {
+    token = crypto.randomUUID().replace(/-/g, "");
+    await setCalendarToken(c.env.DB, accountId, token);
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "calendar_feed.created",
+      entity_type: "account",
+      entity_id: accountId,
+      summary: "Created a calendar feed link (anyone with it can read this account's posts and schedule)"
+    });
+  }
+  return c.json({ token, url: calendarUrl(c, token) });
+});
+accountRoutes.delete("/calendar-feed", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  const existing = await getCalendarToken(c.env.DB, accountId).catch(() => null);
+  await setCalendarToken(c.env.DB, accountId, null);
+  if (existing) {
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "calendar_feed.revoked",
+      entity_type: "account",
+      entity_id: accountId,
+      summary: "Revoked the calendar feed link"
+    });
+  }
+  return c.json({ ok: true });
 });
 accountRoutes.delete("/dashboard-share", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");
