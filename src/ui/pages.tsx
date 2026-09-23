@@ -1492,7 +1492,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }
       async function publishNow(id){
         const r=await fetch('/api/studio/posts/'+id+'/publish',{method:'POST',headers:{'content-type':'application/json'}});
-        if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }
+        const j=await r.json().catch(function(){return {};});
+        if(!r.ok){alert(j.error||'error');return;}
+        if(j.imageNote){ alert('Published, but without the image: '+j.imageNote); }
+        await load(); }
       async function toScroll(id){
         const r=await fetch('/api/studio/posts/'+id+'/to-scroll',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});
@@ -1509,7 +1512,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!val){alert('pick a date & time');return;}
         const when=new Date(val).getTime();
         const r=await fetch('/api/studio/posts/'+id+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({when})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        const j=await r.json().catch(function(){return {};});
+        if(!r.ok){alert(j.error||'error');return;}
+        if(j.warnings&&j.warnings.length){ alert('Scheduled. Heads up: '+j.warnings.join(' ')); }
         await load(); }
       async function loadRecurring(){
         try{

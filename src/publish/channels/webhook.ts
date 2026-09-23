@@ -1,5 +1,5 @@
 import { redactKnown } from "../failure";
-import { mediaFitsPlatform } from "../media";
+import { imageWarning, mediaFitsPlatform } from "../media";
 import { limitFor } from "../limits";
 
 /**
@@ -100,7 +100,9 @@ export async function discordPublish(creds, text, postId, fetchImpl = fetch, med
   }
 
   const res = await postWebhook(creds.webhookUrl, { content: text }, fetchImpl, "discord");
-  return res.ok ? { ok: true, externalId: `discord-${postId}` } : res;
+  if (!res.ok) return res;
+  const mediaNote = imageWarning(media, "discord");
+  return { ok: true, externalId: `discord-${postId}`, ...(mediaNote ? { mediaNote } : {}) };
 }
 
 /**

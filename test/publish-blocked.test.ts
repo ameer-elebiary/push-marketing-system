@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { publishBlocker, publishToChannel } from "../src/publish/connector";
 import { recordPublishFailure } from "../src/db/posts";
 import { MAX_PUBLISH_ATTEMPTS } from "../src/publish/failure";
+import { encryptSecret } from "../src/crypto/secrets";
+import { MEDIA_LIMITS } from "../src/publish/media";
 
 // The failure this file exists to prevent: a post reported as published when
 // nothing was sent. It used to happen two ways -- a platform with no connector,
@@ -131,5 +133,36 @@ describe("checkSchedulable", () => {
     const res = await checkSchedulable(schedEnv(), p({ platform: "instagram" }));
     expect(res.ok).toBe(false);
     expect(res.error).toMatch(/not available yet/);
+  });
+
+  it("warns at schedule time when the image will be dropped, instead of after", async () => {
+    // A connected Bluesky account scheduling a post whose image is over the
+    // 976 KB cap. The post is accepted -- the image, not the post, is what
+    // gets dropped -- but the author hears it now.
+    const KEY = Buffer.alloc(32, 7).toString("base64");
+    const row = { credentials: await encryptSecret(JSON.stringify({ identifier: "a", appPassword: "p" }), KEY) };
+    const env = {
+      ...(schedEnv(row) as any),
+      CREDENTIALS_KEY: KEY,
+      MEDIA: { async get() { return { arrayBuffer: async () => new Uint8Array(MEDIA_LIMITS.bluesky + 1).buffer, httpMetadata: {} }; } },
+    } as never;
+    const { checkSchedulable } = await import("../src/publish/publishable");
+    const res = await checkSchedulable(env, p({ image_key: "acct/p1.jpg" }));
+    expect(res.ok).toBe(true);
+    expect(res.warnings).toHaveLength(1);
+    expect(res.warnings![0]).toMatch(/bluesky allows 976 KB/);
+  });
+
+  it("no warning when the image fits", async () => {
+    const KEY = Buffer.alloc(32, 7).toString("base64");
+    const row = { credentials: await encryptSecret(JSON.stringify({ identifier: "a", appPassword: "p" }), KEY) };
+    const env = {
+      ...(schedEnv(row) as any),
+      CREDENTIALS_KEY: KEY,
+      MEDIA: { async get() { return { arrayBuffer: async () => new Uint8Array(10).buffer, httpMetadata: {} }; } },
+    } as never;
+    const { checkSchedulable } = await import("../src/publish/publishable");
+    const res = await checkSchedulable(env, p({ image_key: "acct/p1.jpg" }));
+    expect(res).toEqual({ ok: true });
   });
 });

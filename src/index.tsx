@@ -266,7 +266,7 @@ async function runScheduledPublish(env: Env) {
           entity_type: "post",
           entity_id: post.id,
           summary: `Auto-published to ${post.platform} (scheduled)`,
-          meta: { platform: post.platform, scheduled_at: post.scheduled_at ?? null, external_id: res.externalId ?? null }
+          meta: { platform: post.platform, scheduled_at: post.scheduled_at ?? null, external_id: res.externalId ?? null, image_dropped: res.mediaNote ?? null }
         });
         published++;
       } else {

@@ -140,7 +140,11 @@ describe("publishing with an image", () => {
         if (url.includes("uploadBlob")) return { ok: false, status: 413, text: async () => "too big" } as any;
         return okJson({ uri: "at://text-only" });
       }) as never, IMG);
-    expect(res).toEqual({ ok: true, externalId: "at://text-only" });
+    expect(res.ok).toBe(true);
+    expect(res.externalId).toBe("at://text-only");
+    // The post went, the image did not, and the result says so. This used to
+    // come back indistinguishable from a post that carried its image.
+    expect(res.mediaNote).toMatch(/upload to Bluesky failed/);
   });
 
   it("drops an oversized image rather than failing the post", async () => {
@@ -172,5 +176,60 @@ describe("publishing with an image", () => {
     await publishToChannel(post(), { platform: "telegram", creds: { botToken: "t", chatId: "c" } },
       (async (u) => { url = u; return okJson({ ok: true, result: { message_id: 1 } }); }) as never, null);
     expect(url).toContain("/sendMessage");
+  });
+
+  // Every one of these dropped the image without a word. The post published,
+  // the queue showed a tick, and the picture stayed behind.
+  describe("says so when the image does not go", () => {
+    const tg = { platform: "telegram", creds: { botToken: "t", chatId: "c" } };
+    const tgOk = (async () => okJson({ ok: true, result: { message_id: 1 } })) as never;
+
+    it("telegram: copy too long for a caption", async () => {
+      const res = await publishToChannel(post({ body: "x".repeat(TELEGRAM_CAPTION_MAX + 1) }), tg, tgOk, IMG);
+      expect(res.mediaNote).toMatch(/caption allows 1024/);
+    });
+
+    it("telegram: nothing to say when the image went", async () => {
+      const res = await publishToChannel(post(), tg, tgOk, IMG);
+      expect(res.mediaNote).toBeUndefined();
+    });
+
+    it("discord: over the size cap, with both sizes named", async () => {
+      const big = { bytes: new Uint8Array(MEDIA_LIMITS.discord + 1), contentType: "image/jpeg", alt: null };
+      const res = await publishToChannel(post({ platform: "discord" }),
+        { platform: "discord", creds: { webhookUrl: "https://discord.com/api/webhooks/1/x" } },
+        (async () => okJson({})) as never, big);
+      expect(res.mediaNote).toMatch(/8\.0 MB; discord allows 8\.0 MB/);
+    });
+
+    it("bluesky: over the cap says 976 KB, so the author knows the number", async () => {
+      const huge = { bytes: new Uint8Array(MEDIA_LIMITS.bluesky + 1), contentType: "image/jpeg", alt: null };
+      const res = await publishToChannel(post({ platform: "bluesky" }),
+        { platform: "bluesky", creds: { identifier: "a", appPassword: "p" } },
+        (async (url) => url.includes("createSession") ? okJson({ accessJwt: "j", did: "d" }) : okJson({ uri: "at://t" })) as never, huge);
+      expect(res.mediaNote).toMatch(/bluesky allows 976 KB/);
+    });
+
+    it("mastodon: upload failure is named as such, not as a size problem", async () => {
+      const res = await publishToChannel(post({ platform: "mastodon" }),
+        { platform: "mastodon", creds: { instanceUrl: "https://m.example", accessToken: "tok" } },
+        (async (url) => url.includes("/media") ? ({ ok: false, status: 500, text: async () => "" } as any) : okJson({ id: "1" })) as never, IMG);
+      expect(res.mediaNote).toMatch(/upload to Mastodon failed/);
+    });
+
+    it("slack: a webhook cannot carry an image, and the result admits it", async () => {
+      const res = await publishToChannel(post({ platform: "slack" }),
+        { platform: "slack", creds: { webhookUrl: "https://hooks.slack.com/services/T/B/x" } },
+        (async () => okJson({})) as never, IMG);
+      expect(res.ok).toBe(true);
+      expect(res.mediaNote).toMatch(/slack cannot carry an image/);
+    });
+
+    it("slack: no note when there was no image to lose", async () => {
+      const res = await publishToChannel(post({ platform: "slack" }),
+        { platform: "slack", creds: { webhookUrl: "https://hooks.slack.com/services/T/B/x" } },
+        (async () => okJson({})) as never, null);
+      expect(res.mediaNote).toBeUndefined();
+    });
   });
 });

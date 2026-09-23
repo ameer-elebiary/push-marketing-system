@@ -1,6 +1,6 @@
 import { redactKnown } from "../failure";
 import { limitFor } from "../limits";
-import { mediaFitsPlatform } from "../media";
+import { imageWarning, mediaFitsPlatform } from "../media";
 
 /**
  * Mastodon, over the standard client API.
@@ -88,9 +88,11 @@ export async function mastodonPublish(creds, text, postId, fetchImpl = fetch, me
   const origin = originOf(creds.instanceUrl);
   try {
     const body: Record<string, unknown> = { status: text };
+    let mediaNote = imageWarning(media, "mastodon");
     if (mediaFitsPlatform(media, "mastodon")) {
       const id = await uploadMedia(origin, token, media, fetchImpl);
       if (id) body.media_ids = [id];
+      else mediaNote = "image upload to Mastodon failed \u2014 sent as text only";
     }
 
     const res = await fetchImpl(`${origin}/api/v1/statuses`, {
@@ -109,7 +111,7 @@ export async function mastodonPublish(creds, text, postId, fetchImpl = fetch, me
       return { ok: false, error: `mastodon ${res.status}${raw ? `: ${redactKnown(raw, token).slice(0, 120)}` : ""}` };
     }
     const created = (await res.json().catch(() => null)) as any;
-    return { ok: true, externalId: created?.url ?? created?.id ?? `mastodon-${postId}` };
+    return { ok: true, externalId: created?.url ?? created?.id ?? `mastodon-${postId}`, ...(mediaNote ? { mediaNote } : {}) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "mastodon error" };
   }

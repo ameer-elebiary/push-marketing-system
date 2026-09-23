@@ -2,7 +2,7 @@ import type { TelegramSendResult } from "../types";
 import { blueskyPublish } from "./channels/bluesky";
 import { mastodonPublish } from "./channels/mastodon";
 import { discordPublish, slackPublish } from "./channels/webhook";
-import { mediaFitsPlatform } from "./media";
+import { imageWarning, mediaFitsPlatform } from "./media";
 import { limitFor } from "./limits";
 
 // src/publish/connector.ts
@@ -32,7 +32,8 @@ async function telegramPublish(creds, text, fetchImpl = fetch, media = null) {
     }
     const data = (await res.json()) as TelegramSendResult;
     if (!res.ok || !data.ok) return { ok: false, error: data.description ?? `telegram ${res.status}` };
-    return { ok: true, externalId: `tg-${data.result?.message_id ?? "?"}` };
+    const mediaNote = imageWarning(media, "telegram", { textLength: text.length, captionMax: TELEGRAM_CAPTION_MAX });
+    return { ok: true, externalId: `tg-${data.result?.message_id ?? "?"}`, ...(mediaNote ? { mediaNote } : {}) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "telegram error" };
   }
@@ -50,8 +51,13 @@ async function telegramPublish(creds, text, fetchImpl = fetch, media = null) {
 const CONNECTORS = {
   telegram: (post, creds, fetchImpl, media) => telegramPublish(creds, post.body, fetchImpl, media),
   discord: (post, creds, fetchImpl, media) => discordPublish(creds, post.body, post.id, fetchImpl, media),
-  // Slack takes no attachment: an incoming webhook cannot upload one.
-  slack: (post, creds, fetchImpl) => slackPublish(creds, post.body, post.id, fetchImpl),
+  // Slack takes no attachment: an incoming webhook cannot upload one. The
+  // text still goes, and the result says the image did not.
+  slack: async (post, creds, fetchImpl, media) => {
+    const res = await slackPublish(creds, post.body, post.id, fetchImpl);
+    const mediaNote = res.ok ? imageWarning(media, "slack") : null;
+    return mediaNote ? { ...res, mediaNote } : res;
+  },
   bluesky: (post, creds, fetchImpl, media) => blueskyPublish(creds, post.body, post.id, fetchImpl, undefined, media),
   mastodon: (post, creds, fetchImpl, media) => mastodonPublish(creds, post.body, post.id, fetchImpl, media),
 };

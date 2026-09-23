@@ -681,9 +681,9 @@ studioRoutes.post("/posts/:id/schedule", requireRole("approver"), workflowLimit,
     entity_type: "post",
     entity_id: id,
     summary: `Scheduled ${post.platform} post for autonomous publish`,
-    meta: { platform: post.platform, from: post.status, scheduled_at: whenMs }
+    meta: { platform: post.platform, from: post.status, scheduled_at: whenMs, warnings: fits.warnings ?? null }
   });
-  return c.json({ ok: true });
+  return c.json({ ok: true, warnings: fits.warnings ?? [] });
 });
 studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   const accountId = c.get("accountId");
@@ -714,9 +714,9 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
     entity_type: "post",
     entity_id: id,
     summary: `Published to ${post.platform}`,
-    meta: { platform: post.platform, from: post.status, external_id: result.externalId ?? null }
+    meta: { platform: post.platform, from: post.status, external_id: result.externalId ?? null, image_dropped: result.mediaNote ?? null }
   });
-  return c.json({ ok: true, externalId: result.externalId });
+  return c.json({ ok: true, externalId: result.externalId, imageNote: result.mediaNote ?? null });
 });
 studioRoutes.post("/posts/:id/retry-publish", requireRole("approver"), workflowLimit, async (c) => {
   const accountId = c.get("accountId");

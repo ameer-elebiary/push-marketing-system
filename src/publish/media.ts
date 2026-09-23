@@ -59,3 +59,34 @@ export function mediaFitsPlatform(media: PostMedia | null, platform: string): bo
   if (!limit) return false;
   return media.bytes.byteLength <= limit;
 }
+
+function kb(bytes: number) {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
+/**
+ * Why this post's image will go out without the post, said for a person.
+ *
+ * Null when the image rides along, or when there is no image. Every connector
+ * that drops an image did so silently: the post published, the queue showed a
+ * tick, and nobody was told the picture stayed behind. Bluesky's 976 KB cap is
+ * under what the image generators produce, so this was firing routinely.
+ *
+ * `captionMax` is for platforms that carry the copy as a photo caption with a
+ * lower ceiling than a plain message (Telegram), where long copy wins and the
+ * image is the part that can be left out.
+ */
+export function imageWarning(
+  media: PostMedia | null, platform: string, opts: { textLength?: number; captionMax?: number } = {},
+): string | null {
+  if (!media) return null;
+  const limit = MEDIA_LIMITS[platform];
+  if (!limit) return `${platform} cannot carry an image here \u2014 sent as text only`;
+  if (media.bytes.byteLength > limit) {
+    return `image is ${kb(media.bytes.byteLength)}; ${platform} allows ${kb(limit)} \u2014 sent as text only`;
+  }
+  if (opts.captionMax != null && opts.textLength != null && opts.textLength > opts.captionMax) {
+    return `copy is ${opts.textLength} characters; a ${platform} photo caption allows ${opts.captionMax} \u2014 sent as text only`;
+  }
+  return null;
+}

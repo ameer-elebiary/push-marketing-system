@@ -1,6 +1,6 @@
 import type { BlueskyRecord, BlueskySession } from "../../types";
 import { redactKnown } from "../failure";
-import { mediaFitsPlatform } from "../media";
+import { imageWarning, mediaFitsPlatform } from "../media";
 import { countForPlatform, limitFor } from "../limits";
 /**
  * Bluesky, over the AT Protocol.
@@ -88,8 +88,10 @@ export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now
     // embedded in the record. A failed upload must not lose the post, so the
     // text still goes out on its own.
     let embed;
+    let mediaNote = imageWarning(media, "bluesky");
     if (mediaFitsPlatform(media, "bluesky")) {
       const blob = await uploadBlob(host, jwt, media, fetchImpl);
+      if (!blob) mediaNote = "image upload to Bluesky failed \u2014 sent as text only";
       if (blob) {
         embed = {
           $type: "app.bsky.embed.images",
@@ -118,7 +120,7 @@ export async function blueskyPublish(creds, text, postId, fetchImpl = fetch, now
       return { ok: false, error: `bluesky ${postRes.status}${detail ? `: ${detail}` : ""}` };
     }
     const created = await postRes.json<BlueskyRecord>().catch(() => null);
-    return { ok: true, externalId: created?.uri ?? `bluesky-${postId}` };
+    return { ok: true, externalId: created?.uri ?? `bluesky-${postId}`, ...(mediaNote ? { mediaNote } : {}) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "bluesky error" };
   }

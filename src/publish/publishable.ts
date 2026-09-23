@@ -1,8 +1,9 @@
 import type { Env } from "../types";
 import { countForPlatform, limitFor } from "./limits";
 import { preparePost } from "./prepare";
-import { publishBlocker } from "./connector";
+import { TELEGRAM_CAPTION_MAX, publishBlocker } from "./connector";
 import { resolveConnection } from "./resolve";
+import { imageWarning, loadPostMedia } from "./media";
 
 /**
  * Would this post survive being published, as written?
@@ -25,6 +26,8 @@ export interface PublishCheck {
   added?: number;
   /** True when the channel cannot publish at all, as opposed to the post not fitting. */
   blocked?: boolean;
+  /** Things that will happen anyway and the author should know now, not after. */
+  warnings?: string[];
 }
 
 export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
@@ -65,5 +68,16 @@ export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
 export async function checkSchedulable(env: Env, post): Promise<PublishCheck> {
   const blocked = publishBlocker(post, await resolveConnection(env, post.account_id, post.platform));
   if (blocked) return { ok: false, error: blocked, blocked: true };
-  return checkPublishable(env, post);
+  const check = await checkPublishable(env, post);
+  if (!check.ok || !post.image_key) return check;
+  // The image is dropped, not the post, so this is a warning and not a refusal
+  // -- but the author decides that at schedule time, not by discovering a
+  // text-only post in their feed three days later.
+  const media = await loadPostMedia(env, post);
+  const ready = await preparePost(env, post);
+  const warn = imageWarning(media, post.platform, {
+    textLength: ready.body.length,
+    captionMax: post.platform === "telegram" ? TELEGRAM_CAPTION_MAX : undefined,
+  });
+  return warn ? { ...check, warnings: [warn] } : check;
 }
