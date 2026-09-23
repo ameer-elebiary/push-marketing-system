@@ -45,7 +45,9 @@ import { teamRoutes } from "./routes/team";
 import { PublicDashboardPage } from "./ui/dashboard-public";
 import { HqPage } from "./ui/hq";
 import { Dpa, LegalIndex, Privacy, Terms } from "./ui/legal";
-import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing, Login, Notifications, Pricing, Queue, Research, Reset, Settings, Team } from "./ui/pages";
+import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing, Login, Notifications, Pricing, Queue, Research, Reset, Settings, Team, UnsubscribePage } from "./ui/pages";
+import { setNotifyPrefs } from "./db/notifications";
+import { verifyUnsubscribeToken } from "./notify/unsubscribe";
 import { PublicReport } from "./ui/report";
 
 // src/index.tsx
@@ -195,6 +197,20 @@ app.get("/audit", requirePage, (c) => c.html(<Audit />));
 app.get("/research", requirePage, (c) => c.html(<Research />));
 app.get("/settings", requirePage, (c) => c.html(<Settings />));
 app.get("/join", (c) => c.html(<Join />));
+
+// One-click unsubscribe from a digest, no login. The token is signed, so the
+// route trusts the signature rather than a session; see src/notify/unsubscribe.ts.
+// GET and POST both turn it off: mail clients send POST for the header-driven
+// button (RFC 8058) and a human clicking the link in the body sends GET.
+async function unsubscribe(c) {
+  const claim = await verifyUnsubscribeToken(c.env.CREDENTIALS_KEY, c.req.param("token"));
+  if (!claim) return c.html(<UnsubscribePage ok={false} />, 400);
+  const key = claim.kind === "weekly" ? "weekly_digest" : "approval_digest";
+  await setNotifyPrefs(c.env.DB, claim.accountId, claim.userId, { [key]: false });
+  return c.html(<UnsubscribePage ok={true} kind={claim.kind} />);
+}
+app.get("/unsubscribe/:token", unsubscribe);
+app.post("/unsubscribe/:token", unsubscribe);
 app.get("/login", (c) => c.html(<Login />));
 app.get("/forgot", (c) => c.html(<Forgot />));
 app.get("/reset", (c) => c.html(<Reset />));

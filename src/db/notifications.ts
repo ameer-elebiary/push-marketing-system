@@ -60,19 +60,37 @@ export async function pruneNotifications(db, nowMs2, maxRows = PRUNE_MAX_PER_RUN
   ).bind(nowMs2 - READ_RETENTION_MS, nowMs2 - UNREAD_RETENTION_MS, maxRows).run();
   return res.meta.changes ?? 0;
 }
-var DEFAULT_NOTIFY_PREFS = { approval_digest: true };
+// Absent row means opted IN to both, matching the column defaults.
+var DEFAULT_NOTIFY_PREFS = { approval_digest: true, weekly_digest: true };
 export async function getNotifyPrefs(db, accountId, userId) {
   const row = await db.prepare(
-    "SELECT approval_digest FROM notify_prefs WHERE account_id = ? AND user_id = ?"
+    "SELECT approval_digest, weekly_digest FROM notify_prefs WHERE account_id = ? AND user_id = ?"
   ).bind(accountId, userId).first();
-  return row ? { approval_digest: row.approval_digest === 1 } : { ...DEFAULT_NOTIFY_PREFS };
+  return row
+    ? { approval_digest: row.approval_digest === 1, weekly_digest: row.weekly_digest === 1 }
+    : { ...DEFAULT_NOTIFY_PREFS };
 }
-export async function setApprovalDigestPref(db, accountId, userId, enabled) {
+/**
+ * Set one or both digest preferences. A key left out of `patch` is not
+ * touched, which is what lets an unsubscribe link for one digest leave the
+ * other alone.
+ */
+export async function setNotifyPrefs(db, accountId, userId, patch: { approval_digest?: boolean; weekly_digest?: boolean }) {
+  const current = await getNotifyPrefs(db, accountId, userId);
+  const next = { ...current, ...patch };
   await db.prepare(
-    `INSERT INTO notify_prefs (account_id, user_id, approval_digest, updated_at)
-     VALUES (?, ?, ?, ?)
-     ON CONFLICT(account_id, user_id) DO UPDATE SET approval_digest = excluded.approval_digest, updated_at = excluded.updated_at`
-  ).bind(accountId, userId, enabled ? 1 : 0, Date.now()).run();
+    `INSERT INTO notify_prefs (account_id, user_id, approval_digest, weekly_digest, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(account_id, user_id) DO UPDATE SET
+       approval_digest = excluded.approval_digest,
+       weekly_digest = excluded.weekly_digest,
+       updated_at = excluded.updated_at`
+  ).bind(accountId, userId, next.approval_digest ? 1 : 0, next.weekly_digest ? 1 : 0, Date.now()).run();
+  return next;
+}
+/** Kept for callers that only ever touched the approval digest. */
+export async function setApprovalDigestPref(db, accountId, userId, enabled) {
+  await setNotifyPrefs(db, accountId, userId, { approval_digest: !!enabled });
 }
 export async function listApprovalDigestOptOuts(db, accountId) {
   const { results } = await db.prepare(

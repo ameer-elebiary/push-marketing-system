@@ -7,7 +7,9 @@ import { WEEKLY_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { audienceByPlatform } from "../measure/audience";
 import { summarize, summarizeByPost } from "../measure/roi";
-import { PRODUCT_NAME } from "../brand/identity";
+import { CREDIT_LINE, PARENT_NAME, PRODUCT_NAME } from "../brand/identity";
+import { getNotifyPrefs } from "../db/notifications";
+import { unsubscribeHeaders, unsubscribeUrl } from "../notify/unsubscribe";
 
 // src/digest/weekly.ts
 async function buildDigest(env: Env, accountId, accountName) {
@@ -31,7 +33,7 @@ async function buildDigest(env: Env, accountId, accountName) {
     topPost
   };
 }
-function digestEmail(d, appUrl) {
+function digestEmail(d, appUrl, unsubUrl = null) {
   const money = (c) => "$" + (c / 100).toFixed(2);
   const roi = d.roiPct == null ? "\u2014" : Math.round(d.roiPct) + "%";
   const subject = `Your week on ${PRODUCT_NAME} \u2014 ${money(d.revenueCents)} revenue, ${roi} ROI`;
@@ -42,11 +44,12 @@ function digestEmail(d, appUrl) {
       <p><b>Revenue:</b> ${money(d.revenueCents)} &nbsp; <b>Spend:</b> ${money(d.spendCents)} &nbsp; <b>Profit:</b> ${money(d.profitCents)} &nbsp; <b>ROI:</b> ${roi}</p>
       <p><b>Followers:</b> ${d.totalFollowers.toLocaleString()}</p>
       ${top}
-      <p><a href="${appUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open your dashboard</a></p>
+      <p><a href="${appUrl}" style="display:inline-block;background:#0071E3;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open your dashboard</a></p>
+      ${unsubUrl ? `<p style="color:#889;font-size:12px">Don't want this every week? <a href="${unsubUrl}" style="color:#889">Unsubscribe</a> \u2014 one click, no login.</p>` : ""}
     </div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 a PUSH company.</div>
+    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 ${CREDIT_LINE} ${PARENT_NAME}</div>
   </div>`;
-  const text = `Your week \u2014 ${d.accountName}. Revenue ${money(d.revenueCents)}, Profit ${money(d.profitCents)}, ROI ${roi}, Followers ${d.totalFollowers}. ${appUrl}`;
+  const text = `Your week \u2014 ${d.accountName}. Revenue ${money(d.revenueCents)}, Profit ${money(d.profitCents)}, ROI ${roi}, Followers ${d.totalFollowers}. ${appUrl}${unsubUrl ? `\n\nUnsubscribe: ${unsubUrl}` : ""}`;
   return { subject, html, text };
 }
 function escapeHtml2(s) {
@@ -55,22 +58,32 @@ function escapeHtml2(s) {
 var WEEKLY_BATCH = 25;
 async function weeklyTick(env, appOrigin, open) {
   let emailed = 0;
+  let optedOut = 0;
   const tick = await runAccountCycleTick(env, {
     key: WEEKLY_CYCLE_KEY,
     job: "weekly",
     batch: WEEKLY_BATCH,
     open,
-    meta: () => ({ emailed }),
+    meta: () => ({ emailed, optedOut }),
     handle: async (a) => {
+      // This went out to every owner unconditionally until 0004 added the
+      // preference. Checked before the digest is built, since building it is
+      // the expensive part.
+      const prefs = await getNotifyPrefs(env.DB, a.accountId, a.ownerId);
+      if (!prefs.weekly_digest) { optedOut++; return; }
       const d = await buildDigest(env, a.accountId, a.name);
-      const tpl = digestEmail(d, appOrigin + "/dashboard");
-      const res = await sendEmail(env, { to: a.ownerEmail, subject: tpl.subject, html: tpl.html, text: tpl.text });
+      const unsub = await unsubscribeUrl(appOrigin, env.CREDENTIALS_KEY, "weekly", a.accountId, a.ownerId);
+      const tpl = digestEmail(d, appOrigin + "/dashboard", unsub);
+      const res = await sendEmail(env, {
+        to: a.ownerEmail, subject: tpl.subject, html: tpl.html, text: tpl.text, headers: unsubscribeHeaders(unsub),
+      });
       if (res.sent) emailed++;
     }
   });
   return {
     processed: tick.processed,
     emailed,
+    optedOut,
     complete: tick.complete,
     ran: tick.ran,
     carriedOver: tick.carriedOver

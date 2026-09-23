@@ -2302,6 +2302,10 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <input type="checkbox" id="n_approvalDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
         {"Email me a daily summary when posts are waiting for my review"}
       </label>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:10px 0 0">
+        <input type="checkbox" id="n_weeklyDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
+        {"Email me the weekly digest \u2014 revenue, ROI and your top post"}
+      </label>
       <p id="n_prefMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
     </div>
   </Section>
@@ -2624,18 +2628,20 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const p=await r.json();
           // Absent means opted IN \u2014 the same default the server applies.
           document.getElementById('n_approvalDigest').checked=p.approval_digest!==false;
+          document.getElementById('n_weeklyDigest').checked=p.weekly_digest!==false;
         }catch(e){}
       }
       async function saveNotifyPrefs(){
         var msg=document.getElementById('n_prefMsg');
         var on=document.getElementById('n_approvalDigest').checked;
-        const r=await fetch('/api/notifications/prefs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({approval_digest:on})});
+        var weekly=document.getElementById('n_weeklyDigest').checked;
+        const r=await fetch('/api/notifications/prefs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({approval_digest:on,weekly_digest:weekly})});
         if(!r.ok){
           msg.textContent=(await r.json().catch(function(){return {};})).error||'could not save your notification preference';
           await loadNotifyPrefs();
           return;
         }
-        msg.textContent=on?'Saved \u2014 you will get the daily summary.':'Saved \u2014 daily summary turned off.';
+        msg.textContent='Saved. Daily summary '+(on?'on':'off')+', weekly digest '+(weekly?'on':'off')+'.';
       }
       async function loadWhiteLabel(){
         const r=await fetch('/api/whitelabel'); if(!r.ok) return;
@@ -3062,6 +3068,27 @@ export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
         return false; }
     ` }} />
 </Layout>;
+/** Landing for an unsubscribe link. Plain on purpose: nothing to do here but read it. */
+export var UnsubscribePage = ({ ok, kind }: { ok: any; kind?: any }) => <Layout title={`${ok ? "Unsubscribed" : "Link not valid"} \u2014 ${PRODUCT_NAME}`}>
+  <div class="pm-wrap" style="max-width:520px;margin:80px auto;text-align:center">
+    <div class="card">
+      {ok ? <>
+        <h1 style="margin-top:0">You're unsubscribed</h1>
+        <p style="color:var(--ink-3)">
+          {kind === "weekly"
+            ? "No more weekly digests to this address. Everything else about your account is unchanged."
+            : "No more review-queue summaries to this address. You will still see the queue in the app."}
+        </p>
+        <p style="color:var(--ink-3);font-size:13px">{"Changed your mind? Turn it back on in Settings \u2192 Notifications."}</p>
+      </> : <>
+        <h1 style="margin-top:0">That link isn't valid</h1>
+        <p style="color:var(--ink-3)">{"It may have been cut short by your mail client. You can turn digests off from Settings \u2192 Notifications instead."}</p>
+      </>}
+      <p style="margin-bottom:0"><a class="btn" href="/settings#s-notifications">Open notification settings</a></p>
+    </div>
+  </div>
+</Layout>;
+
 export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Welcome back</span>

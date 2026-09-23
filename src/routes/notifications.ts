@@ -2,7 +2,7 @@ import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
-import { getNotifyPrefs, listNotifications, markAllRead, markRead, setApprovalDigestPref, unreadCount } from "../db/notifications";
+import { getNotifyPrefs, listNotifications, markAllRead, markRead, setNotifyPrefs, unreadCount } from "../db/notifications";
 
 // src/routes/notifications.ts
 export var notificationRoutes = new Hono<AppEnv>();
@@ -32,11 +32,17 @@ notificationRoutes.post("/prefs", requireRole("viewer"), async (c) => {
   const payload = await c.req.json().catch(() => null);
   if (payload === null || typeof payload !== "object" || Array.isArray(payload))
     return c.json({ error: "invalid JSON body" }, 400);
-  const { approval_digest } = payload;
-  if (typeof approval_digest !== "boolean")
-    return c.json({ error: "approval_digest (boolean) required" }, 400);
-  await setApprovalDigestPref(c.env.DB, c.get("accountId"), c.get("userId"), approval_digest);
-  return c.json({ ok: true, approval_digest });
+  const patch: { approval_digest?: boolean; weekly_digest?: boolean } = {};
+  for (const k of ["approval_digest", "weekly_digest"] as const) {
+    if (k in payload) {
+      if (typeof payload[k] !== "boolean") return c.json({ error: `${k} must be a boolean` }, 400);
+      patch[k] = payload[k];
+    }
+  }
+  if (Object.keys(patch).length === 0)
+    return c.json({ error: "approval_digest or weekly_digest (boolean) required" }, 400);
+  const prefs = await setNotifyPrefs(c.env.DB, c.get("accountId"), c.get("userId"), patch);
+  return c.json({ ok: true, ...prefs });
 });
 notificationRoutes.post("/read", requireRole("viewer"), async (c) => {
   const payload = await c.req.json().catch(() => null);

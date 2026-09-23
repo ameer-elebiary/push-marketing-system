@@ -13,7 +13,10 @@ export async function sendEmail(env: Env, msg, fetchImpl = fetch) {
         to: [msg.to],
         subject: msg.subject,
         html: msg.html,
-        ...msg.text ? { text: msg.text } : {}
+        ...msg.text ? { text: msg.text } : {},
+        // List-Unsubscribe and friends. Mail clients surface these as their own
+        // unsubscribe button, and the big providers rank senders that set them.
+        ...msg.headers ? { headers: msg.headers } : {}
       })
     });
     if (!res.ok) {

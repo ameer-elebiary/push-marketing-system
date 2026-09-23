@@ -41,7 +41,7 @@ export async function listAccountsWithOwnerPage(db, opts: Record<string, any> = 
   const limit = Math.max(1, Math.trunc(opts.limit ?? 100));
   const after = opts.after ?? null;
   const keyset = after ? "AND (a.created_at > ? OR (a.created_at = ? AND a.id > ?))" : "";
-  const sql = "SELECT a.id AS accountId, a.name AS name, a.created_at AS createdAt, (SELECT u.email FROM users u WHERE u.account_id = a.id AND u.role = 'owner' ORDER BY u.created_at, u.id LIMIT 1) AS ownerEmail FROM accounts a WHERE EXISTS (SELECT 1 FROM users u2 WHERE u2.account_id = a.id AND u2.role = 'owner') " + keyset + " ORDER BY a.created_at, a.id LIMIT ?";
+  const sql = "SELECT a.id AS accountId, a.name AS name, a.created_at AS createdAt, (SELECT u.email FROM users u WHERE u.account_id = a.id AND u.role = 'owner' ORDER BY u.created_at, u.id LIMIT 1) AS ownerEmail, (SELECT u.id FROM users u WHERE u.account_id = a.id AND u.role = 'owner' ORDER BY u.created_at, u.id LIMIT 1) AS ownerId FROM accounts a WHERE EXISTS (SELECT 1 FROM users u2 WHERE u2.account_id = a.id AND u2.role = 'owner') " + keyset + " ORDER BY a.created_at, a.id LIMIT ?";
   const binds = after ? [after.createdAt, after.createdAt, after.id, limit] : [limit];
   const { results } = await db.prepare(sql).bind(...binds).all();
   const last = results[results.length - 1];
