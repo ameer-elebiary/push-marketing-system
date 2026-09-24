@@ -7,7 +7,10 @@ import { buildCalendar, icsEscape, icsFold } from "../src/calendar/ics";
 
 describe("icsEscape", () => {
   it("escapes the four characters RFC 5545 reserves", () => {
-    expect(icsEscape("a;b,c\\d\nnext")).toBe("a\;b\\,c\\\\d\\nnext");
+    expect(icsEscape("a;b,c\\d\nnext")).toBe("a\\;b\\,c\\\\d\\nnext");
+  });
+  it("escapes a lone CR, so a body cannot start a new property", () => {
+    expect(icsEscape("x\rEND:VEVENT\rBEGIN:VEVENT")).toBe("x\\nEND:VEVENT\\nBEGIN:VEVENT");
   });
 });
 
@@ -60,7 +63,7 @@ describe("buildCalendar", () => {
   });
 
   it("escapes the body and titles by status", () => {
-    expect(ics).toContain("SUMMARY:Scheduled: [bluesky] Launch day\; big news\\, everyone");
+    expect(ics).toContain("SUMMARY:Scheduled: [bluesky] Launch day\\; big news\\, everyone");
     expect(ics).toContain("SUMMARY:[telegram] Went out");
     expect(ics).toContain("SUMMARY:Failed: [mastodon] Oops");
     expect(ics).toContain("STATUS:CANCELLED");

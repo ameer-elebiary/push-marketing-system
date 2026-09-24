@@ -75,3 +75,14 @@ describe("makeImageFn with IMAGE_ENDPOINT", () => {
     expect(sniffImageType(out)).toBe("image/jpeg");
   });
 });
+
+describe("response size", () => {
+  it("refuses a response whose declared size is over the cap, without reading it", async () => {
+    let read = false;
+    const huge = { ok: true, status: 200,
+      headers: new Headers({ "content-type": "image/png", "content-length": String(200 * 1024 * 1024) }),
+      arrayBuffer: async () => { read = true; return new ArrayBuffer(0); } } as any;
+    await expect(generateImageSelfHosted("https://g", undefined, "x", (async () => huge) as any)).rejects.toThrow(/too much/);
+    expect(read).toBe(false);
+  });
+});

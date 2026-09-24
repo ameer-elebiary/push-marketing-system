@@ -13,6 +13,7 @@ const okJson = (body: any) => ({ ok: true, status: 200, json: async () => body, 
 function envWith(objects: Record<string, Uint8Array | null>) {
   return {
     MEDIA: {
+      async head(k: string) { const o: any = await (this as any).get(k); if (!o) return null; const b = await o.arrayBuffer(); return { size: b.byteLength, httpMetadata: o.httpMetadata }; },
       async get(key: string) {
         const b = objects[key];
         if (!b) return null;
@@ -76,7 +77,7 @@ describe("sending a clip", () => {
     const res = await publishToChannel({ ...post, platform: "discord" },
       { platform: "discord", creds: { webhookUrl: "https://discord.com/api/webhooks/1/x" } },
       (async () => okJson({})) as never, big);
-    expect(res.mediaNote).toMatch(/^video is 25\.0 MB; discord allows 25\.0 MB/);
+    expect(res.mediaNote).toMatch(/^video is 10\.00 MB; discord allows 10\.00 MB/);
   });
 });
 
@@ -86,4 +87,14 @@ describe("mediaFileName", () => {
     expect(mediaFileName({ bytes: JPG, contentType: "image/png", alt: null })).toBe("image.png");
     expect(mediaFileName({ bytes: JPG, contentType: "image/jpeg", alt: null })).toBe("image.jpg");
   });
+
+describe("a clip too big for the platform", () => {
+  it("sends the image instead, and says why", async () => {
+    const big = new Uint8Array(VIDEO_LIMITS.discord + 1);
+    const env = envWith({ "a/p1.jpg": JPG, "a/p1.mp4": big });
+    const m = await loadPostMedia(env, { ...post, platform: "discord" }, "discord");
+    expect(m?.kind).toBe("image");
+    expect(m?.fallbackNote).toMatch(/^video is 10\.00 MB; discord allows 10\.00 MB \u2014 sent the image instead/);
+  });
+});
 });

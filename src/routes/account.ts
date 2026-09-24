@@ -1,7 +1,7 @@
 import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
-import { hashPassword, verifyPassword } from "../auth/password";
+import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from "../auth/password";
 import { requireRole } from "../auth/roles";
 import { deleteAccountCascade, findUserById, updatePassword } from "../db/accounts";
 import { recordAudit } from "../db/audit";
@@ -47,7 +47,7 @@ accountRoutes.get("/export", requireRole("owner"), async (c) => {
 });
 accountRoutes.post("/password", rateLimit({ limit: 10, windowSec: 900, keyFn: (c) => "pw:" + c.get("userId") }), async (c) => {
   const { oldPassword, newPassword } = await c.req.json();
-  if (typeof newPassword !== "string" || newPassword.length < 6) return c.json({ error: "new password too short" }, 400);
+  if (typeof newPassword !== "string" || newPassword.length < MIN_PASSWORD_LENGTH) return c.json({ error: `new password must be at least ${MIN_PASSWORD_LENGTH} characters` }, 400);
   const user = await findUserById(c.env.DB, c.get("userId"));
   if (!user || !await verifyPassword(String(oldPassword ?? ""), user.password_hash))
     return c.json({ error: "current password is wrong" }, 403);

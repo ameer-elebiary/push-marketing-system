@@ -26,20 +26,40 @@ export function isProbeable(url: string): boolean {
   if (u.protocol !== "http:" && u.protocol !== "https:") return false;
   if (u.username || u.password) return false;
   if (u.port && u.port !== "80" && u.port !== "443") return false;
-  const host = u.hostname.toLowerCase();
+  // A trailing dot is the same host to DNS ("localhost." is localhost).
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
   if (!host.includes(".")) return false;              // bare names resolve to the inside
   if (/^\[?[0-9a-f:.]+\]?$/i.test(host) && /^[\d.]+$|:/.test(host)) return false; // IP literal, v4 or v6
   return true;
 }
 
+const MAX_HOPS = 3;
+
+/**
+ * Follow redirects by hand, re-checking each hop. With redirect "follow" a
+ * public URL could bounce the probe to an internal one and isProbeable would
+ * never see it.
+ */
 async function probe(url: string, fetchImpl: typeof fetch, method: "HEAD" | "GET") {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
-  try {
-    return await fetchImpl(url, { method, redirect: "follow", signal: ctl.signal });
-  } finally {
-    clearTimeout(timer);
+  let current = url;
+  for (let hop = 0; ; hop++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+    let res: Response;
+    try {
+      res = await fetchImpl(current, { method, redirect: "manual", signal: ctl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    const loc = res.status >= 300 && res.status < 400 ? res.headers?.get?.("location") : null;
+    if (!loc) return res;
+    // A redirect the checker will not follow still proves the link leads
+    // somewhere -- which is all this check claims.
+    let next: string;
+    try { next = new URL(loc, current).toString(); } catch { return res; }
+    if (hop + 1 >= MAX_HOPS || !isProbeable(next)) return { ok: true, status: res.status } as Response;
+    current = next;
   }
 }
 

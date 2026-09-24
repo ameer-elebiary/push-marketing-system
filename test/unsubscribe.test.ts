@@ -55,7 +55,15 @@ function fakeDb(row: any = null) {
         bind(...args: any[]) {
           return {
             async first() { return sql.startsWith("SELECT") ? row : null; },
-            async run() { writes.push({ sql, args }); row = { approval_digest: args[2], weekly_digest: args[3] }; return { meta: { changes: 1 } }; },
+            async run() {
+              // [acct, user, a, w, now, a, w]: null means "leave that column alone".
+              writes.push({ sql, args });
+              row = {
+                approval_digest: args[2] ?? row?.approval_digest ?? 1,
+                weekly_digest: args[3] ?? row?.weekly_digest ?? 1,
+              };
+              return { meta: { changes: 1 } };
+            },
           };
         },
       };
@@ -73,6 +81,17 @@ describe("notify prefs", () => {
     const db = fakeDb();
     const next = await setNotifyPrefs(db, "a", "u", { weekly_digest: false });
     expect(next).toEqual({ approval_digest: true, weekly_digest: false });
-    expect(db.writes[0].args.slice(2, 4)).toEqual([1, 0]);
+    // Only the named column is sent; the other goes as NULL, which COALESCE
+    // keeps as whatever the row already holds.
+    expect(db.writes[0].args.slice(2, 4)).toEqual([null, 0]);
+  });
+
+  it("two changes to different digests both stick, in either order", async () => {
+    // The race this write shape exists to stop: an unsubscribe link and a
+    // Settings toggle landing together used to undo each other.
+    const db = fakeDb({ approval_digest: 1, weekly_digest: 1 });
+    await setNotifyPrefs(db, "a", "u", { weekly_digest: false });
+    const after = await setNotifyPrefs(db, "a", "u", { approval_digest: false });
+    expect(after).toEqual({ approval_digest: false, weekly_digest: false });
   });
 });

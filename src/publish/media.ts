@@ -25,15 +25,26 @@ export const MEDIA_LIMITS = {
  */
 export const VIDEO_LIMITS = {
   telegram: 50 * 1024 * 1024,
-  discord: 25 * 1024 * 1024,
+  // Discord's default upload cap for a non-boosted server has been 10 MiB
+  // since 2024; above it the webhook answers 413.
+  discord: 10 * 1024 * 1024,
   mastodon: 40 * 1024 * 1024,
 };
+
+/**
+ * The largest clip mrkd will store. Below every platform's cap that matters,
+ * and small enough that a publish holding the bytes plus a Blob copy stays
+ * well inside a Worker's 128 MB.
+ */
+export const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 export interface PostMedia {
   /** "image" unless stated; video is chosen per platform by loadPostMedia. */
   kind?: "image" | "video";
   bytes: Uint8Array;
   contentType: string;
+  /** Set when a clip was passed over for the image -- said to the author. */
+  fallbackNote?: string | null;
   /** Description of the image itself; null for posts whose image predates it. */
   alt: string | null;
 }
@@ -44,31 +55,47 @@ export interface PostMedia {
  * Returns null rather than raising if the object has gone missing: a post
  * whose image was swept or deleted should still publish its text, not fail.
  */
-export async function loadPostMedia(env: Env, post, platform?: string): Promise<PostMedia | null> {
-  // The clip when this platform takes one, the still image otherwise -- and
-  // the image too if the clip has gone missing, so a swept video costs the
-  // motion, not the picture.
+/** What would be sent, without reading it: key, kind, size and type from R2 metadata. */
+export async function describePostMedia(env: Env, post, platform?: string) {
+  let fallbackNote: string | null = null;
+  // The clip where this platform takes one and it fits; otherwise the image.
+  // Sized with head(), so a check never pulls 40 MB into memory to measure it.
   if (post?.video_key && platform && VIDEO_LIMITS[platform]) {
-    try {
-      const obj = await env.MEDIA.get(post.video_key);
-      const buf = obj ? await obj.arrayBuffer() : null;
-      if (buf && buf.byteLength > 0) {
-        return { kind: "video", bytes: new Uint8Array(buf), contentType: obj!.httpMetadata?.contentType ?? "video/mp4", alt: post.image_alt ?? null };
+    const h = await env.MEDIA.head(post.video_key).catch(() => null);
+    if (h && h.size > 0) {
+      const limit = VIDEO_LIMITS[platform];
+      if (h.size <= limit) {
+        return { key: post.video_key, kind: "video" as const, size: h.size, contentType: h.httpMetadata?.contentType ?? "video/mp4", fallbackNote };
       }
-    } catch {
-      // fall through to the image
+      fallbackNote = `video is ${sizeLabel(h.size, limit)}; ${platform} allows ${sizeLabel(limit, h.size)} — sent the image instead`;
     }
   }
   if (!post?.image_key) return null;
+  const h = await env.MEDIA.head(post.image_key).catch(() => null);
+  if (!h || !h.size) return null;
+  return { key: post.image_key, kind: "image" as const, size: h.size, contentType: h.httpMetadata?.contentType ?? "image/jpeg", fallbackNote };
+}
+
+/**
+ * The post's media for this platform, or null when it has none.
+ *
+ * Returns null rather than raising if the object has gone missing: a post
+ * whose image was swept or deleted should still publish its text, not fail.
+ */
+export async function loadPostMedia(env: Env, post, platform?: string): Promise<PostMedia | null> {
+  const info = await describePostMedia(env, post, platform);
+  if (!info) return null;
   try {
-    const obj = await env.MEDIA.get(post.image_key);
+    const obj = await env.MEDIA.get(info.key);
     if (!obj) return null;
     const buf = await obj.arrayBuffer();
     if (!buf || buf.byteLength === 0) return null;
     return {
+      kind: info.kind,
       bytes: new Uint8Array(buf),
-      contentType: obj.httpMetadata?.contentType ?? "image/jpeg",
+      contentType: info.contentType,
       alt: post.image_alt ?? null,
+      fallbackNote: info.fallbackNote,
     };
   } catch {
     return null;
@@ -100,8 +127,13 @@ export function mediaFitsPlatform(media: PostMedia | null, platform: string): bo
   return media.bytes.byteLength <= limit;
 }
 
-function kb(bytes: number) {
-  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+function kb(bytes: number, digits = 1) {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(digits)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
+/** A size, with enough precision that it never reads the same as the limit it broke. */
+function sizeLabel(bytes: number, other: number) {
+  return kb(bytes) === kb(other) ? kb(bytes, 2) : kb(bytes);
 }
 
 /**
@@ -117,17 +149,20 @@ function kb(bytes: number) {
  * image is the part that can be left out.
  */
 export function imageWarning(
-  media: PostMedia | null, platform: string, opts: { textLength?: number; captionMax?: number } = {},
+  media: { kind?: "image" | "video"; bytes?: Uint8Array; size?: number; fallbackNote?: string | null } | null,
+  platform: string, opts: { textLength?: number; captionMax?: number } = {},
 ): string | null {
   if (!media) return null;
   const what = media.kind === "video" ? "video" : "image";
-  const limit = limitsFor(media)[platform];
+  const size = media.size ?? media.bytes?.byteLength ?? 0;
+  const limit = limitsFor(media as PostMedia)[platform];
   if (!limit) return `${platform} cannot carry an ${what} here \u2014 sent as text only`;
-  if (media.bytes.byteLength > limit) {
-    return `${what} is ${kb(media.bytes.byteLength)}; ${platform} allows ${kb(limit)} \u2014 sent as text only`;
+  if (size > limit) {
+    return `${what} is ${sizeLabel(size, limit)}; ${platform} allows ${sizeLabel(limit, size)} \u2014 sent as text only`;
   }
   if (opts.captionMax != null && opts.textLength != null && opts.textLength > opts.captionMax) {
     return `copy is ${opts.textLength} characters; a ${platform} photo caption allows ${opts.captionMax} \u2014 sent as text only`;
   }
-  return null;
+  // Nothing wrong with what goes out, but a clip was passed over to get here.
+  return media.fallbackNote ?? null;
 }

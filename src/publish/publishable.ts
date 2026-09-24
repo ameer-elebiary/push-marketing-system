@@ -3,7 +3,7 @@ import { countForPlatform, limitFor } from "./limits";
 import { preparePost } from "./prepare";
 import { TELEGRAM_CAPTION_MAX, publishBlocker } from "./connector";
 import { resolveConnection } from "./resolve";
-import { imageWarning, loadPostMedia } from "./media";
+import { describePostMedia, imageWarning } from "./media";
 import { findLinks } from "./utm";
 import { checkLinks } from "./links";
 
@@ -68,7 +68,9 @@ export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
  * answering here, deliberately: a rotated CREDENTIALS_KEY must never read as
  * "not connected".
  */
-export async function checkSchedulable(env: Env, post, fetchImpl: typeof fetch = fetch): Promise<PublishCheck> {
+export async function checkSchedulable(
+  env: Env, post, fetchImpl: typeof fetch = fetch, opts: { linkBudget?: { left: number } } = {},
+): Promise<PublishCheck> {
   const blocked = publishBlocker(post, await resolveConnection(env, post.account_id, post.platform));
   if (blocked) return { ok: false, error: blocked, blocked: true };
   const check = await checkPublishable(env, post);
@@ -79,7 +81,8 @@ export async function checkSchedulable(env: Env, post, fetchImpl: typeof fetch =
   const warnings: string[] = [];
   const ready = await preparePost(env, post, { links: "placeholder" });
   if (post.image_key || post.video_key) {
-    const media = await loadPostMedia(env, post, post.platform);
+    // Metadata only: a check has no business pulling a 40 MB clip into memory.
+    const media = await describePostMedia(env, post, post.platform);
     const warn = imageWarning(media, post.platform, {
       textLength: ready.body.length,
       captionMax: post.platform === "telegram" ? TELEGRAM_CAPTION_MAX : undefined,
@@ -89,6 +92,13 @@ export async function checkSchedulable(env: Env, post, fetchImpl: typeof fetch =
   // Checked on the tagged body, before tracking: the destination is what has
   // to exist, not mrkd's own redirect.
   const destinations = await preparePost(env, post, { links: "none" });
-  warnings.push(...await checkLinks(findLinks(destinations.body), fetchImpl));
+  // A batch shares one budget, so scheduling fifty posts cannot become five
+  // hundred outbound requests at whatever the bodies link to.
+  let urls = findLinks(destinations.body);
+  if (opts.linkBudget) {
+    urls = urls.slice(0, Math.max(0, opts.linkBudget.left));
+    opts.linkBudget.left -= urls.length;
+  }
+  warnings.push(...await checkLinks(urls, fetchImpl));
   return warnings.length ? { ...check, warnings } : check;
 }

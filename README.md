@@ -194,6 +194,23 @@ npx wrangler secret put TYPESAFE_API_KEY
 `test/jev.test.ts` stubs `fetch`; its last block calls the real API when `TYPESAFE_API_KEY` is in the
 environment (`source ~/.zshrc`) and is skipped otherwise.
 
+### Migrations — check history before applying
+
+`0001_init.sql` is a squashed baseline standing in for migrations lost with the
+original repo. If the live D1's `d1_migrations` table does not list it,
+`wrangler d1 migrations apply --remote` will try to recreate existing tables,
+abort, and 0002 onward never apply — after which the new code's reads of
+`weekly_digest`, `video_key`, `link_tracking` and `calendar_token` fail.
+So, before any deploy:
+
+```
+npx wrangler d1 migrations list pms-dev --remote
+```
+
+If 0001 shows as unapplied on a database that already has tables, mark it
+applied by hand rather than running it. Apply migrations first, then deploy
+the code.
+
 ### Cron triggers — verify before deploying
 
 `wrangler.jsonc` declares three schedules. The two named ones are read straight

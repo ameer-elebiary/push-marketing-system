@@ -48,13 +48,17 @@ export function bestTimes(posts: any[], metrics: any[], opts: { platform?: strin
     byPost.set(m.post_id, a);
   }
   const slots = new Map<string, { weekday: number; hour: number; sum: number; posts: number }>();
+  const inScope = posts.filter((p) => p.published_at && (!opts.platform || p.platform === opts.platform) && byPost.has(p.id));
+  // One unit for every post ranked. A rate (0.05) and a raw count (10) cannot
+  // share a scale -- the counts won every time. Rates when any post has
+  // impressions, and then posts without them sit out; counts otherwise.
+  const byRate = inScope.some((p) => byPost.get(p.id)!.imp > 0);
   let measured = 0;
-  for (const p of posts) {
-    if (!p.published_at || (opts.platform && p.platform !== opts.platform)) continue;
-    const m = byPost.get(p.id);
-    if (!m) continue;
+  for (const p of inScope) {
+    const m = byPost.get(p.id)!;
+    if (byRate && m.imp === 0) continue;
     measured++;
-    const score = m.imp > 0 ? m.i / m.imp : m.i;
+    const score = byRate ? m.i / m.imp : m.i;
     const { weekday, hour } = local(p.published_at, tz);
     const key = `${weekday}:${hour}`;
     const s = slots.get(key) ?? { weekday, hour, sum: 0, posts: 0 };

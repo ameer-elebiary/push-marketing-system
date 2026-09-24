@@ -17,6 +17,7 @@
  * ten-line FastAPI script both work unchanged.
  */
 
+const MAX_BYTES = 20 * 1024 * 1024;
 const TIMEOUT_MS = 90_000;
 
 /** What the bytes actually are, from their first few, or null if not an image. */
@@ -37,26 +38,29 @@ function fromBase64(b64: string) {
 export async function generateImageSelfHosted(
   endpoint: string, token: string | undefined, prompt: string, fetchImpl: typeof fetch = fetch,
 ): Promise<Uint8Array> {
+  // One timeout for the whole exchange, body included: clearing it once the
+  // headers arrived let a server that trickles its body hold the Worker open.
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
-  let res: Response;
+  let bytes: Uint8Array;
   try {
-    res = await fetchImpl(endpoint, {
+    const res = await fetchImpl(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ prompt, width: 1024, height: 1024 }),
       signal: ctl.signal,
     });
+    if (!res.ok) throw new Error(`self-hosted image server returned ${res.status}`);
+    // Refused before reading: a response past this is out of memory for a Worker.
+    if (Number(res.headers?.get?.("content-length") ?? 0) > MAX_BYTES) throw new Error("self-hosted image server returned too much");
+    const type = res.headers?.get?.("content-type") ?? "";
+    bytes = type.startsWith("image/")
+      ? new Uint8Array(await res.arrayBuffer())
+      : fromBase64(String(((await res.json().catch(() => ({}))) as any).image ?? ""));
   } finally {
     clearTimeout(timer);
   }
-  if (!res.ok) throw new Error(`self-hosted image server returned ${res.status}`);
-  const type = res.headers?.get?.("content-type") ?? "";
-  const bytes = type.startsWith("image/")
-    ? new Uint8Array(await res.arrayBuffer())
-    : fromBase64(String(((await res.json().catch(() => ({}))) as any).image ?? ""));
-  // A server that answers 200 with an error page must not land in R2 as a
-  // "picture" -- check the bytes, not the promise.
+  if (bytes.byteLength > MAX_BYTES) throw new Error("self-hosted image server returned too much");
   if (!sniffImageType(bytes)) throw new Error("self-hosted image server returned something that is not an image");
   return bytes;
 }

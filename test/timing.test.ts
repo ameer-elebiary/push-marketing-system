@@ -88,3 +88,22 @@ describe("spreadTimes", () => {
     expect(spreadTimes(3, at(3, 0), at(0, 0), slots)).toEqual([]);
   });
 });
+
+describe("bestTimes units", () => {
+  it("never lets a raw count outrank a rate", async () => {
+    // Five posts with impressions at Tue 9:00 (rate 0.3), and two without at
+    // Thu 18:00 carrying big raw counts. Counts used to win on scale alone.
+    const posts: any[] = [];
+    const metrics: any[] = [];
+    const add = (i: number, day: number, hour: number, clicks: number, imp: number) => {
+      posts.push({ id: `q${i}`, platform: "x", published_at: at(day, hour) });
+      metrics.push({ post_id: `q${i}`, clicks, likes: 0, comments: 0, shares: 0, impressions: imp });
+    };
+    for (let i = 0; i < 5; i++) add(i, i * 7, 9, 30, 100);
+    add(5, 2, 18, 500, 0);
+    add(6, 9, 18, 500, 0);
+    const r = bestTimes(posts, metrics);
+    expect(r.slots[0]).toMatchObject({ weekday: 2, hour: 9 });
+    expect(r.slots.some((s) => s.hour === 18)).toBe(false);
+  });
+});

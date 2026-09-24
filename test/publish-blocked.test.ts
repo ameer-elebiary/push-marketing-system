@@ -144,7 +144,7 @@ describe("checkSchedulable", () => {
     const env = {
       ...(schedEnv(row) as any),
       CREDENTIALS_KEY: KEY,
-      MEDIA: { async get() { return { arrayBuffer: async () => new Uint8Array(MEDIA_LIMITS.bluesky + 1).buffer, httpMetadata: {} }; } },
+      MEDIA: { async head(k: string) { const o: any = await (this as any).get(k); if (!o) return null; const b = await o.arrayBuffer(); return { size: b.byteLength, httpMetadata: o.httpMetadata }; }, async get() { return { arrayBuffer: async () => new Uint8Array(MEDIA_LIMITS.bluesky + 1).buffer, httpMetadata: {} }; } },
     } as never;
     const { checkSchedulable } = await import("../src/publish/publishable");
     const res = await checkSchedulable(env, p({ image_key: "acct/p1.jpg" }));
@@ -159,7 +159,7 @@ describe("checkSchedulable", () => {
     const env = {
       ...(schedEnv(row) as any),
       CREDENTIALS_KEY: KEY,
-      MEDIA: { async get() { return { arrayBuffer: async () => new Uint8Array(10).buffer, httpMetadata: {} }; } },
+      MEDIA: { async head(k: string) { const o: any = await (this as any).get(k); if (!o) return null; const b = await o.arrayBuffer(); return { size: b.byteLength, httpMetadata: o.httpMetadata }; }, async get() { return { arrayBuffer: async () => new Uint8Array(10).buffer, httpMetadata: {} }; } },
     } as never;
     const { checkSchedulable } = await import("../src/publish/publishable");
     const res = await checkSchedulable(env, p({ image_key: "acct/p1.jpg" }));

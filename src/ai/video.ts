@@ -19,6 +19,7 @@ import { imageToVideo } from "../publish/videogen";
 
 // Video takes minutes on consumer hardware. Waiting on a fetch costs a Worker
 // no CPU time, only wall time.
+const MAX_BYTES = 60 * 1024 * 1024;
 const TIMEOUT_MS = 300_000;
 
 export const MOTION_PROMPT =
@@ -45,24 +46,29 @@ function fromB64(s: string) {
 export async function generateVideoSelfHosted(
   endpoint: string, token: string | undefined, image: Uint8Array, prompt: string, fetchImpl: typeof fetch = fetch,
 ): Promise<Uint8Array> {
+  // One timeout for the whole exchange, body included: clearing it once the
+  // headers arrived let a server that trickles its body hold the Worker open.
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
-  let res: Response;
+  let bytes: Uint8Array;
   try {
-    res = await fetchImpl(endpoint, {
+    const res = await fetchImpl(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ prompt, image: b64(image) }),
       signal: ctl.signal,
     });
+    if (!res.ok) throw new Error(`self-hosted video server returned ${res.status}`);
+    // Refused before reading: a response past this is out of memory for a Worker.
+    if (Number(res.headers?.get?.("content-length") ?? 0) > MAX_BYTES) throw new Error("self-hosted video server returned too much");
+    const type = res.headers?.get?.("content-type") ?? "";
+    bytes = type.startsWith("video/")
+      ? new Uint8Array(await res.arrayBuffer())
+      : fromB64(String(((await res.json().catch(() => ({}))) as any).video ?? ""));
   } finally {
     clearTimeout(timer);
   }
-  if (!res.ok) throw new Error(`self-hosted video server returned ${res.status}`);
-  const type = res.headers?.get?.("content-type") ?? "";
-  const bytes = type.startsWith("video/")
-    ? new Uint8Array(await res.arrayBuffer())
-    : fromB64(String(((await res.json().catch(() => ({}))) as any).video ?? ""));
+  if (bytes.byteLength > MAX_BYTES) throw new Error("self-hosted video server returned too much");
   if (!isMp4(bytes)) throw new Error("self-hosted video server returned something that is not an MP4");
   return bytes;
 }

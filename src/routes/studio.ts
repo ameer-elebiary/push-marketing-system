@@ -31,6 +31,7 @@ import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, s
 import { publishToChannel } from "../publish/connector";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { csvObjects } from "../export/csv";
+import { MAX_VIDEO_BYTES } from "../publish/media";
 import { bestTimes, spreadTimes } from "../measure/timing";
 import { sniffImageType } from "../ai/selfhosted";
 import { loadPostMedia } from "../publish/media";
@@ -655,6 +656,9 @@ studioRoutes.post("/posts/bulk", requireRole("editor"), async (c) => {
   return c.json({ ok: true, affected: n, approved, partial, blocked });
 });
 var NEVER_SHIPPABLE = ["rejected", "pending_review"];
+// A published post re-queued goes out a second time: the cron has no memory
+// of having sent it, and Mastodon's idempotency key lasts an hour.
+var ALREADY_PUBLISHED = "this post is already published \u2014 duplicate it to post it again";
 function terminalRefusal(status, verb) {
   return NEVER_SHIPPABLE.includes(status) ? `a ${status} post cannot be ${verb} \u2014 resubmit it for review first` : null;
 }
@@ -668,7 +672,8 @@ function terminalRefusal(status, verb) {
 type ScheduleOutcome =
   | { ok: true; warnings: string[] }
   | { ok: false; status: 400 | 409; body: { error: string; [k: string]: unknown } };
-async function trySchedule(c, post, whenMs, settings): Promise<ScheduleOutcome> {
+async function trySchedule(c, post, whenMs, settings, linkBudget?: { left: number }): Promise<ScheduleOutcome> {
+  if (post.status === "published") return { ok: false, status: 409, body: { error: ALREADY_PUBLISHED } };
   const refusal = terminalRefusal(post.status, "scheduled");
   if (refusal) return { ok: false, status: 409, body: { error: refusal } };
   if (settings.social_requires_approval && !["approved", "ready"].includes(post.status)) {
@@ -678,7 +683,7 @@ async function trySchedule(c, post, whenMs, settings): Promise<ScheduleOutcome> 
   if (whenMs < Date.now() - 6e4) return { ok: false, status: 400, body: { error: "cannot schedule in the past" } };
   // Catch a post that only becomes over-length once campaign tags are added,
   // here rather than on a cron three days from now.
-  const fits = await checkSchedulable(c.env, post);
+  const fits = await checkSchedulable(c.env, post, fetch, { linkBudget });
   if (!fits.ok) return { ok: false, status: 409, body: { error: fits.error, limit: fits.limit, length: fits.length, connect: fits.blocked ? post.platform : undefined } };
   await schedulePost(c.env.DB, c.get("accountId"), post.id, whenMs);
   await auditAsUser(c.env.DB, c.get("accountId"), c.get("userId"), {
@@ -717,14 +722,19 @@ studioRoutes.get("/best-times", requireRole("viewer"), async (c) => {
  * and skipped, the rest still go.
  */
 var BATCH_MAX = 50;
-studioRoutes.post("/schedule-batch", requireRole("approver"), workflowLimit, async (c) => {
+studioRoutes.post("/schedule-batch", requireRole("approver"), async (c) => {
   const accountId = c.get("accountId");
   const { ids, from, to, tz } = await c.req.json().catch(() => ({}));
   if (!Array.isArray(ids) || ids.length === 0) return c.json({ error: "pick at least one post" }, 400);
   if (ids.length > BATCH_MAX) return c.json({ error: `at most ${BATCH_MAX} posts at a time` }, 400);
+  // Charged per post, like /posts/bulk. One unit per batch let fifty posts --
+  // and their link checks -- go through for the price of one.
+  const rate = await checkRate(c.env.RL, workflowKey(accountId), WORKFLOW_LIMIT, WORKFLOW_WINDOW_SEC, ids.length);
+  if (!rate.ok) return rateLimited(c, rate.retryAfter);
   const fromMs = Number(from), toMs = Number(to);
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return c.json({ error: "pick a start and an end date" }, 400);
   if (toMs - fromMs > 92 * 86_400_000) return c.json({ error: "the window can be at most three months" }, 400);
+  if (toMs <= Date.now() + 5 * 60_000) return c.json({ error: "that window has already passed \u2014 pick an end date in the future" }, 400);
   const tzMin = Number.isFinite(Number(tz)) && Math.abs(Number(tz)) <= 14 * 60 ? Number(tz) : 0;
 
   const [all, metrics, settings] = await Promise.all([
@@ -740,11 +750,12 @@ studioRoutes.post("/schedule-batch", requireRole("approver"), workflowLimit, asy
   const byPlatform = new Map<string, any[]>();
   for (const p of posts) byPlatform.set(p.platform, [...(byPlatform.get(p.platform) ?? []), p]);
   const earliest = Math.max(fromMs, Date.now() + 5 * 60_000);
+  const linkBudget = { left: 10 };
   for (const [platform, group] of byPlatform) {
     const { slots } = bestTimes(all, metrics, { platform, tzOffsetMin: tzMin });
     const times = spreadTimes(group.length, earliest, toMs, slots, { tzOffsetMin: tzMin });
     for (let i = 0; i < group.length; i++) {
-      const out = await trySchedule(c, group[i], times[i], settings);
+      const out = await trySchedule(c, group[i], times[i], settings, linkBudget);
       if ("body" in out) skipped.push({ id: group[i].id, reason: out.body.error });
       else scheduled.push({ id: group[i].id, when: times[i], warnings: out.warnings });
     }
@@ -757,6 +768,7 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   const id = c.req.param("id");
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: ALREADY_PUBLISHED }, 409);
   const refusal = terminalRefusal(post.status, "published");
   if (refusal) return c.json({ error: refusal }, 409);
   const settings = await getSettings(c.env.DB, accountId);
@@ -812,7 +824,9 @@ studioRoutes.post("/posts/:id/retry-publish", requireRole("approver"), workflowL
   });
   return c.json({ ok: true, scheduled_at: whenMs });
 });
-studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), async (c) => {
+// Shares the video route's daily budget: this path renders too, and without
+// a limit it was an unmetered way to spend paid renders or tie up the GPU.
+studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), rateLimit({ limit: 20, windowSec: 86400, keyFn: (c) => `vid:${c.get("accountId")}` }), async (c) => {
   const accountId = c.get("accountId");
   const id = c.req.param("id");
   const post = await getPost(c.env.DB, accountId, id);
@@ -830,7 +844,12 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), async (c) => {
   } else {
     const out = await videoFor(c, post);
     if ("error" in out) return c.json({ error: out.error, configured: out.status !== 503 }, out.status);
+    if (out.video.byteLength > MAX_VIDEO_BYTES) return c.json({ error: "the generated video is over 40 MB" }, 502);
     video = out.video;
+    // Kept with the post, so the next send reuses it rather than rendering again.
+    const key = `${accountId}/${id}.mp4`;
+    await c.env.MEDIA.put(key, video, { httpMetadata: { contentType: "video/mp4" } });
+    await setVideoKey(c.env.DB, accountId, id, key);
   }
   const form2 = new FormData();
   form2.set("video", new Blob([video], { type: "video/mp4" }), "promo.mp4");
@@ -929,6 +948,7 @@ studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 
   if (!post) return c.json({ error: "not found" }, 404);
   const out = await videoFor(c, post);
   if ("error" in out) return c.json({ error: out.error }, out.status);
+  if (out.video.byteLength > MAX_VIDEO_BYTES) return c.json({ error: "the generated video is over 40 MB \u2014 shorten it on the model side" }, 502);
   const key = `${accountId}/${id}.mp4`;
   await c.env.MEDIA.put(key, out.video, { httpMetadata: { contentType: "video/mp4" } });
   await setVideoKey(c.env.DB, accountId, id, key);
@@ -959,12 +979,17 @@ studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
  */
 var IMPORT_MAX_ROWS = 500;
 var IMPORT_MAX_BODY = 10000;
-studioRoutes.post("/import", requireRole("editor"), async (c) => {
+var IMPORT_MAX_BYTES = 1024 * 1024;
+studioRoutes.post("/import", requireRole("editor"), rateLimit({ limit: 20, windowSec: 3600, keyFn: (c) => `import:${c.get("accountId")}` }), async (c) => {
   const accountId = c.get("accountId");
+  // Refused before the body is read: D1 is shared by every tenant, and an
+  // unbounded file is memory and rows taken from all of them.
+  if (Number(c.req.header("content-length") ?? 0) > IMPORT_MAX_BYTES) return c.json({ error: "file is over 1 MB \u2014 split it" }, 413);
   const ct = c.req.header("content-type") ?? "";
   const csv = ct.includes("application/json") ? String((await c.req.json().catch(() => ({}))).csv ?? "") : await c.req.text();
+  if (csv.length > IMPORT_MAX_BYTES) return c.json({ error: "file is over 1 MB \u2014 split it" }, 413);
   if (!csv.trim()) return c.json({ error: "empty file" }, 400);
-  const rows = csvObjects(csv);
+  const rows = csvObjects(csv, IMPORT_MAX_ROWS + 1);
   if (rows.length === 0) return c.json({ error: "no rows under the header \u2014 expected columns: platform, body, goal" }, 400);
   if (rows.length > IMPORT_MAX_ROWS) return c.json({ error: `too many rows: ${rows.length}; the limit is ${IMPORT_MAX_ROWS} per file` }, 400);
   const brand = await resolveActiveBrand(c.env.DB, accountId);
@@ -975,7 +1000,8 @@ studioRoutes.post("/import", requireRole("editor"), async (c) => {
   rows.forEach((r, i) => {
     const row = i + 2; // 1-based, after the header
     const platform = (r.platform ?? "").toLowerCase();
-    const body = r.body ?? "";
+    // Undo the export's formula guard, so a round trip returns what went out.
+    const body = (r.body ?? "").replace(/^'(?=[=+\-@\t\r])/, "");
     if (!GENERATABLE_PLATFORMS.includes(platform)) return skipped.push({ row, reason: `unknown platform "${r.platform ?? ""}"` });
     if (!body) return skipped.push({ row, reason: "empty body" });
     if (body.length > IMPORT_MAX_BODY) return skipped.push({ row, reason: `body is ${body.length} characters; the limit is ${IMPORT_MAX_BODY}` });
@@ -1004,7 +1030,7 @@ studioRoutes.get("/export", requireRole("viewer"), async (c) => {
   const posts = (await listPosts(c.env.DB, c.get("accountId"))).filter((p) => p.status === "approved" || p.status === "ready");
   const esc = (v) => {
     let s = String(v ?? "");
-    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return `"${s.replace(/"/g, '""')}"`;
   };
   const rows = ["platform,goal,status,body", ...posts.map((p) => [p.platform, p.goal, p.status, p.body].map(esc).join(","))];

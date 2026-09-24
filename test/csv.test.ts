@@ -31,3 +31,10 @@ describe("csvObjects", () => {
     expect(csvObjects("")).toEqual([]);
   });
 });
+
+describe("parseCsv row limit", () => {
+  it("stops at the limit instead of parsing the whole file", () => {
+    const text = "a" + "\nx".repeat(100000);
+    expect(parseCsv(text, 10)).toHaveLength(10);
+  });
+});

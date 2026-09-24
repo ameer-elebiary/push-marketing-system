@@ -7,7 +7,7 @@
  * quotes, newlines inside quotes, CRLF or LF.
  */
 
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, maxRows = Infinity): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -25,7 +25,13 @@ export function parseCsv(text: string): string[][] {
     if (ch === '"') { quoted = true; continue; }
     if (ch === ",") { row.push(field); field = ""; continue; }
     if (ch === "\r") continue;
-    if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; continue; }
+    if (ch === "\n") {
+      row.push(field); rows.push(row); row = []; field = "";
+      // Stop once the caller has seen enough to refuse, instead of parsing a
+      // million rows to find out there were too many.
+      if (rows.length >= maxRows) return rows.filter((r) => !(r.length === 1 && r[0] === ""));
+      continue;
+    }
     field += ch;
   }
   if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
@@ -34,8 +40,8 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** Header row to keys; keys are lowercased and trimmed so "Body " still works. */
-export function csvObjects(text: string): Record<string, string>[] {
-  const [head, ...body] = parseCsv(text);
+export function csvObjects(text: string, maxRows = Infinity): Record<string, string>[] {
+  const [head, ...body] = parseCsv(text, maxRows === Infinity ? Infinity : maxRows + 1);
   if (!head) return [];
   const keys = head.map((h) => h.trim().toLowerCase());
   return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? "").trim()])));

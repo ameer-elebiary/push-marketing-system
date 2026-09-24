@@ -10,6 +10,21 @@ export async function insertDrafts(db, accountId, brandId, platform, goal, bodie
   );
   await db.batch(stmts);
 }
+/**
+ * Posts for the calendar feed: a window around now, capped. The feed is
+ * public and polled by calendar apps; reading an account's entire history on
+ * every poll was unbounded work behind an unauthenticated URL.
+ */
+export async function listCalendarPosts(db, accountId, now = Date.now()) {
+  const from = now - 90 * 86_400_000;
+  const to = now + 366 * 86_400_000;
+  const { results } = await db.prepare(
+    `SELECT id, platform, body, status, scheduled_at, published_at FROM posts
+     WHERE account_id = ? AND COALESCE(published_at, scheduled_at) BETWEEN ? AND ?
+     ORDER BY COALESCE(published_at, scheduled_at) LIMIT 1000`
+  ).bind(accountId, from, to).all();
+  return results;
+}
 export async function listPosts(db, accountId) {
   const { results } = await db.prepare("SELECT * FROM posts WHERE account_id = ? ORDER BY created_at DESC").bind(accountId).all();
   return results;
@@ -24,7 +39,9 @@ export async function setVideoKey(db, accountId, postId, key) {
   await db.prepare("UPDATE posts SET video_key = ? WHERE id = ? AND account_id = ?").bind(key, postId, accountId).run();
 }
 export async function setImageKey(db, accountId, postId, key, alt = null) {
-  await db.prepare("UPDATE posts SET image_key = ?, image_alt = ? WHERE id = ? AND account_id = ?").bind(key, alt, postId, accountId).run();
+  // The clip was animated from the old image. Keeping it would send a video
+  // of a picture the author has just replaced. The sweep collects the file.
+  await db.prepare("UPDATE posts SET image_key = ?, image_alt = ?, video_key = NULL WHERE id = ? AND account_id = ?").bind(key, alt, postId, accountId).run();
 }
 export async function setStatus(db, accountId, postId, status) {
   await db.prepare("UPDATE posts SET status = ? WHERE id = ? AND account_id = ?").bind(status, postId, accountId).run();

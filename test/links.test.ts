@@ -79,3 +79,28 @@ describe("isProbeable", () => {
     expect(out).toEqual([]);
   });
 });
+
+describe("redirects", () => {
+  const redirect = (to: string) => ({ ok: false, status: 302, headers: new Headers({ location: to }) }) as any;
+
+  it("does not follow a public link that redirects to an internal address", async () => {
+    const seen: string[] = [];
+    const out = await checkLinks(["https://public.example/r"], (async (u: string) => {
+      seen.push(u);
+      return u === "https://public.example/r" ? redirect("http://169.254.169.254/latest/") : res(200);
+    }) as any);
+    expect(seen).toEqual(["https://public.example/r"]);
+    expect(out).toEqual([]);
+  });
+
+  it("follows a public redirect chain and reports where it ends up", async () => {
+    const out = await checkLinks(["https://a.example/"], (async (u: string) =>
+      u === "https://a.example/" ? redirect("https://b.example/gone") : res(404)) as any);
+    expect(out).toEqual(["https://a.example/ returned 404"]);
+  });
+
+  it("treats a trailing-dot host as the host it is", () => {
+    expect(isProbeable("http://localhost./")).toBe(false);
+    expect(isProbeable("http://metadata.google.internal./")).toBe(false);
+  });
+});

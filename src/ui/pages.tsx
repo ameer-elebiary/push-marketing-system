@@ -2276,7 +2276,9 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
           const r=await fetch('/api/team/invite',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
           if(!r.ok){alert(j.error||'error');return false;}
-          const full=location.origin+j.inviteUrl;
+          // The server already returns the absolute link; prefixing the origin
+          // again produced http://sitehttp://site/join and every invite was dead.
+          const full=j.inviteUrl;
           document.getElementById('inviteLink').value=full;
           document.getElementById('inviteResult').style.display='block';
           f.reset();
@@ -3216,10 +3218,20 @@ export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
     ` }} />
 </Layout>;
 /** Landing for an unsubscribe link. Plain on purpose: nothing to do here but read it. */
-export var UnsubscribePage = ({ ok, kind }: { ok: any; kind?: any }) => <Layout title={`${ok ? "Unsubscribed" : "Link not valid"} \u2014 ${PRODUCT_NAME}`}>
+export var UnsubscribePage = ({ ok, kind, confirm }: { ok: any; kind?: any; confirm?: any }) => <Layout title={`${!ok ? "Link not valid" : confirm ? "Unsubscribe" : "Unsubscribed"} \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-wrap" style="max-width:520px;margin:80px auto;text-align:center">
     <div class="card">
-      {ok ? <>
+      {ok && confirm ? <>
+        <h1 style="margin-top:0">Unsubscribe?</h1>
+        <p style="color:var(--ink-3)">
+          {kind === "weekly"
+            ? "Stop the weekly digest to this address. Everything else about your account stays the same."
+            : "Stop the review-queue summaries to this address. You will still see the queue in the app."}
+        </p>
+        <form method="post" style="margin:0">
+          <button type="submit" class="btn btn-accent">Unsubscribe</button>
+        </form>
+      </> : ok ? <>
         <h1 style="margin-top:0">You're unsubscribed</h1>
         <p style="color:var(--ink-3)">
           {kind === "weekly"

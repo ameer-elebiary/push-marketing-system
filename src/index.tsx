@@ -6,10 +6,11 @@ import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PN
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
 import { pruneNotifications } from "./db/notifications";
-import { listDuePosts, listPosts, markPublishedById, recordPublishFailure } from "./db/posts";
+import { listCalendarPosts, listDuePosts, markPublishedById, recordPublishFailure } from "./db/posts";
 import { getReportByToken } from "./db/research";
 import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
 import { buildCalendar } from "./calendar/ics";
+import { clientIp, rateLimit } from "./mw/ratelimit";
 import { isBot, linkByCode, recordClick } from "./publish/tracking";
 import { getAccountName } from "./db/accounts";
 import { drainApprovalDigest, runApprovalDigest } from "./digest/approvals";
@@ -230,15 +231,22 @@ app.get("/join", (c) => c.html(<Join />));
 // route trusts the signature rather than a session; see src/notify/unsubscribe.ts.
 // GET and POST both turn it off: mail clients send POST for the header-driven
 // button (RFC 8058) and a human clicking the link in the body sends GET.
-async function unsubscribe(c) {
+// GET only asks. Mail security scanners (Safe Links, Mimecast, Proofpoint)
+// open every link in a message, so a GET that acted would unsubscribe people
+// who never clicked. POST acts: the confirm button, and the RFC 8058
+// one-click POST mail clients send from the List-Unsubscribe header.
+app.get("/unsubscribe/:token", async (c) => {
+  const claim = await verifyUnsubscribeToken(c.env.CREDENTIALS_KEY, c.req.param("token"));
+  if (!claim) return c.html(<UnsubscribePage ok={false} />, 400);
+  return c.html(<UnsubscribePage ok={true} kind={claim.kind} confirm />);
+});
+app.post("/unsubscribe/:token", async (c) => {
   const claim = await verifyUnsubscribeToken(c.env.CREDENTIALS_KEY, c.req.param("token"));
   if (!claim) return c.html(<UnsubscribePage ok={false} />, 400);
   const key = claim.kind === "weekly" ? "weekly_digest" : "approval_digest";
   await setNotifyPrefs(c.env.DB, claim.accountId, claim.userId, { [key]: false });
   return c.html(<UnsubscribePage ok={true} kind={claim.kind} />);
-}
-app.get("/unsubscribe/:token", unsubscribe);
-app.post("/unsubscribe/:token", unsubscribe);
+});
 app.get("/login", (c) => c.html(<Login />));
 app.get("/forgot", (c) => c.html(<Forgot />));
 app.get("/reset", (c) => c.html(<Reset />));
@@ -279,7 +287,7 @@ app.get("/cal/:token{.+\\.ics}", async (c) => {
   const token = c.req.param("token").replace(/\.ics$/, "");
   const accountId = await getAccountByCalendarToken(c.env.DB, token);
   if (!accountId) return c.text("not found", 404);
-  const [name, posts] = await Promise.all([getAccountName(c.env.DB, accountId), listPosts(c.env.DB, accountId)]);
+  const [name, posts] = await Promise.all([getAccountName(c.env.DB, accountId), listCalendarPosts(c.env.DB, accountId)]);
   const body = buildCalendar(posts as any, { name: name ?? "Posts", origin: c.env.APP_ORIGIN });
   return new Response(body, {
     headers: {
@@ -297,13 +305,13 @@ app.get("/d/:token", async (c) => {
   const branding = await getBranding(c.env.DB, accountId);
   return c.html(<PublicDashboardPage token={c.req.param("token")} branding={branding} />);
 });
-app.get("/api/hq", async (c) => {
+app.get("/api/hq", rateLimit({ limit: 600, windowSec: 3600, keyFn: (c) => `hq:${clientIp(c)}` }), async (c) => {
   const gate = checkOperator(c);
   if (!gate.ok) return c.json({ error: gate.status === 503 ? "operator dashboard not configured" : "unauthorized" }, gate.status);
   const [marketing, scroll] = await Promise.all([marketingStats(c.env), scrollStats(c.env)]);
   return c.json({ marketing, scroll });
 });
-app.get("/api/hq/health", async (c) => {
+app.get("/api/hq/health", rateLimit({ limit: 600, windowSec: 3600, keyFn: (c) => `hq:${clientIp(c)}` }), async (c) => {
   const gate = checkOperator(c);
   if (!gate.ok) return c.json({ error: gate.status === 503 ? "operator dashboard not configured" : "unauthorized" }, gate.status);
   return c.json(await systemHealth(c.env, Date.now()));

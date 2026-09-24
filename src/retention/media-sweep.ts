@@ -124,7 +124,11 @@ async function sweepOrphanMedia(bucket, db, kv, opts: Record<string, any> = {}) 
       }
       if (postsOk) {
         const referenced = await referencedKeys(db, "image_key", "posts", postCandidates, lookupChunk);
-        for (const key of postCandidates) if (!referenced.has(key)) orphans.push({ key, kind: "post" });
+        // Videos live under the same prefix. Only image_key used to be looked
+        // up, so every generated clip read as an orphan and was deleted the
+        // first Monday after it was made.
+        const videos = await referencedKeys(db, "video_key", "posts", postCandidates, lookupChunk);
+        for (const key of postCandidates) if (!referenced.has(key) && !videos.has(key)) orphans.push({ key, kind: "post" });
       }
     }
     if (logoCandidates.length > 0) {

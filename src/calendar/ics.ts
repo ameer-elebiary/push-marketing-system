@@ -23,9 +23,11 @@ export interface CalendarPost {
 export function icsEscape(s: string) {
   return String(s ?? "")
     .replace(/\\/g, "\\\\")
-    .replace(/;/g, "\;")
+    .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    // Any line break, a lone CR included: an app that ends a line on a bare CR
+    // would otherwise read the rest of a post body as new properties.
+    .replace(/\r\n|\r|\n/g, "\\n");
 }
 
 /**

@@ -92,7 +92,16 @@ export async function discordPublish(creds, text, postId, fetchImpl = fetch, med
     form.set("payload_json", JSON.stringify({ content: text }));
     form.set("files[0]", new Blob([media.bytes], { type: media.contentType }), mediaFileName(media));
     const res = await postMultipart(creds.webhookUrl, form, fetchImpl, "discord");
-    return res.ok ? { ok: true, externalId: `discord-${postId}` } : res;
+    if (res.ok) {
+      return { ok: true, externalId: `discord-${postId}`, ...(media.fallbackNote ? { mediaNote: media.fallbackNote } : {}) };
+    }
+    // Too large for this server: a boost raises the cap, and it is not
+    // knowable in advance. The file failed, not the post, so send the text
+    // and say so rather than failing five times and never posting at all.
+    if (!/^discord 413\b/.test(String(res.error))) return res;
+    const textOnly = await postWebhook(creds.webhookUrl, { content: text }, fetchImpl, "discord");
+    if (!textOnly.ok) return textOnly;
+    return { ok: true, externalId: `discord-${postId}`, mediaNote: `this Discord server refused the ${media.kind === "video" ? "video" : "image"} as too large \u2014 sent as text only` };
   }
 
   const res = await postWebhook(creds.webhookUrl, { content: text }, fetchImpl, "discord");

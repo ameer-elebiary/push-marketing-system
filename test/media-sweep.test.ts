@@ -29,9 +29,12 @@ function fakeBucket(objects: Array<{ key: string; uploaded: number }>) {
 }
 
 /** `referenced` is the set of keys still pointed at by a posts/settings row. */
-function fakeDb(referenced: string[], opts: { postsIndex?: boolean; logoIndex?: boolean } = {}) {
+function fakeDb(referenced: string[], opts: { postsIndex?: boolean; logoIndex?: boolean; videos?: string[] } = {}) {
   const audits: any[] = [];
   const ref = new Set(referenced);
+  // Keys held by posts.video_key, answered only to a video_key lookup -- so a
+  // sweep that never asks about videos cannot pass by accident.
+  const vids = new Set(opts.videos ?? []);
   const db: any = {
     audits,
     prepare(sql: string) {
@@ -45,7 +48,8 @@ function fakeDb(referenced: string[], opts: { postsIndex?: boolean; logoIndex?: 
           return null;
         },
         async all() {
-          return { results: stmt._args.filter((a) => ref.has(a)).map((k) => ({ k })) };
+          const pool = sql.includes("video_key") ? vids : ref;
+          return { results: stmt._args.filter((a) => pool.has(a)).map((k) => ({ k })) };
         },
         async run() {
           if (sql.startsWith("INSERT INTO audit_log")) audits.push(stmt._args);
@@ -78,6 +82,18 @@ describe("media sweep: what it deletes", () => {
     expect(bucket.deleted).toEqual(["acct1/orphan.jpg"]);
     expect(report.deleted).toBe(1);
     expect(report.complete).toBe(true);
+  });
+
+  it("never deletes a video a post still references", async () => {
+    // Every generated clip used to be deleted the first Monday after it was
+    // made: only image_key was looked up.
+    const bucket = fakeBucket([
+      { key: "acct1/p1.jpg", uploaded: OLD },
+      { key: "acct1/p1.mp4", uploaded: OLD },
+      { key: "acct1/old.mp4", uploaded: OLD },
+    ]);
+    await sweep(bucket, fakeDb(["acct1/p1.jpg"], { videos: ["acct1/p1.mp4"] }));
+    expect(bucket.deleted).toEqual(["acct1/old.mp4"]);
   });
 
   it("never deletes an image a post still references", async () => {

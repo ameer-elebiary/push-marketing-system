@@ -76,17 +76,22 @@ export async function getNotifyPrefs(db, accountId, userId) {
  * other alone.
  */
 export async function setNotifyPrefs(db, accountId, userId, patch: { approval_digest?: boolean; weekly_digest?: boolean }) {
-  const current = await getNotifyPrefs(db, accountId, userId);
-  const next = { ...current, ...patch };
+  // Only the columns in the patch are written, in one statement. A read then
+  // a write of both let two concurrent changes -- an unsubscribe link and a
+  // Settings toggle -- race, and the later one quietly undid the opt-out the
+  // earlier one had just recorded.
+  const bit = (v?: boolean) => (v === undefined ? null : v ? 1 : 0);
+  const a = bit(patch.approval_digest);
+  const w = bit(patch.weekly_digest);
   await db.prepare(
     `INSERT INTO notify_prefs (account_id, user_id, approval_digest, weekly_digest, updated_at)
-     VALUES (?, ?, ?, ?, ?)
+     VALUES (?, ?, COALESCE(?, 1), COALESCE(?, 1), ?)
      ON CONFLICT(account_id, user_id) DO UPDATE SET
-       approval_digest = excluded.approval_digest,
-       weekly_digest = excluded.weekly_digest,
+       approval_digest = COALESCE(?, approval_digest),
+       weekly_digest = COALESCE(?, weekly_digest),
        updated_at = excluded.updated_at`
-  ).bind(accountId, userId, next.approval_digest ? 1 : 0, next.weekly_digest ? 1 : 0, Date.now()).run();
-  return next;
+  ).bind(accountId, userId, a, w, Date.now(), a, w).run();
+  return await getNotifyPrefs(db, accountId, userId);
 }
 /** Kept for callers that only ever touched the approval digest. */
 export async function setApprovalDigestPref(db, accountId, userId, enabled) {

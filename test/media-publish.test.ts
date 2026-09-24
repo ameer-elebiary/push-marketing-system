@@ -12,7 +12,7 @@ const post = (over = {}) => ({ id: "p1", platform: "telegram", body: "hello", im
 const okJson = (body: any) => ({ ok: true, status: 200, json: async () => body, text: async () => "" }) as any;
 
 function envWithObject(obj: any) {
-  return { MEDIA: { async get() { return obj; } } } as never;
+  return { MEDIA: { async get() { return obj; }, async head(k: string) { const o: any = await (this as any).get(k); if (!o) return null; const b = await o.arrayBuffer(); return { size: b.byteLength, httpMetadata: o.httpMetadata }; } } } as never;
 }
 
 describe("loadPostMedia", () => {
@@ -43,7 +43,7 @@ describe("loadPostMedia", () => {
     // image is acceptable; losing the post is not.
     expect(await loadPostMedia(envWithObject(null), post({ image_key: "acct/gone.jpg" }))).toBeNull();
     expect(await loadPostMedia(
-      { MEDIA: { async get() { throw new Error("r2 down"); } } } as never,
+      { MEDIA: { async get() { throw new Error("r2 down"); }, async head() { throw new Error("r2 down"); } } } as never,
       post({ image_key: "acct/p1.jpg" }),
     )).toBeNull();
   });
@@ -199,7 +199,7 @@ describe("publishing with an image", () => {
       const res = await publishToChannel(post({ platform: "discord" }),
         { platform: "discord", creds: { webhookUrl: "https://discord.com/api/webhooks/1/x" } },
         (async () => okJson({})) as never, big);
-      expect(res.mediaNote).toMatch(/8\.0 MB; discord allows 8\.0 MB/);
+      expect(res.mediaNote).toMatch(/8\.00 MB; discord allows 8\.00 MB/);
     });
 
     it("bluesky: over the cap says 976 KB, so the author knows the number", async () => {
@@ -231,5 +231,28 @@ describe("publishing with an image", () => {
         (async () => okJson({})) as never, null);
       expect(res.mediaNote).toBeUndefined();
     });
+  });
+});
+
+describe("discord refusing the attachment", () => {
+  it("sends the text on a 413 and says the file was refused, instead of failing the post", async () => {
+    const calls: string[] = [];
+    const res = await publishToChannel(post({ platform: "discord" }),
+      { platform: "discord", creds: { webhookUrl: "https://discord.com/api/webhooks/1/x" } },
+      (async (_u: string, init: any) => {
+        const multipart = init.body instanceof FormData;
+        calls.push(multipart ? "file" : "text");
+        return multipart ? ({ ok: false, status: 413, text: async () => "request entity too large" } as any) : okJson({});
+      }) as never, IMG);
+    expect(calls).toEqual(["file", "text"]);
+    expect(res.ok).toBe(true);
+    expect(res.mediaNote).toMatch(/refused the image as too large/);
+  });
+
+  it("still fails on any other error, so a bad webhook is not hidden", async () => {
+    const res = await publishToChannel(post({ platform: "discord" }),
+      { platform: "discord", creds: { webhookUrl: "https://discord.com/api/webhooks/1/x" } },
+      (async () => ({ ok: false, status: 404, text: async () => "unknown webhook" }) as any) as never, IMG);
+    expect(res.ok).toBe(false);
   });
 });
