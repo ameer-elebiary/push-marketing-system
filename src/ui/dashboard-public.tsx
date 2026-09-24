@@ -1,6 +1,6 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
-import { PRODUCT_NAME } from "../brand/identity";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
 
 type PublicDashboardPageProps = { token?: any; branding?: any };
 
@@ -296,7 +296,7 @@ export var PublicDashboardPage = ({ token, branding }: PublicDashboardPageProps)
         <div class="cd-foot">
           <span>
             <strong>{brandName}</strong>
-            {whiteLabeled ? "" : " \u2014 your marketing department, as software."}
+            {whiteLabeled ? "" : ` \u2014 ${PRODUCT_TAGLINE}`}
           </span>
           <span>Live, read-only view. Refreshes automatically.</span>
         </div>

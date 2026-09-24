@@ -17,7 +17,7 @@ export function welcomeEmail(opts) {
   const subject = `Welcome to ${PRODUCT_NAME}`;
   const html = wrap(`
     <h1 style="margin:0 0 12px">Welcome, ${escapeHtml(opts.accountName)}</h1>
-    <p>Your marketing department is ready. Teach it your brand (or import from your website), and it will write, publish, and prove the ROI.</p>
+    <p>Your workspace is ready. Set up your brand (or import it from your website), and ${PRODUCT_NAME} will produce, publish and measure your content.</p>
     <p><a href="${opts.appUrl}" style="display:inline-block;background:#1B2A44;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open your studio</a></p>
   `);
   const text = `Welcome to ${PRODUCT_NAME}. Open your studio: ${opts.appUrl}`;

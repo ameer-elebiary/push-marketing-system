@@ -1,7 +1,7 @@
 import { Mark, PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav } from "./design";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
-import { PRODUCT_NAME } from "../brand/identity";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { IMPLEMENTED_PLATFORMS } from "../publish/connector";
 
@@ -37,7 +37,7 @@ var PlatformOptions = ({ plain }: { plain?: any }) => <>
   ))}
 </>;
 
-export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing department, as software`} description={`Fire the agency. ${PRODUCT_NAME} runs your marketing end-to-end \u2014 writes, designs, publishes, and proves the ROI in one system that learns your brand.`} wide chrome={<MarketingNav />}>
+export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGLINE}`} description={`${PRODUCT_NAME} learns your brand, produces on-brand content, publishes it across your channels, and reports what it earned \u2014 in revenue, not reach.`} wide chrome={<MarketingNav />}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         .lp-hero .pm-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(32px,5vw,68px);align-items:center}
@@ -101,20 +101,20 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
     <section id="top" class="mk-band tint lp-hero">
       <div class="pm-wrap">
         <div>
-          <span class="pm-eyebrow">{"Your marketing department \u2014 as software"}</span>
+          <span class="pm-eyebrow">{"Marketing operations platform"}</span>
           <h1 class="mk-display">
-            {"Fire the agency."}
+            {"Marketing you can measure."}
             <br />
-            {"Install the department."}
+            {"From brief to revenue."}
           </h1>
           <p class="mk-sub">
-            {`${PRODUCT_NAME} writes it, designs it, and publishes it \u2014 then measures what it made, in money. The only marketing that proves it worked.`}
+            {`${PRODUCT_NAME} learns your brand, produces on-brand content, publishes it across your channels, and reports what it earned \u2014 in revenue, not reach.`}
           </p>
           <div class="pm-row" style="gap:10px">
             <a class="btn btn-lg btn-accent" href="#start">Start free</a>
             <a class="btn btn-lg" href="#how">See how it works</a>
           </div>
-          <p class="lp-kick">Teach it your brand once. Run every brand you own from one login.</p>
+          <p class="lp-kick">Set up each brand once. Manage every brand from one login.</p>
         </div>
         <div class="lp-visual" aria-hidden="true">
           <span class="pm-eyebrow" style="margin-bottom:4px">Live ROI</span>
@@ -144,47 +144,47 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
     </section>
     <section class="mk-band">
       <div class="pm-wrap">
-        <h2 class="mk-h2" style="max-width:19ch">{"You're paying either way \u2014 and flying blind."}</h2>
+        <h2 class="mk-h2" style="max-width:19ch">{"Most marketing spend can't be traced."}</h2>
         <p class="lp-statement">
-          {"Agencies are expensive and can't "}
-          <strong>prove</strong>
-          {` a single dollar came back. Tools are generic and still leave the work to you. ${PRODUCT_NAME} does the work `}
+          {"Reports show reach and engagement, rarely "}
+          <strong>revenue</strong>
+          {`. Most tools handle one step and leave the rest to your team. ${PRODUCT_NAME} connects the whole process `}
           <strong>and</strong>
-          {" shows you the money."}
+          {" ties it to the numbers leadership asks for."}
         </p>
       </div>
     </section>
     <section id="how" class="mk-band tint">
       <div class="pm-wrap">
         <h2 class="mk-h2">How it works</h2>
-        <p class="mk-lede">{"From website URL to published, measured campaigns \u2014 in four moves."}</p>
+        <p class="mk-lede">{"From your website to published, measured campaigns \u2014 in four steps."}</p>
         <div class="mk-grid-3">
           <div class="pm-panel lp-step">
             <span class="lp-num">1</span>
-            <h3>Teach your brand</h3>
+            <h3>Set up your brand</h3>
             <p>
-              {"Paste your website URL and it learns your voice, audience and offer in seconds \u2014 or tell it yourself."}
+              {"Import from your website and it captures your voice, audience and offer \u2014 or enter them yourself."}
             </p>
           </div>
           <div class="pm-panel lp-step">
             <span class="lp-num">2</span>
-            <h3>It makes the work</h3>
+            <h3>Produce content</h3>
             <p>
-              On-brand copy and AI images, ready to run. No brief, no back-and-forth, no waiting on a designer.
+              On-brand copy, images and short video for each channel, ready for your team to review.
             </p>
           </div>
           <div class="pm-panel lp-step">
             <span class="lp-num">3</span>
             <h3>Publish or schedule</h3>
             <p>
-              Auto-publish across your channels, or keep the approval dial on you. You choose how much rope it gets.
+              Publish automatically or require sign-off first. Your team sets the approval rules.
             </p>
           </div>
           <div class="pm-panel lp-step">
             <span class="lp-num">4</span>
-            <h3>See the ROI</h3>
+            <h3>Measure the return</h3>
             <p>
-              Live returns in money, not likes. And it learns from every winner, so next quarter is sharper.
+              Spend, revenue and ROI for every post and campaign. Each result informs the next round.
             </p>
           </div>
         </div>
@@ -192,21 +192,21 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
     </section>
     <section class="mk-band">
       <div class="pm-wrap">
-        <h2 class="mk-h2">What you're installing</h2>
-        <p class="mk-lede">Not another tool. A department that runs, proves, and compounds.</p>
+        <h2 class="mk-h2">One system, end to end</h2>
+        <p class="mk-lede">Replace a stack of disconnected tools with a single workflow your whole team works in.</p>
         <div class="mk-grid-3">
           <div class="pm-panel lp-pillar">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10" /></svg>
-            <h3>Runs it all</h3>
+            <h3>The full workflow</h3>
             <p>
-              {"Teach your brand once, then it writes, designs, schedules and publishes \u2014 the whole department, on tap."}
+              {"Brand knowledge, content, approvals, scheduling and publishing \u2014 in one place, with a full audit trail."}
             </p>
           </div>
           <div class="pm-panel lp-pillar">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
             <h3>Proves the return</h3>
             <p>
-              A live ROI and ROAS dashboard in real money. Every dollar spent is traceable to what it made.
+              Live ROI and ROAS reporting. Every dollar of spend is traceable to the revenue it produced.
             </p>
           </div>
           <div class="pm-panel lp-pillar">
@@ -215,9 +215,9 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
               <path d="M21 4v5h-5" />
               <path d="M14.6 12a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0" />
             </svg>
-            <h3>Gets smarter every quarter</h3>
+            <h3>Improves with use</h3>
             <p>
-              {"A Brand Brain that learns from your edits and your winners. It compounds \u2014 and nobody can copy your brain."}
+              {"A brand knowledge base that learns from your team's edits and your best-performing posts."}
             </p>
           </div>
         </div>
@@ -226,9 +226,9 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
     <section class="mk-band ink">
       <div class="pm-wrap" style="display:flex;gap:44px;align-items:center;flex-wrap:wrap">
         <div style="flex:1;min-width:280px">
-          <h2 class="mk-h2">In money, not vanity metrics.</h2>
+          <h2 class="mk-h2">Reported in revenue.</h2>
           <p class="mk-lede">
-            {`No impressions theatre. ${PRODUCT_NAME} ties spend to revenue and shows you the number that actually matters.`}
+            {`${PRODUCT_NAME} connects spend to revenue, so every report answers the question leadership actually asks.`}
           </p>
         </div>
         <div style="min-width:250px;background:rgba(255,255,255,.06);border-radius:var(--r-inner);padding:20px 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)">
@@ -247,37 +247,37 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
     </section>
     <section class="mk-band tint">
       <div class="pm-wrap">
-        <h2 class="mk-h2">Why not an agency</h2>
+        <h2 class="mk-h2">Built for in-house teams and agencies</h2>
         <div class="lp-cmp">
           <div class="row">
             <div class="cell head">{"\xA0"}</div>
-            <div class="cell head">Agency</div>
-            <div class="cell head ps">{PRODUCT_NAME}</div>
+            <div class="cell head ps">In-house teams</div>
+            <div class="cell head ps">Agencies</div>
           </div>
           <div class="row">
-            <div class="cell lbl">Cost</div>
-            <div class="cell">Retainer every month</div>
-            <div class="cell ps">A fraction, no headcount</div>
+            <div class="cell lbl">Brands</div>
+            <div class="cell">Every brand you own, one login</div>
+            <div class="cell">Each client in its own brand workspace</div>
           </div>
           <div class="row">
-            <div class="cell lbl">Proof of ROI</div>
-            <div class="cell">Slides and vibes</div>
-            <div class="cell ps">Live ROI in real money</div>
+            <div class="cell lbl">Approvals</div>
+            <div class="cell">Set who signs off, and when</div>
+            <div class="cell">Reviewer roles across your team</div>
           </div>
           <div class="row">
-            <div class="cell lbl">Speed</div>
-            <div class="cell">Days per round</div>
-            <div class="cell ps">Minutes, on demand</div>
+            <div class="cell lbl">Reporting</div>
+            <div class="cell">Live ROI for leadership</div>
+            <div class="cell">White-labelled reports and client dashboards</div>
           </div>
           <div class="row">
-            <div class="cell lbl">Lock-in</div>
-            <div class="cell">Leaves with your knowledge</div>
-            <div class="cell ps">The brain stays yours</div>
+            <div class="cell lbl">Accountability</div>
+            <div class="cell">An audit log of every change</div>
+            <div class="cell">Your branding on everything the client sees</div>
           </div>
           <div class="row">
-            <div class="cell lbl">Learns over time</div>
-            <div class="cell">Starts over each brief</div>
-            <div class="cell ps">Compounds every quarter</div>
+            <div class="cell lbl">Knowledge</div>
+            <div class="cell">Brand knowledge that stays with you</div>
+            <div class="cell">Export your data whenever you need to</div>
           </div>
         </div>
       </div>
@@ -285,8 +285,8 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
     <section id="start" class="mk-band paper lp-start-band">
       <div class="pm-wrap">
         <div>
-          <h2 class="mk-h2">Install your department today.</h2>
-          <p class="mk-lede">Two minutes to set up. Free to start. It proves itself before you pay for anything.</p>
+          <h2 class="mk-h2">Get started in minutes.</h2>
+          <p class="mk-lede">Free to start. See results before you choose a plan.</p>
           <ul class="lp-checks">
             <li>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
@@ -298,14 +298,14 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
             </li>
             <li>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              {"Shows live ROI in real money"}
+              {"Reports ROI in revenue, live"}
             </li>
           </ul>
         </div>
         <div class="lp-start">
           <div id="signupBox">
             <h2>Start free</h2>
-            <p class="pm-sub" style="margin-bottom:18px">Install your marketing department in two minutes.</p>
+            <p class="pm-sub" style="margin-bottom:18px">Set up your workspace in two minutes.</p>
             <form method="post" action="/auth/signup" onsubmit="return toJson(this)">
               <label for="su-company">Company name</label>
               <input id="su-company" name="accountName" required />
@@ -329,7 +329,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 your marketing
           </div>
           <div id="loginBox" style="display:none">
             <h2>Welcome back</h2>
-            <p class="pm-sub" style="margin-bottom:18px">Log in to your marketing department.</p>
+            <p class="pm-sub" style="margin-bottom:18px">Log in to your workspace.</p>
             <form method="post" action="/auth/login" onsubmit="return toJson(this)">
               <label for="li-email">Email</label>
               <input id="li-email" type="email" name="email" required />
@@ -3171,7 +3171,7 @@ export var UnsubscribePage = ({ ok, kind }: { ok: any; kind?: any }) => <Layout 
 export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Welcome back</span>
-    <h2>Log in to your marketing department</h2>
+    <h2>Log in to your workspace</h2>
     <form method="post" action="/auth/login" onsubmit="return doLogin(this)">
       <label for="login-email">Email</label>
       <input id="login-email" type="email" name="email" required placeholder="you@company.com" />

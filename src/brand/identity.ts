@@ -11,7 +11,11 @@
  */
 
 export const PRODUCT_NAME = "mrkd";
-export const PRODUCT_TAGLINE = "Your marketing department, as software.";
+// Professional register on purpose. The earlier "fire the agency" line
+// attacked the group's own agency, PUSH Marketing -- and agencies are
+// customers here: multi-brand, white-label reports and client dashboards
+// exist for them.
+export const PRODUCT_TAGLINE = "Marketing you can measure.";
 
 /**
  * The divisions that built it, credited in the footer.

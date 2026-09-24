@@ -1,6 +1,6 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
 import { DESIGN_CSS } from "./design";
-import { PRODUCT_NAME } from "../brand/identity";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
 
 type Section2Props = { title?: any; children?: any };
 type BulletsProps = { items?: any };
@@ -365,7 +365,7 @@ export var PublicReport = ({ kind, title, createdAt, data, branding }: PublicRep
           <footer class="rpt-foot">
             <span>
               <strong>{brandName}</strong>
-              {whiteLabeled ? null : " \u2014 your marketing department, as software."}
+              {whiteLabeled ? null : ` \u2014 ${PRODUCT_TAGLINE}`}
             </span>
             <span>{"Confidential \u2014 prepared for the recipient."}</span>
           </footer>
