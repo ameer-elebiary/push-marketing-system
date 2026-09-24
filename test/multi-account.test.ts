@@ -269,9 +269,10 @@ describe("digests and notifications go only to current members of that account",
     const b = await w.signup("bravo");
     // a's owner is also an admin in B. Owner stays signup-only, so B's owner is still b.
     w.addSeat(a.userId, b.accountId, "admin");
+    // Sorted here: two signups in the same millisecond tie on created_at.
     const page = await listAccountsWithOwnerPage(w.db, { limit: 10 });
-    expect(page.rows.map((r: any) => [r.accountId, r.ownerEmail])).toEqual([[a.accountId, a.email], [b.accountId, b.email]]);
-    expect((await listMembers(w.db, b.accountId)).map((m: any) => [m.email, m.role])).toEqual([[b.email, "owner"], [a.email, "admin"]]);
+    expect(page.rows.map((r: any) => [r.accountId, r.ownerEmail]).sort()).toEqual([[a.accountId, a.email], [b.accountId, b.email]].sort());
+    expect((await listMembers(w.db, b.accountId)).map((m: any) => [m.email, m.role]).sort()).toEqual([[a.email, "admin"], [b.email, "owner"]]);
     expect((await listMembers(w.db, a.accountId)).map((m: any) => [m.email, m.role])).toEqual([[a.email, "owner"]]);
   });
 });
@@ -384,6 +385,74 @@ describe("the invite link for a new email", () => {
     await w.kv.put("invite:legacy", JSON.stringify({ userId: id, accountId: a.accountId }));
     expect((await w.browser().req("POST", "/auth/accept-invite", { token: "legacy", password: "admin-chosen" })).status).toBe(400);
     expect((w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(id) as any).h).toBe(before);
+  });
+});
+
+describe("switching accounts", () => {
+  async function twoAccounts() {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const b = await w.signup("bravo");
+    const c = await w.signup("charlie");
+    w.addSeat(a.userId, b.accountId, "viewer");   // a's owner is a viewer in B, not in C
+    return { w, a, b, c };
+  }
+  const sessionAccount = (w: any, sid: string) => (w.db.sqlite.prepare("SELECT account_id AS id FROM sessions WHERE id = ?").get(sid) as any).id;
+
+  it("only into an account you are a member of; anything else is the same 404, and nothing moves", async () => {
+    const { w, a, c } = await twoAccounts();
+    const notMember = await a.b.req("POST", "/auth/switch", { accountId: c.accountId });
+    const noSuch = await a.b.req("POST", "/auth/switch", { accountId: "no-such-account" });
+    expect(notMember).toEqual({ status: 404, json: { error: "not found" } });
+    expect(noSuch).toEqual(notMember);
+    expect(sessionAccount(w, a.b.sid!)).toBe(a.accountId);
+    expect((await a.b.req("POST", "/api/probe")).json).toEqual({ accountId: a.accountId, role: "owner" });
+    expect((await w.browser().req("POST", "/auth/switch", { accountId: c.accountId })).status).toBe(401);
+  });
+
+  it("moves the session, takes that account's role, is audited there, and becomes where login lands", async () => {
+    const { w, a, b } = await twoAccounts();
+    expect((await a.b.req("POST", "/auth/switch", { accountId: b.accountId })).status).toBe(200);
+    expect((await a.b.req("POST", "/api/probe")).json).toEqual({ accountId: b.accountId, role: "viewer" });
+    expect((await a.b.req("GET", "/api/audit")).status).toBe(403);
+    expect(w.db.sqlite.prepare("SELECT account_id, actor_role FROM audit_log WHERE action = 'session.switched'").get())
+      .toEqual({ account_id: b.accountId, actor_role: "viewer" });
+    const again = w.browser();
+    await again.req("POST", "/auth/login", { email: a.email, password: a.password });
+    expect((await again.req("POST", "/api/probe")).json.accountId).toBe(b.accountId);
+    // And back.
+    expect((await a.b.req("POST", "/auth/switch", { accountId: a.accountId })).status).toBe(200);
+    expect((await a.b.req("GET", "/api/audit")).status).toBe(200);
+  });
+
+  it("is POST only", async () => {
+    const { a, b } = await twoAccounts();
+    expect((await a.b.req("GET", `/auth/switch?accountId=${b.accountId}`)).status).toBe(404);
+  });
+
+  it("refuses a request from a tab still showing the other account (409), and writes nothing", async () => {
+    const { w, a, b } = await twoAccounts();
+    w.db.sqlite.prepare("UPDATE memberships SET role = 'admin' WHERE user_id = ? AND account_id = ?").run(a.userId, b.accountId);
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro'").run();
+    // Tab 1 loaded on A. Tab 2 (same cookie) switches to B.
+    await a.b.req("POST", "/auth/switch", { accountId: b.accountId });
+    const stale = await a.b.req("POST", "/api/team/invite", { email: "meant-for-a@example.com", role: "editor" }, { "X-Account-Id": a.accountId });
+    expect(stale).toEqual({ status: 409, json: { error: "account_switched" } });
+    expect(w.userIdOf("meant-for-a@example.com")).toBeUndefined();
+    // A tab that knows it is on B, or a client that sends no header, carries on.
+    expect((await a.b.req("POST", "/api/probe", undefined, { "X-Account-Id": b.accountId })).status).toBe(200);
+    expect((await a.b.req("POST", "/api/probe")).status).toBe(200);
+  });
+
+  it("deleting an account needs its id in the body, and it must be the session's", async () => {
+    const { w, a, b } = await twoAccounts();
+    const stillThere = (id: string) => !!w.db.sqlite.prepare("SELECT id FROM accounts WHERE id = ?").get(id);
+    expect((await a.b.req("DELETE", "/api/account")).status).toBe(400);
+    expect((await a.b.req("DELETE", "/api/account", { accountId: b.accountId })).status).toBe(400);
+    expect(stillThere(a.accountId) && stillThere(b.accountId)).toBe(true);
+    expect((await a.b.req("DELETE", "/api/account", { accountId: a.accountId })).status).toBe(200);
+    expect(stillThere(a.accountId)).toBe(false);
+    expect(stillThere(b.accountId)).toBe(true);
   });
 });
 

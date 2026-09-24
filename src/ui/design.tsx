@@ -114,7 +114,8 @@ transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ea
 box-shadow:inset 0 0 0 1px var(--hairline)}
 .pm-tab .count{font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;
 color:var(--accent-ink)}
-.pm-nav-end{display:flex;align-items:center;gap:6px;margin-left:auto}`;
+.pm-nav-end{display:flex;align-items:center;gap:6px;margin-left:auto}
+.pm-nav-end select{width:auto;max-width:180px;margin:0;padding:6px 10px;font-size:13px}`;
 var CSS_PAGE_HEADER = `.pm-head{padding:clamp(10px,2vw,22px) 0 clamp(14px,2vw,24px);max-width:64ch}
 .pm-eyebrow{display:block;font-family:var(--font-mono);font-size:11px;font-weight:600;
 letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 12px}
@@ -629,7 +630,51 @@ async function loadNavRole(){
   var el=document.getElementById('navAudit'); if(!el) return;
   try{ var r=await fetch('/api/account'); if(!r.ok) return;
     var a=await r.json();
-    el.style.display=(['admin','owner'].indexOf(a.role)>=0)?'':'none'; }catch(e){}
+    if(!pmAccountId) pmAccountId=a.accountId||null;
+    el.style.display=(['admin','owner'].indexOf(a.role)>=0)?'':'none';
+    fillAccountSwitcher(a); }catch(e){}
+}
+// --- Several accounts, one login --------------------------------------------
+// This tab remembers the account it was showing when it loaded, and every
+// same-origin /api/ request says so in X-Account-Id. If another tab switched
+// the session meanwhile, the server answers 409 instead of quietly writing into
+// the other account. The server check is the control; this only carries it.
+var pmAccountId=null;
+(function(){
+  var realFetch=window.fetch;
+  window.fetch=function(input,init){
+    var url=typeof input==='string'?input:(input&&input.url)||'';
+    var path=url; try{ var u=new URL(url,location.href); path=u.origin===location.origin?u.pathname:''; }catch(e){ path=''; }
+    if(pmAccountId && path.indexOf('/api/')===0){
+      init=Object.assign({},init||{});
+      var h=new Headers(init.headers||(typeof input!=='string'&&input.headers)||undefined);
+      h.set('X-Account-Id',pmAccountId); init.headers=h;
+    }
+    return realFetch.call(window,input,init).then(function(res){
+      if(res.status===409 && path.indexOf('/api/')===0){
+        res.clone().json().then(function(j){
+          if(j&&j.error==='account_switched'){ alert('You switched accounts in another tab. This page will reload.'); location.reload(); }
+        }).catch(function(){});
+      }
+      return res;
+    });
+  };
+})();
+function fillAccountSwitcher(a){
+  var sel=document.getElementById('navAccount'); if(!sel) return;
+  var list=(a&&a.accounts)||[]; if(list.length<2) return;
+  sel.textContent='';
+  list.forEach(function(x){ var o=document.createElement('option'); o.value=x.id; o.textContent=x.name; if(x.id===a.accountId) o.selected=true; sel.appendChild(o); });
+  sel.style.display='';
+}
+async function switchAccount(sel){
+  sel.disabled=true;
+  try{
+    var r=await fetch('/auth/switch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accountId:sel.value})});
+    if(r.ok){ location.assign('/app'); return; }
+    alert('Could not switch account.');
+    if(pmAccountId) sel.value=pmAccountId;
+  }catch(e){} finally{ sel.disabled=false; }
 }
 // --- Cookie consent: honest, non-modal, privacy-preserving ------------------
 // The product sets exactly ONE cookie \u2014 the strictly-necessary session cookie \u2014 and wires
@@ -811,6 +856,8 @@ export var TopNav = ({ current }: TopNavProps) => {
         {tab("/settings", "Settings")}
       </div>
       <div class="pm-nav-end">
+        {/* Filled and shown by loadNavRole() only for someone in two or more accounts. */}
+        <select id="navAccount" aria-label="Switch account" style="display:none" onchange="switchAccount(this)" />
         <a class="btn btn-sm btn-quiet" href="/notifications" aria-label="Notifications">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 8-3 8h18s-3-1-3-8" />

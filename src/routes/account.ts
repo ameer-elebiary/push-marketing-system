@@ -142,6 +142,12 @@ accountRoutes.delete("/dashboard-share", requireRole("admin"), async (c) => {
 accountRoutes.delete("/", requireRole("owner"), async (c) => {
   const accountId = c.get("accountId");
   const userId = c.get("userId");
+  // The one irreversible action gets a hard gate, not just the X-Account-Id
+  // check: the caller must name the account, and it must be the session's.
+  // A person who owns two accounts must never delete the other one because a
+  // tab was stale or a switch happened in between.
+  const body = await c.req.json().catch(() => ({}));
+  if (body?.accountId !== accountId) return c.json({ error: "confirm which account to delete: accountId must match the account you are in" }, 400);
   const actor = await resolveActor(c.env.DB, userId, accountId);
   const logoKey = await getWhiteLabelLogoKey(c.env.DB, accountId);
   const sweep = await sweepAccountMedia(c.env.MEDIA, accountId);

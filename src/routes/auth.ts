@@ -5,6 +5,7 @@ import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "../auth/passw
 import { mintResetToken, parseResetToken, resetTokenMatches, sha256Hex } from "../auth/reset-token";
 import { createAccountWithUser, findMember, findUserByEmail, landingAccountId, listMembers } from "../db/accounts";
 import { ROLES } from "../auth/roles";
+import { requireAuth } from "../auth/middleware";
 import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
 import { auditAsUser } from "../db/audit-actor";
@@ -244,6 +245,32 @@ authRoutes.post(
       summary: "Reset their password using an emailed link, ending all other sessions"
     });
     return c.json({ ok: true });
+  }
+);
+// Move this session to another account the same person belongs to. POST only:
+// the cookie is SameSite=Lax, so a cross-site POST carries no session, whereas
+// a GET ?account= switch could be fired by any page to flip someone between
+// their own accounts and make their next write land in the wrong one.
+authRoutes.post(
+  "/switch",
+  requireAuth,
+  rateLimit({ limit: 60, windowSec: 900, keyFn: (c) => `switch:${c.get("userId")}` }),
+  async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    const accountId = body?.accountId;
+    // "No such account" and "not a member" get the same answer, so the switch
+    // cannot be used to probe which accounts exist.
+    if (typeof accountId !== "string" || !accountId) return c.json({ error: "not found" }, 404);
+    if (!await switchSessionAccount(c.env.DB, getCookie(c, "sid"), accountId)) return c.json({ error: "not found" }, 404);
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "session.switched",
+      entity_type: "user",
+      entity_id: c.get("userId"),
+      // No "from": this row is read by this account's admins, and which other
+      // accounts the person belongs to is none of their business.
+      summary: "Switched into this account"
+    });
+    return c.json({ ok: true, accountId });
   }
 );
 authRoutes.post("/logout", async (c) => {

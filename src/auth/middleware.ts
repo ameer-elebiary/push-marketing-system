@@ -17,6 +17,14 @@ export async function requireAuth(c, next) {
   if (!sid) return c.json({ error: "unauthorized" }, 401);
   const session = await getSession(c.env.DB, sid);
   if (!session) return c.json({ error: "unauthorized" }, 401);
+  // Wrong-tab guard. A tab still showing account A, after another tab switched
+  // this session to B, would otherwise create posts, invite people or delete
+  // "the account" in B. The page says which account it is showing; if that is
+  // not the session's, refuse rather than guess. The header never CHOOSES the
+  // account -- it can only stop a request. Absent means an older page or a
+  // script, which gets exactly the behaviour it always had.
+  const shown = c.req.header("x-account-id");
+  if (shown && shown !== session.account_id) return c.json({ error: "account_switched" }, 409);
   adopt(c, session);
   await next();
 }

@@ -2678,11 +2678,12 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       // listener \u2014 a single decoding context, and dataset hands the value back already
       // decoded. That is what makes it safe for this page to use the shared FULL
       // escaper (& < > " ') from the design module, which it now does.
-      var accountName='';
+      var accountName=''; var accountId='';
       async function loadAccount(){
         const r=await fetch('/api/account'); if(!r.ok){ location.href='/'; return; }
         const a=await r.json();
         accountName=(a.account&&a.account.name)||'';
+        accountId=a.accountId||'';
         document.getElementById('a_name').textContent=accountName||'\u2014';
         document.getElementById('a_email').textContent=a.email||'\u2014';
         document.getElementById('a_role').textContent=a.role||'\u2014';
@@ -3216,7 +3217,9 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(!confirm('Permanently delete this account and ALL its data? This cannot be undone.')) return;
         const btn=document.getElementById('dzBtn'); const label=btn.textContent;
         btn.disabled=true; btn.textContent='Deleting\u2026';
-        const r=await fetch('/api/account',{method:'DELETE'});
+        // Names the account being deleted. The server refuses unless it is the one
+        // this session is in, so a tab left open on another account cannot delete this one.
+        const r=await fetch('/api/account',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({accountId:accountId})});
         if(r.ok){ location.href='/'; return; }
         btn.textContent=label; dzGate();
         alert((await r.json()).error||'Could not delete account');
