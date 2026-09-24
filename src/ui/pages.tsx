@@ -1058,9 +1058,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var err=p.publish_last_error||'no error detail was recorded';
         var n=Number(p.publish_attempts)||0;
         // Calm treatment on purpose \u2014 a tinted inset and a weighted label, not a red
-        // alarm. The accent rail is the signal gold: a failed-but-retryable post is the
-        // "needs you" state, which is exactly what the one accent is spent on.
-        return '<div class="st-fail" style="border-left:3px solid var(--accent)">'
+        // alarm. A quiet tint of the error colour and a hairline all the way round:
+        // a one-sided accent stripe is the most recognisable tell of generated UI.
+        return '<div class="st-fail" style="border:1px solid color-mix(in srgb,var(--bad) 28%,transparent);background:color-mix(in srgb,var(--bad) 5%,transparent)">'
           +'<div style="font-size:11.5px;font-weight:660;letter-spacing:.02em;color:var(--bad)">PUBLISHING FAILED'
             +(n?' \xB7 gave up after '+n+' of '+__maxAttempts+' attempts':'')
             +(p.publish_failed_at?' \xB7 '+esc(whenLabel(p.publish_failed_at)):'')
