@@ -1,6 +1,7 @@
 import type { AppEnv, Env } from "./types";
 import { Hono } from "hono";
 import { requireAuth, requirePage } from "./auth/middleware";
+import { PageAccount } from "./ui/layout";
 import { PLANS } from "./billing/plans";
 import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PNG, PUSH_HOLDING_LOGO_WHITE_PNG } from "./brand/assets";
 import { buildPublicDashboard } from "./dashboard/public";
@@ -216,16 +217,19 @@ app.get("/legal", (c) => c.html(<LegalIndex />));
 app.get("/terms", (c) => c.html(<Terms />));
 app.get("/privacy", (c) => c.html(<Privacy />));
 app.get("/dpa", (c) => c.html(<Dpa />));
-app.get("/app", requirePage, (c) => c.html(<AppShell />));
-app.get("/dashboard", requirePage, (c) => c.html(<Dashboard />));
-app.get("/calendar", requirePage, (c) => c.html(<Calendar />));
-app.get("/campaigns", requirePage, (c) => c.html(<Campaigns />));
-app.get("/queue", requirePage, (c) => c.html(<Queue />));
-app.get("/notifications", requirePage, (c) => c.html(<Notifications />));
-app.get("/team", requirePage, (c) => c.html(<Team />));
-app.get("/audit", requirePage, (c) => c.html(<Audit />));
-app.get("/research", requirePage, (c) => c.html(<Research />));
-app.get("/settings", requirePage, (c) => c.html(<Settings />));
+// Logged-in pages carry the session's account in the markup (see PageAccount),
+// so the tab's wrong-account guard is armed from its first request.
+var authedPage = (Page) => [requirePage, (c) => c.html(<PageAccount.Provider value={c.get("accountId")}><Page /></PageAccount.Provider>)] as const;
+app.get("/app", ...authedPage(AppShell));
+app.get("/dashboard", ...authedPage(Dashboard));
+app.get("/calendar", ...authedPage(Calendar));
+app.get("/campaigns", ...authedPage(Campaigns));
+app.get("/queue", ...authedPage(Queue));
+app.get("/notifications", ...authedPage(Notifications));
+app.get("/team", ...authedPage(Team));
+app.get("/audit", ...authedPage(Audit));
+app.get("/research", ...authedPage(Research));
+app.get("/settings", ...authedPage(Settings));
 app.get("/join", (c) => c.html(<Join />));
 
 // One-click unsubscribe from a digest, no login. The token is signed, so the

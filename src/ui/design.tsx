@@ -639,7 +639,11 @@ async function loadNavRole(){
 // same-origin /api/ request says so in X-Account-Id. If another tab switched
 // the session meanwhile, the server answers 409 instead of quietly writing into
 // the other account. The server check is the control; this only carries it.
+// Seeded from the page itself (the pm-account meta tag, written by the server
+// when it rendered this page for a logged-in session), so even the first request
+// the tab makes carries it. /api/account is only a fallback for pages without it.
 var pmAccountId=null;
+try{ var pmSeed=document.querySelector('meta[name="pm-account"]'); if(pmSeed&&pmSeed.content) pmAccountId=pmSeed.content; }catch(e){}
 (function(){
   var realFetch=window.fetch;
   window.fetch=function(input,init){

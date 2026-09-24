@@ -1,11 +1,22 @@
+import { createContext, useContext } from "hono/jsx";
 import { DESIGN_CSS, UI_JS } from "./design";
 import { APP_ORIGIN, PRODUCT_NAME } from "../brand/identity";
+
+/**
+ * The account the session was in when this page was rendered. Written into the
+ * page so the tab knows which account it is showing from its very first
+ * request (UI_JS sends it as X-Account-Id), instead of learning it from a
+ * later /api/account read that another tab's switch could already have changed.
+ */
+export var PageAccount = createContext<string | null>(null);
 
 type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any };
 
 // src/ui/layout.tsx
 var OG_IMAGE = `${APP_ORIGIN}/og.png`;
-export var Layout = ({ title, description, wide, chrome, children }: LayoutProps) => (
+export var Layout = ({ title, description, wide, chrome, children }: LayoutProps) => {
+  const accountId = useContext(PageAccount);
+  return (
   // The design system is Studio Dark: the APP is dark by default, the marketing
   // Landing/pricing (wide) are a light Keynote showcase. Pinning data-theme on <html>
   // lets each surface win over the reader's OS preference in its own direction, while
@@ -34,6 +45,7 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
         <meta name="twitter:description" content={description} />
         <meta name="twitter:image" content={OG_IMAGE} />
       </>}
+      {accountId ? <meta name="pm-account" content={accountId} /> : null}
       <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
       <script dangerouslySetInnerHTML={{ __html: UI_JS }} />
     </head>
@@ -43,4 +55,5 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
       <main id="main" class={wide ? "pm-main" : "pm-main pm-wrap"}>{children}</main>
     </body>
   </html>
-);
+  );
+};
