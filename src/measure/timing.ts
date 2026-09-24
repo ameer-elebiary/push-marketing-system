@@ -39,10 +39,16 @@ const DEFAULT_SLOTS: Slot[] = [
 
 export function bestTimes(posts: any[], metrics: any[], opts: { platform?: string; tzOffsetMin?: number; limit?: number } = {}): BestTimes {
   const tz = opts.tzOffsetMin ?? 0;
-  const byPost = new Map<string, { i: number; n: number; imp: number }>();
+  const byPost = new Map<string, { i: number; n: number; imp: number; iPlatform: number }>();
   for (const m of metrics) {
-    const a = byPost.get(m.post_id) ?? { i: 0, n: 0, imp: 0 };
-    a.i += (m.clicks ?? 0) + (m.likes ?? 0) + (m.comments ?? 0) + (m.shares ?? 0);
+    const a = byPost.get(m.post_id) ?? { i: 0, n: 0, imp: 0, iPlatform: 0 };
+    const interactions = (m.clicks ?? 0) + (m.likes ?? 0) + (m.comments ?? 0) + (m.shares ?? 0);
+    a.i += interactions;
+    // Tracked clicks are counted by mrkd, not the platform. They stay out of a
+    // platform's engagement RATE -- mixing them in ranked posts by when
+    // tracking was switched on -- but they are the whole signal on a channel
+    // that reports no impressions, so counts keep them.
+    if (!String(m.id ?? "").startsWith("lt:")) a.iPlatform += interactions;
     a.imp += m.impressions ?? 0;
     a.n++;
     byPost.set(m.post_id, a);
@@ -58,7 +64,7 @@ export function bestTimes(posts: any[], metrics: any[], opts: { platform?: strin
     const m = byPost.get(p.id)!;
     if (byRate && m.imp === 0) continue;
     measured++;
-    const score = byRate ? m.i / m.imp : m.i;
+    const score = byRate ? m.iPlatform / m.imp : m.i;
     const { weekday, hour } = local(p.published_at, tz);
     const key = `${weekday}:${hour}`;
     const s = slots.get(key) ?? { weekday, hour, sum: 0, posts: 0 };

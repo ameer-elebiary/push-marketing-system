@@ -47,7 +47,11 @@ export async function preparePost(env: Env, post, opts: { links?: LinkMode } = {
       body = mapLinks(body, (u) => (u.startsWith(own) ? u : placeholderUrl(origin)));
     } else {
       const codes = new Map<string, string>();
-      for (const u of links) codes.set(u, await codeFor(env.DB, post.account_id, post.id, u));
+      for (const u of links) {
+        let href = u;
+        try { href = new URL(u).href; } catch { /* keep as written */ }
+        codes.set(u, await codeFor(env.DB, post.account_id, post.id, href));
+      }
       body = mapLinks(body, (u) => (codes.has(u) ? shortUrl(origin, codes.get(u)!) : u));
     }
   }

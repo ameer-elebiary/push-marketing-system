@@ -1,3 +1,4 @@
+import { planLimits } from "../billing/enforce";
 import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { MAX_BUDGET_CENTS, formatCents, isCentsInput } from "../approval/budget";
@@ -58,7 +59,17 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
   if (budget.value !== void 0) await setBudgetThreshold(c.env.DB, accountId, budget.value);
   if (body.utm_enabled !== void 0 || utmMedium !== void 0)
     await setUtm(c.env.DB, accountId, { enabled: body.utm_enabled, medium: utmMedium });
-  if (body.link_tracking !== void 0) await setLinkTracking(c.env.DB, accountId, body.link_tracking);
+  if (body.link_tracking !== void 0) {
+    // Short links live on mrkd's own domain. On a free, unverified signup
+    // they are a redirect service for anyone -- one phishing link could get
+    // the domain blocklisted for every customer and the login page with it.
+    if (body.link_tracking) {
+      const { billing } = await planLimits(c.env, accountId);
+      if (!billing?.plan || billing.plan === "free")
+        return c.json({ error: "click tracking is on paid plans \u2014 upgrade to turn it on", upgrade: true }, 402);
+    }
+    await setLinkTracking(c.env.DB, accountId, body.link_tracking);
+  }
   const from = before?.social_requires_approval;
   if (dialSent && from !== to) {
     await auditAsUser(c.env.DB, accountId, c.get("userId"), {

@@ -72,6 +72,13 @@ export async function setImageKey(db, accountId, postId, key, alt = null) {
   // of a picture the author has just replaced. The sweep collects the file.
   await db.prepare("UPDATE posts SET image_key = ?, image_alt = ?, video_key = NULL WHERE id = ? AND account_id = ?").bind(key, alt, postId, accountId).run();
 }
+/** Off the schedule and back to draft, with its approval votes gone. */
+export async function revertToDraft(db, accountId, postId) {
+  await db.batch([
+    db.prepare("UPDATE posts SET status = 'draft', scheduled_at = NULL WHERE id = ? AND account_id = ?").bind(postId, accountId),
+    db.prepare("DELETE FROM post_approvals WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
+  ]);
+}
 export async function setStatus(db, accountId, postId, status) {
   await db.prepare("UPDATE posts SET status = ? WHERE id = ? AND account_id = ?").bind(status, postId, accountId).run();
 }
@@ -123,6 +130,10 @@ export async function markPublished(db, accountId, postId, whenMs) {
 export async function deletePost(db, accountId, postId) {
   await db.batch([
     db.prepare("DELETE FROM metrics WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
+    // Deleting the post is how an owner takes back a wrong link; left behind,
+    // the code kept redirecting and each click re-created metrics for a post
+    // that no longer existed.
+    db.prepare("DELETE FROM tracked_links WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
     db.prepare("DELETE FROM corrections WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
     db.prepare("DELETE FROM post_comments WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
     // The approval casts go with the post for the same reason the thread does: a

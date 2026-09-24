@@ -1319,7 +1319,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<div class="pm-note st-count" id="c_'+esc(p.id)+'" style="margin:2px 0 0;font-size:12px;text-align:right"></div>'
           // Why it failed, or that it is mid-backoff. Exactly one of these can render
           // (they key off different statuses), and both are silent for a healthy post.
-          +failureHtml(p)+backoffHtml(p)
+          +failureHtml(p)+backoffHtml(p)+clicksHtml(p)
           // Jev content check (POST /api/jev/content-check): filled by qaCheck() on demand, empty until then.
           +'<div class="pm-note st-qa" id="qa_'+esc(p.id)+'" style="margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px"></div>'
           // Use the generated description when there is one. "Generated image
@@ -1347,7 +1347,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="repurpose" data-id="'+esc(p.id)+'">\u2194 Repurpose</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
-          +(p.image_key?'<button type="button" class="btn btn-sm btn-quiet" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post\'s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
+          +(p.image_key?'<button type="button" class="btn btn-sm btn-quiet" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="syncscroll" data-id="'+esc(p.id)+'">\u21BA Sync Scroll sales</button>'
           // Review rounds. Collapsed by default so the list stays skimmable.
@@ -1472,8 +1472,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           if(!r.ok){ alert(j.error||'Could not schedule'); return; }
           var msg='Scheduled '+j.scheduled.length+' post'+(j.scheduled.length===1?'':'s')+'.';
           var warned=j.scheduled.filter(function(s){return s.warnings&&s.warnings.length;});
-          if(warned.length) msg+='\n\n'+warned.length+' with warnings \u2014 check them in the queue.';
-          if(j.skipped.length) msg+='\n\nSkipped '+j.skipped.length+':\n'+j.skipped.slice(0,8).map(function(s){return '\u2022 '+s.reason;}).join('\n');
+          if(warned.length) msg+='\\n\\n'+warned.length+' with warnings \u2014 check them in the queue.';
+          if(j.skipped.length) msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return '\u2022 '+s.reason;}).join('\\n');
           alert(msg);
           document.getElementById('spreadBox').style.display='none';
           await load();
@@ -1491,7 +1491,21 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!r.ok){alert((await r.json()).error||'error');return;}
         await load();
       }
-      async function load(){ const r=await fetch('/api/studio/posts'); const {posts}=await r.json();
+      // Tracked clicks, fetched alongside the posts and joined here. Quiet
+      // until tracking is on and someone has clicked.
+      var __clicks={};
+      function clicksHtml(p){
+        var c=__clicks[p.id]; if(!c||!c.total) return '';
+        var host=function(u){ try{ var x=new URL(u); return x.host+x.pathname.replace(/\\/$/,''); }catch(e){ return u; } };
+        var detail=c.links.map(function(l){ return l.clicks+' \u00B7 '+host(l.url); }).join('\\n');
+        return '<div class="pm-note" style="margin:4px 0 0;font-size:12px" title="'+esc(detail)+'">'
+          +'<strong>'+c.total+'</strong> tracked click'+(c.total===1?'':'s')
+          +(c.links.length>1?' across '+c.links.length+' links':' \u00B7 '+esc(host(c.links[0].url)))+'</div>';
+      }
+      async function loadClicks(){
+        try{ var r=await fetch('/api/studio/link-clicks'); if(r.ok) __clicks=(await r.json()).byPost||{}; }catch(e){}
+      }
+      async function load(){ await loadClicks(); const r=await fetch('/api/studio/posts'); const {posts}=await r.json();
         __posts=posts||[]; __postsLoaded=true; render();
         var hint=document.getElementById('genHint'); if(hint) hint.style.display=__posts.length?'none':'inline';
         loadActivation(); }
@@ -1571,7 +1585,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         const j=await r.json().catch(function(){return {};});
         if(!r.ok){ alert(j.error||'Import failed'); return; }
         var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
-        if(j.skipped&&j.skipped.length){ msg+='\n\nSkipped '+j.skipped.length+':\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\n')+(j.skipped.length>8?'\n\u2026':''); }
+        if(j.skipped&&j.skipped.length){ msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\\n')+(j.skipped.length>8?'\\n\u2026':''); }
         alert(msg); await load(); }
       async function publishNow(id){
         const r=await fetch('/api/studio/posts/'+id+'/publish',{method:'POST',headers:{'content-type':'application/json'}});

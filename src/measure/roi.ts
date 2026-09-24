@@ -57,6 +57,10 @@ export function summarize(metrics) {
   const sum = (f) => metrics.reduce((a, m) => a + f(m), 0);
   const impressions = sum((m) => m.impressions);
   const clicks = sum((m) => m.clicks);
+  // Clicks counted through mrkd's short links ride in rows whose id starts
+  // "lt:". They are real clicks, but no platform reported impressions for
+  // them, so they stay out of CTR -- which otherwise went past 100%.
+  const link_clicks = metrics.reduce((a, m) => a + (String(m.id ?? "").startsWith("lt:") ? m.clicks : 0), 0);
   const spend_cents = sum((m) => m.spend_cents);
   const revenue_cents = sum((m) => m.revenue_cents);
   const profit_cents = revenue_cents - spend_cents;
@@ -72,7 +76,8 @@ export function summarize(metrics) {
     profit_cents,
     roi_pct: spend_cents > 0 ? profit_cents / spend_cents * 100 : null,
     roas: spend_cents > 0 ? revenue_cents / spend_cents : null,
-    ctr_pct: impressions > 0 ? clicks / impressions * 100 : null,
+    ctr_pct: impressions > 0 ? (clicks - link_clicks) / impressions * 100 : null,
+    link_clicks,
     likes,
     comments,
     shares,

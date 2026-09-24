@@ -22,7 +22,7 @@ import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
 import { deleteMediaKeys } from "../db/media";
 import { listMetrics, recordMetric } from "../db/metrics";
-import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost } from "../db/posts";
+import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft } from "../db/posts";
 import { getScrollPush, recordScrollPush } from "../db/scroll";
 import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
@@ -31,6 +31,7 @@ import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, s
 import { publishToChannel } from "../publish/connector";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { csvObjects } from "../export/csv";
+import { clicksByPost, pruneCodes } from "../publish/tracking";
 import { MAX_VIDEO_BYTES } from "../publish/media";
 import { bestTimes, spreadTimes } from "../measure/timing";
 import { sniffImageType } from "../ai/selfhosted";
@@ -542,7 +543,12 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
   const id = c.req.param("id");
   const payload = await readJson(c);
   if (!payload) return c.json({ error: "invalid JSON body" }, 400);
-  const { body, status } = payload;
+  const { body } = payload;
+  // "ready" counts as approved everywhere a post is let through to the queue,
+  // but editors could set it themselves -- skipping the approver role and a
+  // two-approval policy in one PATCH. It now goes through approval like
+  // "approved" does, because that is what it means.
+  const status = payload.status === "ready" ? "approved" : payload.status;
   const existing = await getPost(c.env.DB, accountId, id);
   if (!existing) return c.json({ error: "not found" }, 404);
   const isDecision = status === "approved" || status === "rejected";
@@ -562,6 +568,21 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
   if (typeof body === "string" && body !== existing.body) {
     await recordCorrection(c.env.DB, accountId, existing.brand_id, id, existing.body, body);
     await updateBody(c.env.DB, accountId, id, body);
+    // An approval is of the words that were approved. Changing them on an
+    // approved or scheduled post used to leave it approved and queued, and the
+    // cron published text nobody had reviewed. Back to draft, votes cleared,
+    // off the schedule.
+    if (["approved", "ready", "scheduled"].includes(existing.status)) {
+      await revertToDraft(c.env.DB, accountId, id);
+      await auditAsUser(c.env.DB, accountId, userId, {
+        action: "post.unapproved_by_edit",
+        entity_type: "post",
+        entity_id: id,
+        summary: `Edited a ${existing.status} post; it went back to draft for review`,
+        meta: { from: existing.status }
+      });
+      existing.status = "draft";
+    }
   }
   let approval;
   if (typeof status === "string" && ["draft", "approved", "rejected", "ready"].includes(status) && existing.status !== "published") {
@@ -795,6 +816,9 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
       : c.json({ error: "publish failed", detail: result.error }, 502);
   }
   await markPublished(c.env.DB, accountId, id, nowMs());
+  // A failed attempt with different links would otherwise leave live codes
+  // for text that never went out.
+  if (c.env.APP_ORIGIN) await pruneCodes(c.env.DB, accountId, id, ready.body, c.env.APP_ORIGIN).catch(() => {});
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
     action: "post.published",
     entity_type: "post",
@@ -948,6 +972,10 @@ async function videoFor(c, post) {
   if (!video) return { error: "video generation failed \u2014 please try again", status: 502 as const };
   return { video };
 }
+/** Tracked clicks per post, for the queue. Empty until click tracking is on. */
+studioRoutes.get("/link-clicks", requireRole("viewer"), async (c) => {
+  return c.json({ byPost: await clicksByPost(c.env.DB, c.get("accountId")) });
+});
 studioRoutes.post("/posts/:id/duplicate", requireRole("editor"), workflowLimit, async (c) => {
   const accountId = c.get("accountId");
   const id = await duplicatePost(c.env.DB, accountId, c.req.param("id"));

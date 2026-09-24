@@ -68,6 +68,50 @@ export async function codeFor(db, accountId: string, postId: string, url: string
   throw new Error("could not allocate a tracking code");
 }
 
+/** Clicks per tracked link for an account, busiest first. For the queue view. */
+export async function clicksByPost(db, accountId: string, limit = 2000) {
+  const { results } = await db.prepare(
+    "SELECT post_id, url, clicks FROM tracked_links WHERE account_id = ? AND clicks > 0 ORDER BY clicks DESC LIMIT ?"
+  ).bind(accountId, limit).all();
+  const out: Record<string, { total: number; links: { url: string; clicks: number }[] }> = {};
+  for (const r of results as any[]) {
+    const e = (out[r.post_id] ??= { total: 0, links: [] });
+    e.total += r.clicks;
+    e.links.push({ url: r.url, clicks: r.clicks });
+  }
+  return out;
+}
+
+const DEDUPE_SEC = 600;
+/**
+ * True the first time this visitor clicks this link in ten minutes. Kept in
+ * the Cache API: per-colo and best-effort, which suits deduping clicks, and
+ * it costs no storage writes. No IP is stored anywhere readable -- the cache
+ * key is a hash.
+ */
+export async function firstClickRecently(ip: string, code: string, cache?: Cache): Promise<boolean> {
+  const store = cache ?? (globalThis as any).caches?.default;
+  if (!store) return true;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${code}`)));
+  const key = new Request(`https://click-dedupe.invalid/${[...digest].map((b) => b.toString(16).padStart(2, "0")).join("")}`);
+  if (await store.match(key)) return false;
+  await store.put(key, new Response("1", { headers: { "cache-control": `max-age=${DEDUPE_SEC}` } }));
+  return true;
+}
+
+/** Codes for this post that the text actually sent no longer contains. */
+export async function pruneCodes(db, accountId: string, postId: string, sentBody: string, origin: string) {
+  const own = `${origin.replace(/\/$/, "")}/l/`;
+  const keep = [...String(sentBody).matchAll(new RegExp(own.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([A-Za-z0-9]+)", "g"))].map((m) => m[1]);
+  if (keep.length === 0) {
+    await db.prepare("DELETE FROM tracked_links WHERE account_id = ? AND post_id = ?").bind(accountId, postId).run();
+    return;
+  }
+  await db.prepare(
+    `DELETE FROM tracked_links WHERE account_id = ? AND post_id = ? AND code NOT IN (${keep.map(() => "?").join(",")})`
+  ).bind(accountId, postId, ...keep).run();
+}
+
 export async function linkByCode(db, code: string) {
   if (!isValidCode(code)) return null;
   return await db.prepare("SELECT code, account_id, post_id, url FROM tracked_links WHERE code = ?").bind(code).first();

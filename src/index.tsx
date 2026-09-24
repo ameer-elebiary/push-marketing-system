@@ -11,7 +11,7 @@ import { getReportByToken } from "./db/research";
 import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
 import { buildCalendar } from "./calendar/ics";
 import { clientIp, rateLimit } from "./mw/ratelimit";
-import { isBot, linkByCode, recordClick } from "./publish/tracking";
+import { firstClickRecently, isBot, linkByCode, pruneCodes, recordClick } from "./publish/tracking";
 import { getAccountName } from "./db/accounts";
 import { drainApprovalDigest, runApprovalDigest } from "./digest/approvals";
 import { drainWeeklyDigest, runWeeklyDigest } from "./digest/weekly";
@@ -274,11 +274,23 @@ app.get("/l/:code", async (c) => {
   if (!link) return c.html('<!doctype html><meta charset=utf-8><title>Link not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#1d1d1f"><h1>Link not found</h1><p style="color:#6e6e73">This link is not valid.</p></body>', 404);
   // Hono answers HEAD through GET handlers, and link checkers send HEAD.
   if (c.req.method === "GET" && !isBot(c.req.header("user-agent"))) {
-    await recordClick(c.env.DB, link as any).catch(() => {});
+    const count = async () => {
+      // One click per visitor per link per ten minutes, remembered in the
+      // colo's cache rather than KV (a KV write per click would spend the
+      // free tier's daily writes on one busy post). Without it a script
+      // could inflate a post's clicks, or a competitor's, at will.
+      if (await firstClickRecently(clientIp(c), link.code as string)) {
+        await recordClick(c.env.DB, link as any);
+      }
+    };
+    const run = count().catch(() => {});
+    // After the redirect, not before: the visitor should not wait on D1.
+    try { c.executionCtx.waitUntil(run); } catch { await run; }
   }
   // 302, not 301: a permanent redirect would be cached by the browser and
-  // every later click would skip the count.
-  return new Response(null, { status: 302, headers: { location: String(link.url), "cache-control": "no-store", "referrer-policy": "no-referrer-when-downgrade" } });
+  // every later click would skip the count. Referrer policy comes from the
+  // security middleware.
+  return new Response(null, { status: 302, headers: { location: String(link.url), "cache-control": "no-store" } });
 });
 
 // The subscribable calendar. No login: calendar apps poll this on their own
@@ -330,6 +342,7 @@ async function runScheduledPublish(env: Env) {
       const res = await publishToChannel(ready, conn, fetch, media);
       if (res.ok) {
         await markPublishedById(env.DB, post.id, Date.now());
+        if (env.APP_ORIGIN) await pruneCodes(env.DB, post.account_id, post.id, ready.body, env.APP_ORIGIN).catch(() => {});
         await auditAsSystem(env.DB, post.account_id, {
           action: "post.published",
           entity_type: "post",

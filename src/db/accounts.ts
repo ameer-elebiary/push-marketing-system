@@ -82,6 +82,7 @@ export async function updatePassword(db, userId, passwordHash) {
 }
 var ACCOUNT_SCOPED_TABLES = [
   "metrics",
+  "tracked_links",
   "corrections",
   // Comments carry review feedback about people's work — they must not outlive the account.
   "post_comments",

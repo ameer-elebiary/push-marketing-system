@@ -44,6 +44,7 @@ export async function listBrandImageKeys(db, accountId, brandId, limit = 1e4) {
 export async function deleteBrandCascade(db, accountId, brandId) {
   await db.batch([
     db.prepare("DELETE FROM metrics WHERE account_id = ? AND post_id IN (SELECT id FROM posts WHERE brand_id = ? AND account_id = ?)").bind(accountId, brandId, accountId),
+    db.prepare("DELETE FROM tracked_links WHERE account_id = ? AND post_id IN (SELECT id FROM posts WHERE brand_id = ? AND account_id = ?)").bind(accountId, brandId, accountId),
     db.prepare("DELETE FROM corrections WHERE account_id = ? AND brand_id = ?").bind(accountId, brandId),
     db.prepare("DELETE FROM posts WHERE account_id = ? AND brand_id = ?").bind(accountId, brandId),
     db.prepare("DELETE FROM brand_facts WHERE account_id = ? AND brand_id = ?").bind(accountId, brandId),
