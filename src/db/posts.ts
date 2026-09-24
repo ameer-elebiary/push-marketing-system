@@ -5,10 +5,39 @@ import { backoffMs, sanitizeError, shouldAbandon } from "../publish/failure";
 export async function insertDrafts(db, accountId, brandId, platform, goal, bodies, status = "draft") {
   const now = Date.now();
   const submittedAt = status === "pending_review" ? now : null;
+  const ids = bodies.map(() => crypto.randomUUID());
   const stmts = bodies.map(
-    (body) => db.prepare("INSERT INTO posts (id,account_id,brand_id,platform,goal,body,status,created_at,submitted_at,submitted_by) VALUES (?,?,?,?,?,?,?,?,?,NULL)").bind(crypto.randomUUID(), accountId, brandId, platform, goal, body, status, now, submittedAt)
+    (body, i) => db.prepare("INSERT INTO posts (id,account_id,brand_id,platform,goal,body,status,created_at,submitted_at,submitted_by) VALUES (?,?,?,?,?,?,?,?,?,NULL)").bind(ids[i], accountId, brandId, platform, goal, body, status, now, submittedAt)
   );
   await db.batch(stmts);
+  return ids;
+}
+/**
+ * These posts, newest first. For returning what a request just created: the
+ * routes used to re-list the account and take the first N, which with every
+ * draft sharing one created_at -- or a teammate generating at the same
+ * moment -- could hand back someone else's posts.
+ */
+export async function listPostsByIds(db, accountId, ids: string[]) {
+  if (!ids.length) return [];
+  const { results } = await db.prepare(
+    `SELECT * FROM posts WHERE account_id = ? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY created_at DESC, id`
+  ).bind(accountId, ...ids).all();
+  return results;
+}
+/**
+ * A fresh draft with the same content and media. The way to post something
+ * again: a published post cannot be re-queued, since the cron would send it a
+ * second time. Media is shared by key, which the sweep counts per reference.
+ */
+export async function duplicatePost(db, accountId, postId) {
+  const id = crypto.randomUUID();
+  const res = await db.prepare(
+    `INSERT INTO posts (id, account_id, brand_id, platform, goal, body, status, created_at, image_key, image_alt, video_key, campaign_id)
+     SELECT ?, account_id, brand_id, platform, goal, body, 'draft', ?, image_key, image_alt, video_key, campaign_id
+     FROM posts WHERE id = ? AND account_id = ?`
+  ).bind(id, Date.now(), postId, accountId).run();
+  return (res.meta?.changes ?? 0) > 0 ? id : null;
 }
 /**
  * Posts for the calendar feed: a window around now, capped. The feed is

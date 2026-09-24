@@ -1355,6 +1355,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<span class="pm-spacer"></span>'
           +'<input type="datetime-local" id="sch_'+esc(p.id)+'" style="width:auto;margin:0">'
           +'<button type="button" class="btn btn-sm" data-act="schedule" data-id="'+esc(p.id)+'">Schedule</button>'
+          +'<button type="button" class="btn btn-sm btn-quiet" data-act="duplicate" data-id="'+esc(p.id)+'" title="Copy this post, with its image and video, as a new draft">Duplicate</button>'
           +'<button type="button" class="btn btn-sm btn-danger" data-act="delete" data-id="'+esc(p.id)+'">Delete</button>'
           +'</div>'
           // Re-render keeps an already-open thread open (and its loaded rows), so a
@@ -1387,6 +1388,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         repurpose:repurposePost,
         publish:publishNow,
         image:makeImage,
+        duplicate:dupPost,
         video:makeVideo,
         scroll:toScroll,
         syncscroll:syncScroll,
@@ -1477,6 +1479,12 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           await load();
         } finally { btn.disabled=false; }
       }
+      async function dupPost(id){
+        const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/duplicate',{method:'POST'});
+        const j=await r.json().catch(function(){return {};});
+        if(!r.ok){ alert(j.error||'Could not duplicate'); return; }
+        await load();
+      }
       async function delPost(id){
         if(!confirm('Delete this post? This cannot be undone.')) return;
         var r=await fetch('/api/studio/posts/'+id,{method:'DELETE'});
@@ -1539,7 +1547,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var platforms=input.split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
         if(!platforms.length) return;
         var r=await fetch('/api/studio/repurpose',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({postId:id,platforms})});
-        if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }
+        var j=await r.json().catch(function(){return {};});
+        if(!r.ok){alert(j.error||'error');return;}
+        if(j.partial){ alert(j.error); }
+        await load(); }
       async function makeVideo(id, btn){
         var b=btn||document.querySelector('[data-act="video"][data-id="'+id+'"]');
         if(b){ b.disabled=true; b.textContent='Making video\u2026 (can take a few minutes)'; }

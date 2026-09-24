@@ -22,7 +22,7 @@ import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
 import { deleteMediaKeys } from "../db/media";
 import { listMetrics, recordMetric } from "../db/metrics";
-import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey } from "../db/posts";
+import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost } from "../db/posts";
 import { getScrollPush, recordScrollPush } from "../db/scroll";
 import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
@@ -216,9 +216,9 @@ ${learnings}` : brandContext;
       { brandContext: fullContext, platform, goal, count: n },
       makeModelFn(c.env)
     );
-    await insertDrafts(c.env.DB, accountId, brand.id, platform, goal, bodies);
+    const ids = await insertDrafts(c.env.DB, accountId, brand.id, platform, goal, bodies);
     await incrUsage(c.env.DB, accountId, period, bodies.length);
-    const posts = (await listPosts(c.env.DB, accountId)).slice(0, bodies.length);
+    const posts = await listPostsByIds(c.env.DB, accountId, ids);
     return c.json({ posts });
   } catch {
     return c.json({ error: "generation failed \u2014 please try again" }, 502);
@@ -258,9 +258,9 @@ ${learnings}` : brandContext;
         { brandContext: fullContext, platform: seed.platform, seedBody: seed.body, count: n },
         makeModelFn(c.env)
       );
-      await insertDrafts(c.env.DB, accountId, brand.id, seed.platform, seed.goal, bodies);
+      const ids = await insertDrafts(c.env.DB, accountId, brand.id, seed.platform, seed.goal, bodies);
       await incrUsage(c.env.DB, accountId, period, bodies.length);
-      const posts = (await listPosts(c.env.DB, accountId)).slice(0, bodies.length);
+      const posts = await listPostsByIds(c.env.DB, accountId, ids);
       return c.json({ posts });
     } catch {
       return c.json({ error: "generation failed \u2014 please try again" }, 502);
@@ -307,17 +307,24 @@ studioRoutes.post(
 
 ${learnings}` : brandContext;
     const model = makeModelFn(c.env);
-    try {
-      for (const platform of valid) {
+    // One platform at a time. If one fails part-way, the drafts already made
+    // are kept, counted and returned -- they cost a generation each, and a
+    // 502 used to hide them while they sat in the queue unexplained.
+    const ids: string[] = [];
+    let failed: string | null = null;
+    for (const platform of valid) {
+      try {
         const body = await repurpose({ brandContext: fullContext, source: sourceText, platform }, model);
-        await insertDrafts(c.env.DB, accountId, brand.id, platform, "repurpose", [body]);
+        ids.push(...await insertDrafts(c.env.DB, accountId, brand.id, platform, "repurpose", [body]));
+      } catch {
+        failed = platform;
+        break;
       }
-    } catch {
-      return c.json({ error: "repurpose failed \u2014 please try again" }, 502);
     }
-    await incrUsage(c.env.DB, accountId, period, valid.length);
-    const posts = (await listPosts(c.env.DB, accountId)).slice(0, valid.length);
-    return c.json({ posts });
+    if (ids.length === 0) return c.json({ error: "repurpose failed \u2014 please try again" }, 502);
+    await incrUsage(c.env.DB, accountId, period, ids.length);
+    const posts = await listPostsByIds(c.env.DB, accountId, ids);
+    return c.json(failed ? { posts, partial: true, error: `stopped at ${failed} \u2014 ${ids.length} of ${valid.length} made` } : { posts });
   }
 );
 studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
@@ -941,6 +948,20 @@ async function videoFor(c, post) {
   if (!video) return { error: "video generation failed \u2014 please try again", status: 502 as const };
   return { video };
 }
+studioRoutes.post("/posts/:id/duplicate", requireRole("editor"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const id = await duplicatePost(c.env.DB, accountId, c.req.param("id"));
+  if (!id) return c.json({ error: "not found" }, 404);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "post.duplicated",
+    entity_type: "post",
+    entity_id: id,
+    summary: "Duplicated a post as a new draft",
+    meta: { from: c.req.param("id") }
+  });
+  const [post] = await listPostsByIds(c.env.DB, accountId, [id]);
+  return c.json({ ok: true, post });
+});
 studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 20, windowSec: 86400, keyFn: (c) => `vid:${c.get("accountId")}` }), async (c) => {
   const accountId = c.get("accountId");
   const id = c.req.param("id");
