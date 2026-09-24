@@ -77,8 +77,8 @@ export async function checkSchedulable(env: Env, post, fetchImpl: typeof fetch =
   // author decides that now, not by discovering it in their feed later.
   const warnings: string[] = [];
   const ready = await preparePost(env, post);
-  if (post.image_key) {
-    const media = await loadPostMedia(env, post);
+  if (post.image_key || post.video_key) {
+    const media = await loadPostMedia(env, post, post.platform);
     const warn = imageWarning(media, post.platform, {
       textLength: ready.body.length,
       captionMax: post.platform === "telegram" ? TELEGRAM_CAPTION_MAX : undefined,

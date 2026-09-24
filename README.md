@@ -250,8 +250,10 @@ it into a short clip, stored with the post and playable in the queue. Set
 `{ "video": "<base64>" }` out; contract in `src/ai/video.ts`. Higgsfield is
 the paid fallback when its keys are set. Unlike images there is no free
 hosted video model, so with neither configured the button says so plainly.
-Publishing the clip to channels is not wired yet — it lives in the app and
-goes to Scroll.
+A post with a clip publishes it where the channel takes video — Telegram
+(`sendVideo`), Discord and Mastodon — and sends the still image to Bluesky and
+Slack, which do not. If the clip is missing or too big, the image goes instead
+and the result says so.
 
 The Gemini wire format in `src/ai/image-gemini.ts` was taken from the published
 docs and covered with tests, but has never been run against the live API from

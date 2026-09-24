@@ -1,5 +1,5 @@
 import { redactKnown } from "../failure";
-import { imageWarning, mediaFitsPlatform } from "../media";
+import { imageWarning, mediaFileName, mediaFitsPlatform } from "../media";
 import { limitFor } from "../limits";
 
 /**
@@ -37,10 +37,6 @@ export function isSlackWebhook(v) {
   return isHttpsUrl(v, "slack.com");
 }
 
-function fileNameFor(media) {
-  const ext = String(media.contentType).includes("png") ? "png" : "jpg";
-  return `image.${ext}`;
-}
 
 async function postMultipart(url, form, fetchImpl, label) {
   try {
@@ -94,7 +90,7 @@ export async function discordPublish(creds, text, postId, fetchImpl = fetch, med
     // payload_json part alongside the file.
     const form = new FormData();
     form.set("payload_json", JSON.stringify({ content: text }));
-    form.set("files[0]", new Blob([media.bytes], { type: media.contentType }), fileNameFor(media));
+    form.set("files[0]", new Blob([media.bytes], { type: media.contentType }), mediaFileName(media));
     const res = await postMultipart(creds.webhookUrl, form, fetchImpl, "discord");
     return res.ok ? { ok: true, externalId: `discord-${postId}` } : res;
   }

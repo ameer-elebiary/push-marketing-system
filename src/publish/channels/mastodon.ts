@@ -1,6 +1,6 @@
 import { redactKnown } from "../failure";
 import { limitFor } from "../limits";
-import { imageWarning, mediaFitsPlatform } from "../media";
+import { imageWarning, mediaFileName, mediaFitsPlatform } from "../media";
 
 /**
  * Mastodon, over the standard client API.
@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function uploadMedia(origin, token, media, fetchImpl) {
   try {
     const form = new FormData();
-    form.set("file", new Blob([media.bytes], { type: media.contentType }), "image.jpg");
+    form.set("file", new Blob([media.bytes], { type: media.contentType }), mediaFileName(media));
     if (media.alt) form.set("description", media.alt);
 
     const res = await fetchImpl(`${origin}/api/v2/media`, {
@@ -61,7 +61,10 @@ async function uploadMedia(origin, token, media, fetchImpl) {
     if (!id) return null;
     if (res.status !== 202) return id;
 
-    for (let i = 0; i < MEDIA_POLL_ATTEMPTS; i++) {
+    // Video transcodes for seconds, not milliseconds; give it proportionally
+    // longer before giving up and posting without it.
+    const attempts = media.kind === "video" ? MEDIA_POLL_ATTEMPTS * 12 : MEDIA_POLL_ATTEMPTS;
+    for (let i = 0; i < attempts; i++) {
       await sleep(MEDIA_POLL_MS);
       const check = await fetchImpl(`${origin}/api/v1/media/${id}`, {
         headers: { authorization: `Bearer ${token}` },
@@ -92,7 +95,7 @@ export async function mastodonPublish(creds, text, postId, fetchImpl = fetch, me
     if (mediaFitsPlatform(media, "mastodon")) {
       const id = await uploadMedia(origin, token, media, fetchImpl);
       if (id) body.media_ids = [id];
-      else mediaNote = "image upload to Mastodon failed \u2014 sent as text only";
+      else mediaNote = `${media!.kind === "video" ? "video" : "image"} upload to Mastodon failed \u2014 sent as text only`;
     }
 
     const res = await fetchImpl(`${origin}/api/v1/statuses`, {

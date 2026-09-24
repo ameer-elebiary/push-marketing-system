@@ -299,7 +299,7 @@ async function runScheduledPublish(env: Env) {
   for (const post of due) {
     try {
       const conn = await resolveConnection(env, post.account_id, post.platform);
-      const media = await loadPostMedia(env, post);
+      const media = await loadPostMedia(env, post, post.platform);
       // Campaign tagging is applied here, not on save: the stored body stays
       // exactly what the writer typed.
       const ready = await preparePost(env, post);

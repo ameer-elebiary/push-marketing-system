@@ -700,7 +700,7 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   }
   const resolved = await resolveConnectionOr409(c, accountId, post.platform);
   if (resolved.response) return resolved.response;
-  const media = await loadPostMedia(c.env, post);
+  const media = await loadPostMedia(c.env, post, post.platform);
   const ready = await preparePost(c.env, post);
   const result = await publishToChannel(ready, resolved.conn, fetch, media);
   // A permanent block is the caller's problem to fix (connect the channel), not

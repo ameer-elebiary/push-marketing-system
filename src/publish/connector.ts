@@ -2,7 +2,7 @@ import type { TelegramSendResult } from "../types";
 import { blueskyPublish } from "./channels/bluesky";
 import { mastodonPublish } from "./channels/mastodon";
 import { discordPublish, slackPublish } from "./channels/webhook";
-import { imageWarning, mediaFitsPlatform } from "./media";
+import { imageWarning, mediaFileName, mediaFitsPlatform } from "./media";
 import { limitFor } from "./limits";
 
 // src/publish/connector.ts
@@ -21,8 +21,11 @@ async function telegramPublish(creds, text, fetchImpl = fetch, media = null) {
       const form = new FormData();
       form.set("chat_id", String(creds.chatId));
       form.set("caption", text);
-      form.set("photo", new Blob([media.bytes], { type: media.contentType }), "image.jpg");
-      res = await fetchImpl(`${base}/sendPhoto`, { method: "POST", body: form });
+      // sendVideo and sendPhoto share the caption cap; only the field and
+      // method differ.
+      const isVideo = media.kind === "video";
+      form.set(isVideo ? "video" : "photo", new Blob([media.bytes], { type: media.contentType }), mediaFileName(media));
+      res = await fetchImpl(`${base}/${isVideo ? "sendVideo" : "sendPhoto"}`, { method: "POST", body: form });
     } else {
       res = await fetchImpl(`${base}/sendMessage`, {
         method: "POST",
