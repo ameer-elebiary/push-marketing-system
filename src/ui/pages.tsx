@@ -1,4 +1,4 @@
-import { Mark, PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav } from "./design";
+import { Mark, PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav, Wordmark } from "./design";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
@@ -12,7 +12,7 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href={home || "#top"}>
       <Mark />
-      {PRODUCT_NAME}
+      <Wordmark />
     </a>
     <div class="pm-row" style="gap:4px">
       <a class="btn btn-sm btn-quiet" href="/pricing">Pricing</a>

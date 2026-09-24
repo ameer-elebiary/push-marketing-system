@@ -1,5 +1,5 @@
 import { CONTACT_EMAIL, CREDIT_LINE, CREDIT_SERVICES, JURISDICTION, LEGAL_NAME, PARENT_NAME, PARENT_URL, PRODUCT_NAME, PRODUCT_TAGLINE, REGISTERED_ADDRESS } from "../brand/identity";
-import { Mark } from "./design";
+import { Mark, Wordmark } from "./design";
 import { Layout } from "./layout";
 
 type PhProps = { t?: any };
@@ -28,7 +28,7 @@ var LegalNav = () => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href="/">
       <Mark />
-      {PRODUCT_NAME}
+      <Wordmark />
     </a>
     <div class="pm-row" style="gap:4px">
       <a class="btn btn-sm btn-quiet" href="/pricing">Pricing</a>
@@ -96,7 +96,7 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
       <div class="pm-foot-brand">
         <span class="b">
           <Mark />
-          {PRODUCT_NAME}
+          <Wordmark />
         </span>
         <small>{PRODUCT_TAGLINE}</small>
       </div>

@@ -1,4 +1,5 @@
-import { MARK_D, MARK_VIEWBOX } from "../brand/assets";
+import { raw } from "hono/html";
+import { MARK_INNER, MARK_VIEWBOX, WORDMARK_INNER, WORDMARK_VIEWBOX } from "../brand/assets";
 import { PRODUCT_NAME } from "../brand/identity";
 
 type TopNavProps = { current?: any };
@@ -98,9 +99,10 @@ box-shadow:0 1px 0 var(--hairline)}
 .pm-nav-inner{display:flex;align-items:center;gap:14px;
 padding-top:10px;padding-bottom:10px;min-height:58px}
 .pm-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
-color:var(--accent);font-family:Poppins,var(--font);font-weight:600;letter-spacing:-.02em;
+color:var(--accent);font-weight:600;letter-spacing:-.02em;
 font-size:17px;line-height:1;white-space:nowrap}
-.pm-mark{height:17px;width:auto;color:var(--accent);flex:none;display:block}
+.pm-mark{height:20px;width:auto;color:var(--accent);flex:none;display:block}
+.pm-word{height:16px;width:auto;color:var(--accent);flex:none;display:block;margin-top:2px}
 .pm-brand-sub{color:var(--ink-3);font-weight:450}
 .pm-tabs{display:flex;gap:1px;align-items:center;overflow-x:auto;scrollbar-width:none;
 margin-left:6px;padding:2px;flex:1;min-width:0}
@@ -832,9 +834,17 @@ function sparkArea(values,w,h,opts){
 `;
 /** The product mark, inline so it takes the text colour of wherever it sits. */
 export var Mark = () => (
-  <svg class="pm-mark" viewBox={MARK_VIEWBOX} aria-hidden="true">
-    <path d={MARK_D} fill="currentColor" />
-  </svg>
+  <svg class="pm-mark" viewBox={MARK_VIEWBOX} aria-hidden="true">{raw(MARK_INNER)}</svg>
+);
+
+/**
+ * The drawn "mrkd" letters from the logo artwork. The product name used to be
+ * set in Poppins, which never loaded -- our own CSP blocked Google Fonts -- so
+ * the wordmark was always the system font. This is the real one. Screen
+ * readers get the name from aria-label.
+ */
+export var Wordmark = () => (
+  <svg class="pm-word" viewBox={WORDMARK_VIEWBOX} role="img" aria-label={PRODUCT_NAME}>{raw(WORDMARK_INNER)}</svg>
 );
 
 export var TopNav = ({ current }: TopNavProps) => {
@@ -846,7 +856,7 @@ export var TopNav = ({ current }: TopNavProps) => {
     <div class="pm-wrap pm-nav-inner">
       <a class="pm-brand" href="/app">
         <Mark />
-        {PRODUCT_NAME}
+        <Wordmark />
       </a>
       <div class="pm-tabs">
         {tab("/app", "Studio")}
