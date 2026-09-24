@@ -1,22 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { deleteAccountCascade } from "../src/db/accounts";
+import { createAccountWithUser, deleteAccountCascade } from "../src/db/accounts";
+import { createBrand } from "../src/db/brands";
+import { recordMetric } from "../src/db/metrics";
+import { notify } from "../src/db/notifications";
+import { insertDrafts } from "../src/db/posts";
+import { createSession } from "../src/db/sessions";
+import { accountScopedTables as appliedAccountScopedTables, testD1 } from "./helpers/d1";
 
 // "Delete my account" has to actually delete it. The failure mode is not a
 // crash -- it is a table added later that nobody remembers to add to the
 // cascade, quietly leaving a deleted tenant's rows behind. So rather than
-// assert against a copy of the list, this reads the real schema.
+// assert against a copy of the list, this reads the real schema: every
+// migration applied, so a table or column added after the baseline counts.
 
-const SCHEMA = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
-
-/** Every table that has an account_id column, per the baseline migration. */
+/** Every table that has an account_id column, per the applied migrations. */
 function accountScopedTables() {
-  const out: string[] = [];
-  const re = /CREATE TABLE (\w+) \(([\s\S]*?)\n?\);/g;
-  for (let m = re.exec(SCHEMA); m; m = re.exec(SCHEMA)) {
-    if (/\baccount_id\b/.test(m[2])) out.push(m[1]);
-  }
-  return out;
+  return appliedAccountScopedTables(testD1());
 }
 
 /**
@@ -122,5 +121,44 @@ describe("deleteAccountCascade", () => {
     };
     await deleteAccountCascade(db, "acct1");
     expect(batched).toBeGreaterThan(10);
+  });
+});
+
+describe("deleteAccountCascade on the real schema", () => {
+  // The recording DB above proves which statements are issued. It cannot see
+  // a statement that errors -- a dropped column, a foreign key that fires --
+  // and one error aborts the whole batch, so the account silently survives.
+  async function tenant(db: any, name: string) {
+    const { account, user } = await createAccountWithUser(db, name, `${name}@example.com`, "h");
+    await createSession(db, user.id, account.id);
+    const brand = await createBrand(db, account.id, `${name} brand`);
+    const [postId] = await insertDrafts(db, account.id, brand.id, "x", "g", ["hello"]);
+    await recordMetric(db, account.id, postId, { impressions: 1 });
+    await notify(db, { account_id: account.id, user_id: user.id, kind: "k", entity_type: "post", entity_id: postId, title: "t" });
+    return { account, user };
+  }
+  function rowsFor(db: any, accountId: string) {
+    const out: Record<string, number> = {};
+    for (const t of accountScopedTables()) {
+      if (t in RETAINED) continue;
+      const n = (db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE account_id = ?`).get(accountId) as any).n;
+      if (n) out[t] = n;
+    }
+    return out;
+  }
+
+  it("commits, leaves nothing of the tenant, and touches no one else", async () => {
+    const db = testD1();
+    const a = await tenant(db, "a");
+    const b = await tenant(db, "b");
+    const before = rowsFor(db, b.account.id);
+    expect(Object.keys(before).length).toBeGreaterThan(5);
+
+    await deleteAccountCascade(db, a.account.id);
+
+    expect(rowsFor(db, a.account.id)).toEqual({});
+    expect(db.sqlite.prepare("SELECT id FROM accounts WHERE id = ?").get(a.account.id)).toBeUndefined();
+    expect(rowsFor(db, b.account.id)).toEqual(before);
+    expect(db.sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 });
