@@ -61,6 +61,12 @@
     // case it goes to Gemini ("nano banana"). Keep this on a Flash model --
     // those have a free tier, gemini-3-pro-image does not.
     "GEMINI_IMAGE_MODEL": "gemini-3.1-flash-image",
+
+    // Your own image model, e.g. Qwen-Image on a Mac mini behind a Cloudflare
+    // Tunnel. Wins when set; falls back to the above when it is down. The
+    // request/response contract is in src/ai/selfhosted.ts. Pair with the
+    // SELF_HOSTED_TOKEN secret.
+    // "IMAGE_ENDPOINT": "https://gpu.pushholding.com/image",
     "EMAIL_FROM": "onboarding@resend.dev"
 
     // Set SECURITY_CONTACT to the address vulnerability reports should go to

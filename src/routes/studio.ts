@@ -31,6 +31,7 @@ import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, s
 import { publishToChannel } from "../publish/connector";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { csvObjects } from "../export/csv";
+import { sniffImageType } from "../ai/selfhosted";
 import { loadPostMedia } from "../publish/media";
 import { preparePost } from "../publish/prepare";
 import { checkSchedulable } from "../publish/publishable";
@@ -819,8 +820,13 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   } catch {
     return c.json({ error: "image generation failed \u2014 please try again" }, 502);
   }
-  const key = `${accountId}/${id}.jpg`;
-  await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "image/jpeg" } });
+  // Stored as what it is. Every image used to be labelled image/jpeg, but
+  // Gemini returns PNG, and a mislabelled upload is the kind of thing a
+  // platform rejects without saying why.
+  const contentType = sniffImageType(bytes) ?? "image/jpeg";
+  const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+  const key = `${accountId}/${id}.${ext}`;
+  await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
   // The prompt is the only description of this image the system has, and it is
   // already in hand -- no extra model call to make the image accessible.
   const alt = altTextFromPrompt(prompt, post.body);

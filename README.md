@@ -225,6 +225,24 @@ Both are routed, and both fall back to something free:
 Keep `GEMINI_IMAGE_MODEL` on a Flash model — those have a free daily tier.
 `gemini-3-pro-image` (Nano Banana Pro) does not.
 
+**Your own model.** Open weights (Qwen-Image, Flux, SDXL) cost nothing to
+license but need a GPU, and a Worker has none. Set `IMAGE_ENDPOINT` to any
+server that speaks this, and it wins over both providers above:
+
+```
+POST {IMAGE_ENDPOINT}
+Authorization: Bearer {SELF_HOSTED_TOKEN}
+{ "prompt": "...", "width": 1024, "height": 1024 }
+
+-> image bytes (Content-Type: image/*)   or   { "image": "<base64>" }
+```
+
+A Mac mini running ComfyUI or an MLX script behind a free Cloudflare Tunnel
+is enough. If the server is down or answers with anything that is not an
+image, generation falls back to Gemini or Workers AI, so a sleeping machine
+costs a slower image, not a failed one. `SELF_HOSTED_TOKEN` is a secret —
+`wrangler secret put SELF_HOSTED_TOKEN`.
+
 The Gemini wire format in `src/ai/image-gemini.ts` was taken from the published
 docs and covered with tests, but has never been run against the live API from
 here — that needs a key. The response parser searches for the image shape

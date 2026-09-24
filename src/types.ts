@@ -26,6 +26,10 @@ export interface Env {
   WORKERS_AI_IMAGE_MODEL?: string;
   /** Gemini "nano banana" image model. Flash models have a free tier; Pro does not. */
   GEMINI_IMAGE_MODEL?: string;
+  /** Your own image model, behind a URL. See src/ai/selfhosted.ts for the contract. */
+  IMAGE_ENDPOINT?: string;
+  /** Bearer token the self-hosted server checks. A secret, not a var. */
+  SELF_HOSTED_TOKEN?: string;
   EMAIL_FROM?: string;
 
   // --- secrets (wrangler secret put). All optional: the code degrades rather
