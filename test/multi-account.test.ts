@@ -19,6 +19,29 @@ afterEach(() => vi.unstubAllGlobals());
 // once was not.
 vi.setConfig({ testTimeout: 30_000 });
 
+/**
+ * Reads of users.role / users.account_id (both gone since 0010) in source text:
+ * SQL in "double" or `template` literals, plus role reads off a user row.
+ */
+function staleUsersReads(src: string) {
+  const found: string[] = [];
+  if (/findUserById\([^)]*\)\)?\??\.role|\buser\??\.role\b|\.account_id\s*===\s*accountId/.test(src)) found.push("role or tenant read off a user row");
+  // "…" cannot span lines; `…` can. Single-quoted SQL is not used here (it would
+  // have to escape every SQL string literal), and scanning for it trips over the
+  // 'owner'-style literals inside double-quoted SQL.
+  const literals = [...src.matchAll(/"(?:[^"\\\n]|\\.)*"/g), ...src.matchAll(/`[^`]*`/g)];
+  for (const m of literals.filter((l) => /\b(?:FROM|UPDATE|INTO)\s+users\b/.test(l[0]))) {
+    const sql = m[0].replace(/default_account_id/g, "");
+    const stale =
+      /INTO\s+users\s*\([^)]*\b(role|account_id)\b/.test(sql) ||
+      (/UPDATE\s+users\s+SET\s[\s\S]*\b(role|account_id)\b/.test(sql) && !/memberships/.test(sql)) ||
+      /FROM\s+users(?:\s+u)?\s+WHERE\s[\s\S]*(?<!m\.)\b(role|account_id)\b/.test(sql) ||
+      /\bu\.(role|account_id)\b/.test(sql);
+    if (stale) found.push(sql.slice(0, 80));
+  }
+  return found;
+}
+
 /** A browser holding a session in `accountId` for `userId`. */
 async function sessionIn(w: ReturnType<typeof testWorld>, userId: string, accountId: string) {
   const b = w.browser();
@@ -97,23 +120,22 @@ describe("tenant isolation: the account and the role come from the session's mem
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const p = `${dir}/${e.name}`;
         if (e.isDirectory()) walk(p);
-        else if (/\.(ts|tsx)$/.test(e.name)) {
-          const src = readFileSync(p, "utf8");
-          if (/findUserById\([^)]*\)\)?\??\.role|\buser\??\.role\b|\.account_id\s*===\s*accountId/.test(src)) offenders.push(p);
-          for (const m of src.matchAll(/"[^"]*\b(?:FROM|UPDATE|INTO) users\b[^"]*"/g)) {
-            const sql = m[0].replace(/default_account_id/g, "");
-            const stale =
-              /INTO users \([^)]*\b(role|account_id)\b/.test(sql) ||
-              (/UPDATE users SET [^"]*\b(role|account_id)\b/.test(sql) && !/memberships/.test(sql)) ||
-              /FROM users(?: u)? WHERE [^"]*(?<!m\.)\b(role|account_id)\b/.test(sql) ||
-              /\bu\.(role|account_id)\b/.test(sql);
-            if (stale) offenders.push(`${p}: ${sql.slice(0, 80)}`);
-          }
-        }
+        else if (/\.(ts|tsx)$/.test(e.name)) offenders.push(...staleUsersReads(readFileSync(p, "utf8")).map((s) => `${p}: ${s}`));
       }
     };
     walk(new URL("../src", import.meta.url).pathname);
     expect(offenders).toEqual([]);
+  });
+
+  it("(the guard above catches a stale read in any kind of string literal)", () => {
+    expect(staleUsersReads('db.prepare("SELECT * FROM users WHERE account_id = ?")')).toHaveLength(1);
+    expect(staleUsersReads("db.prepare(`UPDATE users SET role = ? WHERE id = ?`)")).toHaveLength(1);
+    expect(staleUsersReads("db.prepare(`SELECT *\n  FROM users\n  WHERE account_id = ?`)")).toHaveLength(1);
+    expect(staleUsersReads("db.prepare(`INSERT INTO users (id,account_id,email) VALUES (?,?,?)`)")).toHaveLength(1);
+    expect(staleUsersReads("db.prepare(`SELECT u.role FROM users u WHERE u.id = ${x}`)")).toHaveLength(1);
+    expect(staleUsersReads("if (!atLeast(user.role, 'admin'))")).toHaveLength(1);
+    expect(staleUsersReads('db.prepare("SELECT u.email, m.role FROM users u LEFT JOIN memberships m ON m.user_id = u.id WHERE u.id = ?")')).toEqual([]);
+    expect(staleUsersReads('db.prepare("UPDATE users SET default_account_id = ? WHERE id = ?")')).toEqual([]);
   });
 });
 
@@ -489,8 +511,10 @@ describe("switching accounts", () => {
   });
 
   it("is POST only", async () => {
-    const { a, b } = await twoAccounts();
+    const { w, a, b } = await twoAccounts();
     expect((await a.b.req("GET", `/auth/switch?accountId=${b.accountId}`)).status).toBe(404);
+    expect(sessionAccount(w, a.b.sid!)).toBe(a.accountId);
+    expect((await a.b.req("POST", "/api/probe")).json.accountId).toBe(a.accountId);
   });
 
   it("refuses a request from a tab still showing the other account (409), and writes nothing", async () => {

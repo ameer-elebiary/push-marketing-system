@@ -107,10 +107,21 @@ describe("deleteAccountCascade", () => {
   it("scopes every delete to the one account", async () => {
     const db = recordingDb();
     await deleteAccountCascade(db as never, "acct1");
-    // Either keyed on the account directly, or on the people whose every seat
-    // is in it (migration 0010: users carry no account_id of their own).
+    // Every statement must be one of these exact shapes: an account-scoped table
+    // keyed on account_id; the accounts row keyed on its id; or the people whose
+    // every seat is in this account (migration 0010: users carry no account_id).
+    // A table deleted "WHERE id = ?" would take the row whose id happens to equal
+    // the account id -- so only accounts may use that.
+    const ONLY_HERE = "\\(SELECT user_id FROM memberships WHERE account_id = \\?1 AND user_id NOT IN \\(SELECT user_id FROM memberships WHERE account_id <> \\?1\\)\\)";
+    const shapes = [
+      /^DELETE FROM (?!accounts )\w+ WHERE account_id = \?$/,
+      /^DELETE FROM accounts WHERE id = \?$/,
+      new RegExp(`^DELETE FROM (sessions|password_resets) WHERE user_id IN ${ONLY_HERE}$`),
+      new RegExp(`^DELETE FROM users WHERE id IN ${ONLY_HERE}$`),
+      /^UPDATE users SET default_account_id = \(SELECT account_id FROM memberships WHERE user_id = users\.id AND account_id <> \?1 ORDER BY created_at, account_id LIMIT 1\) WHERE default_account_id = \?1$/,
+    ];
     for (const s of db.statements) {
-      expect(s, s).toMatch(/WHERE (account_id|id) = \?$|WHERE (user_id|id) IN \(SELECT user_id FROM memberships WHERE account_id = \?1 |WHERE default_account_id = \?1$/);
+      expect(shapes.some((re) => re.test(s)), s).toBe(true);
     }
   });
 
