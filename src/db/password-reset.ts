@@ -6,7 +6,7 @@ export async function createResetForEmail(db, opts) {
   const [, inserted] = await db.batch([
     db.prepare("DELETE FROM password_resets WHERE user_id IN (SELECT id FROM users WHERE email = ?)").bind(opts.email),
     db.prepare(
-      "INSERT INTO password_resets (id, token_hash, user_id, account_id, created_at, expires_at, used_at) SELECT ?, ?, id, account_id, ?, ?, NULL FROM users WHERE email = ? LIMIT 1"
+      "INSERT INTO password_resets (id, token_hash, user_id, account_id, created_at, expires_at, used_at) SELECT ?, ?, id, default_account_id, ?, ?, NULL FROM users WHERE email = ? LIMIT 1"
     ).bind(opts.selector, opts.tokenHash, opts.now, opts.now + ttl, opts.email)
   ]);
   return (inserted.meta?.changes ?? 0) === 1;

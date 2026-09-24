@@ -1,6 +1,6 @@
 // src/export/account-export.ts
 var EXPORT_ROW_CAP = 5e4;
-type ExportPolicy = { mode: "all" } | { mode: "columns"; columns: string[] };
+type ExportPolicy = { mode: "all" } | { mode: "columns"; columns: string[] } | { mode: "sql"; sql: string };
 var EXPORT_TABLE_POLICIES: Record<string, ExportPolicy> = {
   // Non-sensitive account content — exported in full.
   metrics: { mode: "all" },
@@ -23,8 +23,10 @@ var EXPORT_TABLE_POLICIES: Record<string, ExportPolicy> = {
   // excludes share_token
   connections: { mode: "columns", columns: ["id", "account_id", "platform", "created_at"] },
   // excludes credentials
-  users: { mode: "columns", columns: ["id", "account_id", "email", "role", "created_at"] },
-  // excludes password_hash
+  // The account's members. Since migration 0010 a users row is an identity with
+  // no account of its own, so this reads the seats and joins the email in --
+  // same output columns as before, so format_version stays 1. Never password_hash.
+  users: { mode: "sql", sql: "SELECT u.id AS id, m.account_id AS account_id, u.email AS email, m.role AS role, m.created_at AS created_at FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.account_id = ? ORDER BY m.rowid DESC LIMIT ?" },
   settings: { mode: "columns", columns: ["account_id", "social_requires_approval", "active_brand_id", "wl_brand_name", "wl_accent", "wl_logo_key", "approvals_required", "allow_self_approve", "budget_approval_cents"] },
   // excludes dashboard_token
   // Extra (non-cascade) table — the account's own audit trail. `meta` is a JSON string, kept
@@ -40,10 +42,9 @@ export async function assembleAccountExport(db, accountId, opts: Record<string, 
   const tables = {};
   const truncated = [];
   for (const [table, policy] of Object.entries(EXPORT_TABLE_POLICIES)) {
-    const cols = policy.mode === "all" ? "*" : policy.columns.join(", ");
-    const { results } = await db.prepare(
-      `SELECT ${cols} FROM ${table} WHERE account_id = ? ORDER BY rowid DESC LIMIT ?`
-    ).bind(accountId, rowCap + 1).all();
+    const sql = policy.mode === "sql" ? policy.sql
+      : `SELECT ${policy.mode === "all" ? "*" : policy.columns.join(", ")} FROM ${table} WHERE account_id = ? ORDER BY rowid DESC LIMIT ?`;
+    const { results } = await db.prepare(sql).bind(accountId, rowCap + 1).all();
     if (results.length > rowCap) {
       truncated.push(table);
       tables[table] = results.slice(0, rowCap);

@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from "../auth/password";
 import { requireRole } from "../auth/roles";
-import { deleteAccountCascade, findUserById, updatePassword } from "../db/accounts";
+import { deleteAccountCascade, findUserById, listUserAccounts, updatePassword } from "../db/accounts";
 import { recordAudit } from "../db/audit";
 import { auditAsUser, resolveActor } from "../db/audit-actor";
 import { deleteMediaKeys, sweepAccountMedia } from "../db/media";
@@ -20,7 +20,10 @@ accountRoutes.use("*", requireAuth);
 accountRoutes.get("/", async (c) => {
   const user = await findUserById(c.env.DB, c.get("userId"));
   const acct = await c.env.DB.prepare("SELECT id,name FROM accounts WHERE id = ?").bind(c.get("accountId")).first();
-  return c.json({ account: acct, email: user?.email, role: user?.role });
+  // role is the one in THIS account (from the session's membership). accounts
+  // feeds the switcher: every account this person can move to.
+  const accounts = await listUserAccounts(c.env.DB, c.get("userId"));
+  return c.json({ account: acct, accountId: c.get("accountId"), email: user?.email, role: c.get("role"), accounts });
 });
 accountRoutes.get("/export", requireRole("owner"), async (c) => {
   const accountId = c.get("accountId");
@@ -139,7 +142,7 @@ accountRoutes.delete("/dashboard-share", requireRole("admin"), async (c) => {
 accountRoutes.delete("/", requireRole("owner"), async (c) => {
   const accountId = c.get("accountId");
   const userId = c.get("userId");
-  const actor = await resolveActor(c.env.DB, userId);
+  const actor = await resolveActor(c.env.DB, userId, accountId);
   const logoKey = await getWhiteLabelLogoKey(c.env.DB, accountId);
   const sweep = await sweepAccountMedia(c.env.MEDIA, accountId);
   const logoDeleted = logoKey ? await deleteMediaKeys(c.env.MEDIA, accountId, [logoKey]) : 0;

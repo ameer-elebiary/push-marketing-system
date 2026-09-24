@@ -1,11 +1,15 @@
 // src/db/accounts.ts
+// A users row is an identity: one email, one password. Which accounts that
+// person is in, and with what role, lives in memberships (migration 0010).
+// Nothing reads a role or a tenant from users -- both columns are gone.
 export async function createAccountWithUser(db, accountName, email, passwordHash) {
   const now = Date.now();
   const account = { id: crypto.randomUUID(), name: accountName, created_at: now };
-  const user = { id: crypto.randomUUID(), account_id: account.id, email, password_hash: passwordHash, role: "owner", created_at: now };
+  const user = { id: crypto.randomUUID(), default_account_id: account.id, email, password_hash: passwordHash, role: "owner", created_at: now };
   await db.batch([
     db.prepare("INSERT INTO accounts (id,name,created_at) VALUES (?,?,?)").bind(account.id, account.name, now),
-    db.prepare("INSERT INTO users (id,account_id,email,password_hash,role,created_at) VALUES (?,?,?,?,?,?)").bind(user.id, user.account_id, user.email, user.password_hash, user.role, now),
+    db.prepare("INSERT INTO users (id,default_account_id,email,password_hash,created_at) VALUES (?,?,?,?,?)").bind(user.id, account.id, email, passwordHash, now),
+    db.prepare("INSERT INTO memberships (user_id,account_id,role,created_at) VALUES (?,?,'owner',?)").bind(user.id, account.id, now),
     db.prepare("INSERT INTO settings (account_id, social_requires_approval) VALUES (?, 1)").bind(account.id)
   ]);
   return { account, user };
@@ -33,19 +37,50 @@ export async function findUserByEmail(db, email) {
 export async function findUserById(db, id) {
   return await db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
 }
+// One member of one account: the identity joined to its seat there. The role
+// is the one in THIS account; the same person may hold another elsewhere.
+var MEMBER_COLS = "u.id AS id, u.email AS email, m.account_id AS account_id, m.role AS role, m.created_at AS created_at";
+export async function findMember(db, accountId, userId) {
+  return await db.prepare(
+    `SELECT ${MEMBER_COLS} FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.account_id = ? AND m.user_id = ?`
+  ).bind(accountId, userId).first();
+}
 export async function listMembers(db, accountId) {
-  const { results } = await db.prepare("SELECT * FROM users WHERE account_id = ? ORDER BY created_at").bind(accountId).all();
+  const { results } = await db.prepare(
+    `SELECT ${MEMBER_COLS} FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.account_id = ? ORDER BY m.created_at, u.id`
+  ).bind(accountId).all();
   return results;
 }
 export async function listMemberEmails(db, accountId) {
-  const { results } = await db.prepare("SELECT id, email FROM users WHERE account_id = ? ORDER BY created_at").bind(accountId).all();
+  const { results } = await db.prepare(
+    "SELECT u.id AS id, u.email AS email FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.account_id = ? ORDER BY m.created_at, u.id"
+  ).bind(accountId).all();
   return results;
+}
+/** Every account this person can switch into, for the switcher. */
+export async function listUserAccounts(db, userId) {
+  const { results } = await db.prepare(
+    "SELECT a.id AS id, a.name AS name, m.role AS role FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? ORDER BY a.name, a.id"
+  ).bind(userId).all();
+  return results;
+}
+/**
+ * The account a fresh session opens in: the last one used, when it is still a
+ * membership, else the oldest membership. Null means no memberships at all,
+ * which login treats exactly like a wrong password.
+ */
+export async function landingAccountId(db, userId) {
+  const r = await db.prepare(
+    "SELECT m.account_id AS account_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.user_id = ? ORDER BY (m.account_id = u.default_account_id) DESC, m.created_at, m.account_id LIMIT 1"
+  ).bind(userId).first();
+  return r?.account_id ?? null;
 }
 export async function listAccountsWithOwnerPage(db, opts: Record<string, any> = {}) {
   const limit = Math.max(1, Math.trunc(opts.limit ?? 100));
   const after = opts.after ?? null;
   const keyset = after ? "AND (a.created_at > ? OR (a.created_at = ? AND a.id > ?))" : "";
-  const sql = "SELECT a.id AS accountId, a.name AS name, a.created_at AS createdAt, (SELECT u.email FROM users u WHERE u.account_id = a.id AND u.role = 'owner' ORDER BY u.created_at, u.id LIMIT 1) AS ownerEmail, (SELECT u.id FROM users u WHERE u.account_id = a.id AND u.role = 'owner' ORDER BY u.created_at, u.id LIMIT 1) AS ownerId FROM accounts a WHERE EXISTS (SELECT 1 FROM users u2 WHERE u2.account_id = a.id AND u2.role = 'owner') " + keyset + " ORDER BY a.created_at, a.id LIMIT ?";
+  const owner = "FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.account_id = a.id AND m.role = 'owner' ORDER BY m.created_at, u.id LIMIT 1";
+  const sql = `SELECT a.id AS accountId, a.name AS name, a.created_at AS createdAt, (SELECT u.email ${owner}) AS ownerEmail, (SELECT u.id ${owner}) AS ownerId FROM accounts a WHERE EXISTS (SELECT 1 FROM memberships m2 WHERE m2.account_id = a.id AND m2.role = 'owner') ` + keyset + " ORDER BY a.created_at, a.id LIMIT ?";
   const binds = after ? [after.createdAt, after.createdAt, after.id, limit] : [limit];
   const { results } = await db.prepare(sql).bind(...binds).all();
   const last = results[results.length - 1];
@@ -59,23 +94,46 @@ export async function listAccountsWithOwnerPage(db, opts: Record<string, any> = 
     complete: results.length < limit
   };
 }
+/** A brand-new identity whose only seat is this account (an invite to an unknown email). */
 export async function createMember(db, accountId, email, passwordHash, role) {
   const now = Date.now();
-  const user = { id: crypto.randomUUID(), account_id: accountId, email, password_hash: passwordHash, role, created_at: now };
-  await db.prepare("INSERT INTO users (id,account_id,email,password_hash,role,created_at) VALUES (?,?,?,?,?,?)").bind(user.id, user.account_id, user.email, user.password_hash, user.role, user.created_at).run();
+  const user = { id: crypto.randomUUID(), default_account_id: accountId, account_id: accountId, email, password_hash: passwordHash, role, created_at: now };
+  await db.batch([
+    db.prepare("INSERT INTO users (id,default_account_id,email,password_hash,created_at) VALUES (?,?,?,?,?)").bind(user.id, accountId, email, passwordHash, now),
+    db.prepare("INSERT INTO memberships (user_id,account_id,role,created_at) VALUES (?,?,?,?)").bind(user.id, accountId, role, now)
+  ]);
   return user;
 }
 export async function setMemberRole(db, accountId, userId, role) {
-  await db.prepare("UPDATE users SET role = ? WHERE id = ? AND account_id = ?").bind(role, userId, accountId).run();
+  // Owner is signup-only and never changes hands here; the guard is in the SQL
+  // so a caller that forgot to check cannot demote one.
+  await db.prepare("UPDATE memberships SET role = ? WHERE user_id = ? AND account_id = ? AND role <> 'owner'").bind(role, userId, accountId).run();
 }
+/**
+ * Take a person out of ONE account. They keep every other seat, their login
+ * and their other sessions; only when this was their last seat does the
+ * identity itself go. One batch, so a half-removed member cannot exist.
+ * Owners are refused by every statement, so removing one is a no-op.
+ */
 export async function removeMember(db, accountId, userId) {
-  const [, users] = await db.batch([
+  const noSeatLeft = "NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1)";
+  const [, seat] = await db.batch([
+    // Their sessions IN THIS ACCOUNT. Every request re-checks the membership
+    // anyway (requireAuth), so this is tidiness, not the security boundary.
     db.prepare(
-      "DELETE FROM sessions WHERE account_id = ? AND user_id IN (SELECT id FROM users WHERE id = ? AND account_id = ? AND role != 'owner')"
-    ).bind(accountId, userId, accountId),
-    db.prepare("DELETE FROM users WHERE id = ? AND account_id = ? AND role != 'owner'").bind(userId, accountId)
+      "DELETE FROM sessions WHERE user_id = ?1 AND account_id = ?2 AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1 AND account_id = ?2 AND role <> 'owner')"
+    ).bind(userId, accountId),
+    db.prepare("DELETE FROM memberships WHERE user_id = ?1 AND account_id = ?2 AND role <> 'owner'").bind(userId, accountId),
+    // Login must not land in an account they just left.
+    db.prepare(
+      "UPDATE users SET default_account_id = (SELECT account_id FROM memberships WHERE user_id = ?1 ORDER BY created_at, account_id LIMIT 1) WHERE id = ?1 AND default_account_id = ?2 AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1 AND account_id = ?2)"
+    ).bind(userId, accountId),
+    // Last seat gone: the identity goes too, exactly as a removal did before.
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?1 AND ${noSeatLeft}`).bind(userId),
+    db.prepare(`DELETE FROM password_resets WHERE user_id = ?1 AND ${noSeatLeft}`).bind(userId),
+    db.prepare("DELETE FROM users WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = users.id)").bind(userId)
   ]);
-  return (users.meta?.changes ?? 0) > 0;
+  return (seat.meta?.changes ?? 0) > 0;
 }
 export async function updatePassword(db, userId, passwordHash) {
   await db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(passwordHash, userId).run();
@@ -108,11 +166,25 @@ var ACCOUNT_SCOPED_TABLES = [
   // Outstanding password-reset links (migration 0028) — inert once the user row is gone,
   // but account-scoped rows naming a deleted tenant's users, so "delete" has to mean it.
   "password_resets",
-  "settings",
-  "users"
+  // Seats in this account (migration 0010). users has no account_id any more:
+  // the people who were ONLY here are deleted by identity, below.
+  "memberships",
+  "settings"
 ];
+// People whose every seat is in this account. They go with it; anyone who
+// also belongs somewhere else keeps their login and their other accounts.
+var ONLY_HERE = "SELECT user_id FROM memberships WHERE account_id = ?1 AND user_id NOT IN (SELECT user_id FROM memberships WHERE account_id <> ?1)";
 export async function deleteAccountCascade(db, accountId) {
   await db.batch([
+    // Identities first: sessions reference users, and a user deleted here takes
+    // its seat in this account with it (ON DELETE CASCADE).
+    db.prepare(`DELETE FROM sessions WHERE user_id IN (${ONLY_HERE})`).bind(accountId),
+    db.prepare(`DELETE FROM password_resets WHERE user_id IN (${ONLY_HERE})`).bind(accountId),
+    db.prepare(`DELETE FROM users WHERE id IN (${ONLY_HERE})`).bind(accountId),
+    // Survivors whose login landed here now land in one of their other accounts.
+    db.prepare(
+      "UPDATE users SET default_account_id = (SELECT account_id FROM memberships WHERE user_id = users.id AND account_id <> ?1 ORDER BY created_at, account_id LIMIT 1) WHERE default_account_id = ?1"
+    ).bind(accountId),
     ...ACCOUNT_SCOPED_TABLES.map((t) => db.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(accountId)),
     db.prepare("DELETE FROM accounts WHERE id = ?").bind(accountId)
   ]);

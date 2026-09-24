@@ -109,13 +109,22 @@ export interface Account {
   stripe_subscription_id: string | null;
 }
 
+/** An identity: one email, one password (migration 0010). No tenant, no role. */
 export interface User {
   id: string;
-  account_id: string;
+  /** Where login lands: the last account used. Always one of the user's memberships. */
+  default_account_id: string;
   email: string;
   password_hash: string;
   created_at: number;
+}
+
+/** A person's seat in one account, and their role there. */
+export interface Membership {
+  user_id: string;
+  account_id: string;
   role: Role;
+  created_at: number;
 }
 
 export interface Brand {

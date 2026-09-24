@@ -2,20 +2,28 @@ import { getCookie } from "hono/cookie";
 import { getSession } from "../db/sessions";
 
 // src/auth/middleware.ts
+//
+// The account a request acts on comes from exactly one place: the session row.
+// Never a URL, body, query or header. The role comes from the membership in
+// that account, read in the same query (getSession), so no route ever sees a
+// role from some other account the same person belongs to.
+function adopt(c, session) {
+  c.set("accountId", session.account_id);
+  c.set("userId", session.user_id);
+  c.set("role", session.role);
+}
 export async function requireAuth(c, next) {
   const sid = getCookie(c, "sid");
   if (!sid) return c.json({ error: "unauthorized" }, 401);
   const session = await getSession(c.env.DB, sid);
   if (!session) return c.json({ error: "unauthorized" }, 401);
-  c.set("accountId", session.account_id);
-  c.set("userId", session.user_id);
+  adopt(c, session);
   await next();
 }
 export async function requirePage(c, next) {
   const sid = getCookie(c, "sid");
   const session = sid ? await getSession(c.env.DB, sid) : null;
   if (!session) return c.redirect("/login", 303);
-  c.set("accountId", session.account_id);
-  c.set("userId", session.user_id);
+  adopt(c, session);
   await next();
 }

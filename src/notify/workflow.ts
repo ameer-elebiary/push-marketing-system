@@ -1,6 +1,6 @@
 import type { Env } from "../types";
 import { atLeast } from "../auth/roles";
-import { findUserById, listMembers } from "../db/accounts";
+import { findMember, listMembers } from "../db/accounts";
 import { notify } from "../db/notifications";
 import { sendEmail } from "../email/send";
 import { approvalEmail, rejectionEmail } from "../email/templates";
@@ -31,7 +31,10 @@ export async function notifyDecision(env: Env, accountId, actorUserId, post, dec
       body: note ?? snippet(post.body)
     });
     if (opts.email === false) return;
-    const user = await findUserById(env.DB, recipient).catch(() => null);
+    // A member of THIS account, not merely a person who exists. Someone removed
+    // from the team used to vanish with their user row; now they may still
+    // exist through another account, and must not keep getting this one's mail.
+    const user = await findMember(env.DB, accountId, recipient).catch(() => null);
     if (!user?.email) return;
     const appUrl = `${env.APP_ORIGIN}/app#post-${post.id}`;
     const tpl = rejected ? rejectionEmail({ platform: post.platform, note: note ?? null, appUrl }) : approvalEmail({ platform: post.platform, note: note ?? null, appUrl });

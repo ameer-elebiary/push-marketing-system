@@ -107,8 +107,10 @@ describe("deleteAccountCascade", () => {
   it("scopes every delete to the one account", async () => {
     const db = recordingDb();
     await deleteAccountCascade(db as never, "acct1");
+    // Either keyed on the account directly, or on the people whose every seat
+    // is in it (migration 0010: users carry no account_id of their own).
     for (const s of db.statements) {
-      expect(s, s).toMatch(/WHERE (account_id|id) = \?$/);
+      expect(s, s).toMatch(/WHERE (account_id|id) = \?$|WHERE (user_id|id) IN \(SELECT user_id FROM memberships WHERE account_id = \?1 |WHERE default_account_id = \?1$/);
     }
   });
 

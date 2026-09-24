@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "../auth/password";
 import { mintResetToken, parseResetToken, resetTokenMatches, sha256Hex } from "../auth/reset-token";
-import { createAccountWithUser, findUserByEmail } from "../db/accounts";
+import { createAccountWithUser, findUserByEmail, landingAccountId } from "../db/accounts";
 import { auditAsUser } from "../db/audit-actor";
 import { RESET_TTL_MINUTES, RESET_TTL_MS, consumeReset, createResetForEmail, deleteUserResetsStmt, getReset } from "../db/password-reset";
 import { createSession, deleteUserSessionsStmt, destroySession } from "../db/sessions";
@@ -37,7 +37,11 @@ authRoutes.post("/login", rateLimit({ limit: 20, windowSec: 900, keyFn: (c) => `
   const hash = user?.password_hash ?? DUMMY_HASH2;
   const ok = await verifyPassword(password, hash);
   if (!user || !ok) return c.json({ error: "invalid credentials" }, 401);
-  const sid = await createSession(c.env.DB, user.id, user.account_id);
+  // Lands in the last account used. An identity with no seat anywhere gets the
+  // same answer as a wrong password: nothing to log in to, and nothing leaked.
+  const accountId = await landingAccountId(c.env.DB, user.id);
+  if (!accountId) return c.json({ error: "invalid credentials" }, 401);
+  const sid = await createSession(c.env.DB, user.id, accountId);
   setSid(c, sid);
   return c.json({ ok: true });
 });
@@ -63,7 +67,12 @@ authRoutes.post("/accept-invite", rateLimit({ limit: 20, windowSec: 900, keyFn: 
     return c.json({ error: "invalid or expired invite" }, 400);
   }
   const hash = await hashPassword(password);
-  const res = await c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND account_id = ?").bind(hash, userId, accountId).run();
+  // Sets the password of an identity whose ONLY seat is the inviting account.
+  // Anyone who already belongs somewhere else owns their password; an invite
+  // link must never be able to set it (see migration 0010).
+  const res = await c.env.DB.prepare(
+    "UPDATE users SET password_hash = ?1 WHERE id = ?2 AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id = ?3) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id <> ?3)"
+  ).bind(hash, userId, accountId).run();
   if (res.meta.changes !== 1) {
     await c.env.RL.delete("invite:" + token);
     return c.json({ error: "invite no longer valid" }, 400);
@@ -146,7 +155,8 @@ authRoutes.post(
     if (!await consumeReset(c.env.DB, row.id, Date.now())) return c.json(BAD_TOKEN, 400);
     const hash = await hashPassword(password);
     const [pw] = await c.env.DB.batch([
-      c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND account_id = ?").bind(hash, row.user_id, row.account_id),
+      // The password belongs to the identity, not to one account.
+      c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(hash, row.user_id),
       // EVERY session, including any an intruder is holding. See deleteUserSessionsStmt —
       // in this batch, so the password change and the logout land together or not at all.
       deleteUserSessionsStmt(c.env.DB, row.user_id),
@@ -154,9 +164,13 @@ authRoutes.post(
       deleteUserResetsStmt(c.env.DB, row.user_id)
     ]);
     if ((pw.meta?.changes ?? 0) !== 1) return c.json(BAD_TOKEN, 400);
-    const sid = await createSession(c.env.DB, row.user_id, row.account_id);
+    // The new session opens where a login would. The reset row's account is only
+    // where the user landed when they asked, and they may have left it since.
+    const accountId = await landingAccountId(c.env.DB, row.user_id);
+    if (!accountId) return c.json({ ok: true });
+    const sid = await createSession(c.env.DB, row.user_id, accountId);
     setSid(c, sid);
-    await auditAsUser(c.env.DB, row.account_id, row.user_id, {
+    await auditAsUser(c.env.DB, accountId, row.user_id, {
       action: "user.password_reset",
       entity_type: "user",
       entity_id: row.user_id,

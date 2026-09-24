@@ -12,7 +12,7 @@ import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
 import { currentPeriod, getUsage, incrUsage } from "../billing/usage";
 import { assembleBrainContext, assembleLearnings } from "../brain/assembler";
-import { findUserById, listMemberEmails } from "../db/accounts";
+import { listMemberEmails } from "../db/accounts";
 import { clearApprovals, listApprovals, listApprovalsForPosts, recordApproval } from "../db/approvals";
 import { auditAsUser } from "../db/audit-actor";
 import { listFacts, resolveActiveBrand } from "../db/brands";
@@ -446,8 +446,7 @@ studioRoutes.delete("/comments/:commentId", requireRole("editor"), async (c) => 
   const comment = await getComment(c.env.DB, accountId, commentId);
   if (!comment) return c.json({ error: "not found" }, 404);
   if (comment.user_id !== userId) {
-    const user = await findUserById(c.env.DB, userId);
-    if (!user || !atLeast(user.role, "admin")) return c.json({ error: "insufficient role" }, 403);
+    if (!atLeast(c.get("role"), "admin")) return c.json({ error: "insufficient role" }, 403);
   }
   await deleteComment(c.env.DB, accountId, commentId);
   await auditAsUser(c.env.DB, accountId, userId, {
@@ -554,8 +553,7 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
   const isDecision = status === "approved" || status === "rejected";
   const willReview = isDecision && existing.status !== "published";
   if (isDecision) {
-    const user = await findUserById(c.env.DB, userId);
-    if (!user || !atLeast(user.role, "approver")) return c.json({ error: "insufficient role" }, 403);
+    if (!atLeast(c.get("role"), "approver")) return c.json({ error: "insufficient role" }, 403);
   }
   if (willReview && !canReview(existing.status))
     return c.json({ error: `cannot review a post in status "${existing.status}"` }, 409);
@@ -640,8 +638,7 @@ studioRoutes.post("/posts/bulk", requireRole("editor"), async (c) => {
     return c.json({ error: "bad action" }, 400);
   if (ids.length > 200) return c.json({ error: "too many" }, 400);
   if (action === "approve" || action === "reject") {
-    const user = await findUserById(c.env.DB, c.get("userId"));
-    if (!user || !atLeast(user.role, "approver")) return c.json({ error: "insufficient role" }, 403);
+    if (!atLeast(c.get("role"), "approver")) return c.json({ error: "insufficient role" }, 403);
   }
   const userId = c.get("userId");
   const uniqueIds = [...new Set(ids.map(String))];

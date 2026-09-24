@@ -1,5 +1,3 @@
-import { findUserById } from "../db/accounts";
-
 // src/auth/roles.ts
 export var ROLES = ["viewer", "editor", "approver", "admin", "owner"];
 export function rank(role) {
@@ -11,10 +9,11 @@ export function atLeast(role, min) {
 }
 export function requireRole(min) {
   return async (c, next) => {
-    const user = await findUserById(c.env.DB, c.get("userId"));
-    if (!user) return c.json({ error: "unauthorized" }, 401);
-    if (!atLeast(user.role, min)) return c.json({ error: "insufficient role" }, 403);
-    c.set("role", user.role);
+    // Set by requireAuth from the membership in the session's account. Absent
+    // means requireAuth did not run, which must fail closed, never open.
+    const role = c.get("role");
+    if (!role) return c.json({ error: "unauthorized" }, 401);
+    if (!atLeast(role, min)) return c.json({ error: "insufficient role" }, 403);
     await next();
   };
 }

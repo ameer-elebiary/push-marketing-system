@@ -30,8 +30,12 @@ function fakeDb() {
         if (stmt.sql.includes("account_id = ?")) {
           out = out.filter((r: any) => r.account_id === stmt.args[0]);
         }
-        if (table === "sessions" && stmt.sql.includes("WHERE id = ?")) {
+        if (table === "sessions" && /WHERE (s\.)?id = \?/.test(stmt.sql)) {
           out = out.filter((r: any) => r.id === stmt.args[0]);
+        }
+        // requireAuth reads the session joined to the membership, for the role.
+        if (table === "sessions" && stmt.sql.includes("JOIN memberships")) {
+          out = out.map((s: any) => ({ ...s, role: users.find((u: any) => u.id === s.user_id && u.account_id === s.account_id)?.role ?? null }));
         }
         if (table === "users" && stmt.sql.includes("WHERE id = ?")) {
           out = out.filter((r: any) => r.id === stmt.args[0]);

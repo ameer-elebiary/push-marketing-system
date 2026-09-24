@@ -1,0 +1,313 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { testWorld } from "./helpers/app";
+import { createSession } from "../src/db/sessions";
+import { deleteAccountCascade, listAccountsWithOwnerPage, listMembers } from "../src/db/accounts";
+import { insertDrafts } from "../src/db/posts";
+import { createBrand } from "../src/db/brands";
+import { runApprovalDigest } from "../src/digest/approvals";
+import { notifyDecision } from "../src/notify/workflow";
+
+// One email, several accounts (migration 0010). Every test here runs the real
+// routes against the real schema in SQLite: the risks are a wrong JOIN, a role
+// read from the wrong account, and a statement that aborts a batch -- none of
+// which a string-matching fake can see.
+
+afterEach(() => vi.unstubAllGlobals());
+
+/** A browser holding a session in `accountId` for `userId`. */
+async function sessionIn(w: ReturnType<typeof testWorld>, userId: string, accountId: string) {
+  const b = w.browser();
+  b.sid = await createSession(w.db, userId, accountId);
+  return b;
+}
+
+describe("tenant isolation: the account and the role come from the session's membership", () => {
+  it("a removed member loses access on the very next request, and the session row goes", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const x = await w.signup("xavier");
+    w.addSeat(x.userId, a.accountId, "editor");
+    const inA = await sessionIn(w, x.userId, a.accountId);
+    expect((await inA.req("POST", "/api/probe")).status).toBe(200);
+
+    // Removed behind the session's back, the way a second admin tab would.
+    w.db.sqlite.prepare("DELETE FROM memberships WHERE user_id = ? AND account_id = ?").run(x.userId, a.accountId);
+
+    expect((await inA.req("POST", "/api/probe")).status).toBe(401);
+    expect(w.db.sqlite.prepare("SELECT id FROM sessions WHERE id = ?").get(inA.sid)).toBeUndefined();
+    // Their own account is untouched.
+    expect((await x.b.req("POST", "/api/probe")).json.accountId).toBe(x.accountId);
+  });
+
+  it("uses the role held in the session's account, not the one held elsewhere", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");            // x will be owner here...
+    const b = await w.signup("bravo");
+    const xId = a.userId;
+    w.addSeat(xId, b.accountId, "viewer");        // ...and only a viewer here.
+
+    const inB = await sessionIn(w, xId, b.accountId);
+    expect((await inB.req("POST", "/api/probe")).json).toEqual({ accountId: b.accountId, role: "viewer" });
+    expect((await inB.req("GET", "/api/audit")).status).toBe(403);
+    expect((await inB.req("PATCH", `/api/team/${b.userId}`, { role: "viewer" })).status).toBe(403);
+    expect((await inB.req("DELETE", "/api/account")).status).toBe(403);
+    expect((await inB.req("GET", "/api/account")).json.role).toBe("viewer");
+
+    // In A the same person is owner.
+    expect((await a.b.req("GET", "/api/audit")).status).toBe(200);
+    expect((await a.b.req("GET", "/api/account")).json.role).toBe("owner");
+  });
+
+  it("writes the actor's role in THAT account into the audit trail", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const b = await w.signup("bravo");
+    w.addSeat(a.userId, b.accountId, "viewer");
+    const inB = await sessionIn(w, a.userId, b.accountId);
+    await inB.req("POST", "/api/account/password", { oldPassword: a.password, newPassword: "a-new-password" });
+    const row: any = w.db.sqlite.prepare("SELECT account_id, actor_role FROM audit_log WHERE action = 'user.password_changed'").get();
+    expect(row).toEqual({ account_id: b.accountId, actor_role: "viewer" });
+  });
+
+  it("an admin of one account cannot see, change or remove someone who is only in another", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const b = await w.signup("bravo");
+    const other = await w.signup("olga");
+    w.addSeat(other.userId, a.accountId, "editor");
+
+    expect((await b.b.req("PATCH", `/api/team/${other.userId}`, { role: "admin" })).status).toBe(404);
+    await b.b.req("DELETE", `/api/team/${other.userId}`);
+    const seats = w.db.sqlite.prepare("SELECT account_id, role FROM memberships WHERE user_id = ? ORDER BY account_id").all(other.userId);
+    expect(seats).toHaveLength(2);
+    expect((await b.b.req("GET", "/api/team")).json.members.map((m: any) => m.id)).toEqual([b.userId]);
+  });
+
+  it("src/ reads no role and no tenant from the users table any more", () => {
+    // After 0010, users.role and users.account_id do not exist. A leftover read
+    // fails closed at runtime, but it is also the likeliest place for a
+    // cross-tenant bug to hide, so it fails the build here first.
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(p);
+        else if (/\.(ts|tsx)$/.test(e.name)) {
+          const src = readFileSync(p, "utf8");
+          if (/findUserById\([^)]*\)\)?\??\.role|\buser\??\.role\b|\.account_id\s*===\s*accountId/.test(src)) offenders.push(p);
+          for (const m of src.matchAll(/"[^"]*\b(?:FROM|UPDATE|INTO) users\b[^"]*"/g)) {
+            const sql = m[0].replace(/default_account_id/g, "");
+            const stale =
+              /INTO users \([^)]*\b(role|account_id)\b/.test(sql) ||
+              (/UPDATE users SET [^"]*\b(role|account_id)\b/.test(sql) && !/memberships/.test(sql)) ||
+              /FROM users(?: u)? WHERE [^"]*(?<!m\.)\b(role|account_id)\b/.test(sql) ||
+              /\bu\.(role|account_id)\b/.test(sql);
+            if (stale) offenders.push(`${p}: ${sql.slice(0, 80)}`);
+          }
+        }
+      }
+    };
+    walk(new URL("../src", import.meta.url).pathname);
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("removing a member from one account", () => {
+  it("keeps their other account, their login and their sessions there", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const x = await w.signup("xavier");
+    w.addSeat(x.userId, a.accountId, "editor");
+    w.db.sqlite.prepare("UPDATE users SET default_account_id = ? WHERE id = ?").run(a.accountId, x.userId);
+    const inA = await sessionIn(w, x.userId, a.accountId);
+
+    expect((await a.b.req("DELETE", `/api/team/${x.userId}`)).status).toBe(200);
+
+    expect(w.db.sqlite.prepare("SELECT id FROM sessions WHERE id = ?").get(inA.sid)).toBeUndefined();
+    expect((await x.b.req("POST", "/api/probe")).json.accountId).toBe(x.accountId);
+    // Login no longer lands in the account they left.
+    expect((w.db.sqlite.prepare("SELECT default_account_id AS d FROM users WHERE id = ?").get(x.userId) as any).d).toBe(x.accountId);
+    const again = w.browser();
+    expect((await again.req("POST", "/auth/login", { email: x.email, password: x.password })).status).toBe(200);
+    expect((await again.req("POST", "/api/probe")).json.accountId).toBe(x.accountId);
+    expect(w.invariant()).toEqual({ broken: [], fk: [] });
+  });
+
+  it("removes the identity, its sessions and its reset links when it was their last seat", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(a.accountId);
+    const inv = await a.b.req("POST", "/api/team/invite", { email: "new@example.com", role: "editor" });
+    expect(inv.status).toBe(200);
+    const id = w.userIdOf("new@example.com");
+    await w.browser().req("POST", "/auth/forgot-password", { email: "new@example.com" });
+    expect(w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?").get(id)).toEqual({ n: 1 });
+
+    await a.b.req("DELETE", `/api/team/${id}`);
+
+    for (const t of ["users WHERE id", "memberships WHERE user_id", "sessions WHERE user_id", "password_resets WHERE user_id"]) {
+      expect(w.db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${t} = ?`).get(id), t).toEqual({ n: 0 });
+    }
+  });
+
+  it("refuses to remove the owner", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const x = await w.signup("xavier");
+    w.addSeat(x.userId, a.accountId, "admin");
+    const admin = await sessionIn(w, x.userId, a.accountId);
+    await admin.req("DELETE", `/api/team/${a.userId}`);
+    expect((await a.b.req("POST", "/api/probe")).status).toBe(200);
+    expect(w.db.sqlite.prepare("SELECT role FROM memberships WHERE user_id = ? AND account_id = ?").get(a.userId, a.accountId)).toEqual({ role: "owner" });
+  });
+});
+
+describe("deleting an account whose people also belong to other accounts", () => {
+  it("commits: people only here go, people also elsewhere keep their other account and land there", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const b = await w.signup("bravo");
+    const x = await w.signup("xavier");
+    // x lives in B too, and last used A.
+    w.addSeat(x.userId, a.accountId, "editor");
+    w.db.sqlite.prepare("UPDATE users SET default_account_id = ? WHERE id = ?").run(a.accountId, x.userId);
+    const xInA = await sessionIn(w, x.userId, a.accountId);
+    // b's owner also sits in A.
+    w.addSeat(b.userId, a.accountId, "viewer");
+    // An A-only member, via a normal invite.
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(a.accountId);
+    expect((await a.b.req("POST", "/api/team/invite", { email: "only-a@example.com", role: "editor" })).status).toBe(200);
+    const onlyA = w.userIdOf("only-a@example.com");
+
+    await deleteAccountCascade(w.db, a.accountId);
+
+    expect(w.db.sqlite.prepare("SELECT id FROM accounts WHERE id = ?").get(a.accountId)).toBeUndefined();
+    expect(w.userIdOf(a.email)).toBeUndefined();
+    expect(w.db.sqlite.prepare("SELECT id FROM users WHERE id = ?").get(onlyA)).toBeUndefined();
+    expect(w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM memberships WHERE account_id = ?").get(a.accountId)).toEqual({ n: 0 });
+    // Survivors keep their own accounts and their sessions there.
+    expect(w.userIdOf(x.email)).toBe(x.userId);
+    expect((w.db.sqlite.prepare("SELECT default_account_id AS d FROM users WHERE id = ?").get(x.userId) as any).d).toBe(x.accountId);
+    expect((await x.b.req("POST", "/api/probe")).json.accountId).toBe(x.accountId);
+    expect((await b.b.req("POST", "/api/probe")).json.accountId).toBe(b.accountId);
+    expect((await xInA.req("POST", "/api/probe")).status).toBe(401);
+    expect(w.invariant()).toEqual({ broken: [], fk: [] });
+  });
+
+  it("works through the route, for an owner who is also a member elsewhere", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const b = await w.signup("bravo");
+    w.addSeat(a.userId, b.accountId, "editor");
+    const r = await a.b.req("DELETE", "/api/account", { accountId: a.accountId });
+    expect(r.status).toBe(200);
+    expect(w.db.sqlite.prepare("SELECT id FROM accounts WHERE id = ?").get(a.accountId)).toBeUndefined();
+    // Still a person, now landing in B.
+    const again = w.browser();
+    expect((await again.req("POST", "/auth/login", { email: a.email, password: a.password })).status).toBe(200);
+    expect((await again.req("POST", "/api/probe")).json).toEqual({ accountId: b.accountId, role: "editor" });
+  });
+});
+
+describe("digests and notifications go only to current members of that account", () => {
+  function captureEmails() {
+    const sent: Array<{ to: string; subject: string }> = [];
+    vi.stubGlobal("fetch", async (_url: string, init: any) => {
+      const body = JSON.parse(init.body);
+      sent.push({ to: body.to[0], subject: body.subject });
+      return new Response(JSON.stringify({ id: "e" }), { status: 200 });
+    });
+    return sent;
+  }
+
+  it("the approval digest reaches an approver only in the account where they are one", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const b = await w.signup("bravo");
+    const x = await w.signup("xavier");
+    w.addSeat(x.userId, a.accountId, "approver");
+    w.addSeat(x.userId, b.accountId, "viewer");
+    for (const acct of [a.accountId, b.accountId]) {
+      const brand = await createBrand(w.db, acct, "br");
+      await insertDrafts(w.db, acct, brand.id, "x", "g", ["please review"], "pending_review");
+    }
+    w.env.RESEND_API_KEY = "re_test";
+    w.env.EMAIL_FROM = "noreply@app.test";
+    const sent = captureEmails();
+
+    const run: any = await runApprovalDigest(w.env, "https://app.test");
+
+    const xs = run.recipients.filter((r: any) => r.userId === x.userId).map((r: any) => r.accountId);
+    expect(xs).toEqual([a.accountId]);
+    expect(sent.filter((s) => s.to === x.email)).toHaveLength(1);
+  });
+
+  it("a rejection email is not sent to someone removed from the account who still exists elsewhere", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const x = await w.signup("xavier");
+    w.addSeat(x.userId, a.accountId, "editor");
+    await a.b.req("DELETE", `/api/team/${x.userId}`);
+    expect(w.userIdOf(x.email)).toBe(x.userId);   // still a person, via their own account
+    w.env.RESEND_API_KEY = "re_test";
+    w.env.EMAIL_FROM = "noreply@app.test";
+    const sent = captureEmails();
+
+    await notifyDecision(w.env, a.accountId, a.userId, { id: "p1", platform: "x", body: "b", submitted_by: x.userId }, "rejected", "no");
+
+    expect(sent).toEqual([]);
+  });
+
+  it("the weekly cycle sees each owned account once, and listMembers is per account", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const b = await w.signup("bravo");
+    // a's owner is also an admin in B. Owner stays signup-only, so B's owner is still b.
+    w.addSeat(a.userId, b.accountId, "admin");
+    const page = await listAccountsWithOwnerPage(w.db, { limit: 10 });
+    expect(page.rows.map((r: any) => [r.accountId, r.ownerEmail])).toEqual([[a.accountId, a.email], [b.accountId, b.email]]);
+    expect((await listMembers(w.db, b.accountId)).map((m: any) => [m.email, m.role])).toEqual([[b.email, "owner"], [a.email, "admin"]]);
+    expect((await listMembers(w.db, a.accountId)).map((m: any) => [m.email, m.role])).toEqual([[a.email, "owner"]]);
+  });
+});
+
+describe("single-account people see no change", () => {
+  it("signup, login, change role, invite a new email, accept, reset: as before", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const me = await a.b.req("GET", "/api/account");
+    expect(me.json).toMatchObject({ account: { id: a.accountId, name: "acme" }, email: a.email, role: "owner" });
+    expect(me.json.accounts).toEqual([{ id: a.accountId, name: "acme", role: "owner" }]);
+    expect((await w.browser().req("POST", "/auth/signup", { accountName: "dup", email: a.email, password: "whatever-1" })).status).toBe(409);
+
+    // Free plan allows one member; raise it so the invite fits.
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(a.accountId);
+    const inv = await a.b.req("POST", "/api/team/invite", { email: "ed@example.com", role: "editor" });
+    expect(inv.status).toBe(200);
+    const ed = w.browser();
+    expect((await ed.req("POST", "/auth/accept-invite", { token: inv.json.inviteToken, password: "ed-password" })).status).toBe(200);
+    expect((await ed.req("POST", "/api/probe")).json).toEqual({ accountId: a.accountId, role: "editor" });
+    const edId = w.userIdOf("ed@example.com");
+
+    expect((await a.b.req("PATCH", `/api/team/${edId}`, { role: "approver" })).status).toBe(200);
+    expect((await ed.req("POST", "/api/probe")).json.role).toBe("approver");
+    expect((await ed.req("PATCH", `/api/team/${a.userId}`, { role: "viewer" })).status).toBe(403);
+
+    const out = w.browser();
+    expect((await out.req("POST", "/auth/login", { email: "ed@example.com", password: "wrong-password" })).status).toBe(401);
+    expect((await out.req("POST", "/auth/login", { email: "ed@example.com", password: "ed-password" })).status).toBe(200);
+    expect((await out.req("POST", "/api/probe")).json).toEqual({ accountId: a.accountId, role: "approver" });
+
+    // Reset: the stored selector is the token's first half; mint one we know.
+    const { mintResetToken } = await import("../src/auth/reset-token");
+    const { createResetForEmail } = await import("../src/db/password-reset");
+    const t = await mintResetToken();
+    expect(await createResetForEmail(w.db, { selector: t.selector, tokenHash: t.hash, email: "ed@example.com", now: Date.now() })).toBe(true);
+    const r = w.browser();
+    expect((await r.req("POST", "/auth/reset-password", { token: t.token, password: "ed-new-password" })).status).toBe(200);
+    expect((await r.req("POST", "/api/probe")).json).toEqual({ accountId: a.accountId, role: "approver" });
+    expect((await ed.req("POST", "/api/probe")).status).toBe(401);   // every other session ended
+    expect(w.invariant()).toEqual({ broken: [], fk: [] });
+  });
+});

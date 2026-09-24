@@ -5,7 +5,7 @@ import { hashPassword } from "../auth/password";
 import { ROLES, rank, requireRole } from "../auth/roles";
 import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
-import { createMember, findUserByEmail, findUserById, listMembers, removeMember, setMemberRole } from "../db/accounts";
+import { createMember, findMember, findUserByEmail, listMembers, removeMember, setMemberRole } from "../db/accounts";
 import { auditAsUser } from "../db/audit-actor";
 import { sendEmail } from "../email/send";
 import { inviteEmail } from "../email/templates";
@@ -25,10 +25,9 @@ teamRoutes.post("/invite", requireRole("admin"), async (c) => {
   const { email, role } = await c.req.json();
   if (typeof email !== "string" || !email) return c.json({ error: "email required" }, 400);
   if (!isRole(role) || role === "owner") return c.json({ error: "invalid role" }, 400);
-  const inviter = await findUserById(c.env.DB, c.get("userId"));
-  if (!inviter || rank(role) > rank(inviter.role)) return c.json({ error: "cannot grant a role above your own" }, 403);
+  if (rank(role) > rank(c.get("role"))) return c.json({ error: "cannot grant a role above your own" }, 403);
   const existing = await findUserByEmail(c.env.DB, email);
-  if (existing && existing.account_id === accountId) return c.json({ error: "already a member" }, 409);
+  if (existing && await findMember(c.env.DB, accountId, existing.id)) return c.json({ error: "already a member" }, 409);
   if (existing) return c.json({ error: "email already in use" }, 409);
   const { plan } = await planLimits(c.env, accountId);
   const members = await listMembers(c.env.DB, accountId);
@@ -56,11 +55,11 @@ teamRoutes.patch("/:userId", requireRole("admin"), async (c) => {
   const userId = c.req.param("userId");
   const { role } = await c.req.json();
   if (!isRole(role) || role === "owner") return c.json({ error: "invalid role" }, 400);
-  const target = await findUserById(c.env.DB, userId);
-  if (!target || target.account_id !== accountId) return c.json({ error: "not found" }, 404);
+  // The target's seat in THIS account; a person who is only in another account is not found here.
+  const target = await findMember(c.env.DB, accountId, userId);
+  if (!target) return c.json({ error: "not found" }, 404);
   if (target.role === "owner") return c.json({ error: "cannot change an owner's role" }, 403);
-  const actor = await findUserById(c.env.DB, c.get("userId"));
-  if (!actor || rank(role) > rank(actor.role)) return c.json({ error: "cannot grant a role above your own" }, 403);
+  if (rank(role) > rank(c.get("role"))) return c.json({ error: "cannot grant a role above your own" }, 403);
   await setMemberRole(c.env.DB, accountId, userId, role);
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
     action: "user.role_changed",
@@ -74,8 +73,7 @@ teamRoutes.patch("/:userId", requireRole("admin"), async (c) => {
 teamRoutes.delete("/:userId", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");
   const userId = c.req.param("userId");
-  const found = await findUserById(c.env.DB, userId).catch(() => null);
-  const target = found?.account_id === accountId ? found : null;
+  const target = await findMember(c.env.DB, accountId, userId).catch(() => null);
   const removed = await removeMember(c.env.DB, accountId, userId);
   if (removed) {
     await auditAsUser(c.env.DB, accountId, c.get("userId"), {

@@ -6,10 +6,18 @@ export async function createSession(db, userId, accountId, ttlMs = DEFAULT_TTL_M
   await db.prepare("INSERT INTO sessions (id,user_id,account_id,expires_at) VALUES (?,?,?,?)").bind(id, userId, accountId, expires).run();
   return id;
 }
+/**
+ * The session AND the caller's role in the account it points at, in one read.
+ * The membership is re-proved on every request: a session whose seat is gone
+ * (removed from the team, account deleted) is destroyed and treated as no
+ * session, so access ends on the very next request, not when the cookie does.
+ */
 export async function getSession(db, id) {
-  const s = await db.prepare("SELECT * FROM sessions WHERE id = ?").bind(id).first();
+  const s = await db.prepare(
+    "SELECT s.id AS id, s.user_id AS user_id, s.account_id AS account_id, s.expires_at AS expires_at, m.role AS role FROM sessions s LEFT JOIN memberships m ON m.user_id = s.user_id AND m.account_id = s.account_id WHERE s.id = ?"
+  ).bind(id).first();
   if (!s) return null;
-  if (s.expires_at < Date.now()) {
+  if (s.expires_at < Date.now() || !s.role) {
     await destroySession(db, id);
     return null;
   }
