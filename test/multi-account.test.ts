@@ -6,7 +6,7 @@ import { deleteAccountCascade, listAccountsWithOwnerPage, listMembers } from "..
 import { insertDrafts } from "../src/db/posts";
 import { createBrand } from "../src/db/brands";
 import { runApprovalDigest } from "../src/digest/approvals";
-import { notifyDecision } from "../src/notify/workflow";
+import { notifyComment, notifyDecision } from "../src/notify/workflow";
 
 // One email, several accounts (migration 0010). Every test here runs the real
 // routes against the real schema in SQLite: the risks are a wrong JOIN, a role
@@ -261,6 +261,23 @@ describe("digests and notifications go only to current members of that account",
     await notifyDecision(w.env, a.accountId, a.userId, { id: "p1", platform: "x", body: "b", submitted_by: x.userId }, "rejected", "no");
 
     expect(sent).toEqual([]);
+  });
+
+  it("in-app notifications are not written for someone no longer in the account", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const x = await w.signup("xavier");     // removed from A below, still exists via their own account
+    const y = await w.signup("yara");       // stays in A
+    w.addSeat(x.userId, a.accountId, "editor");
+    w.addSeat(y.userId, a.accountId, "editor");
+    await a.b.req("DELETE", `/api/team/${x.userId}`);
+    const post = { id: "p1", platform: "x", body: "b", submitted_by: x.userId };
+
+    await notifyDecision(w.env, a.accountId, a.userId, post, "rejected", "not good", { email: false });
+    await notifyComment(w.env, a.accountId, a.userId, post, "a comment", [x.userId, y.userId]);
+
+    const rows = w.db.sqlite.prepare("SELECT user_id, kind FROM notifications WHERE account_id = ? ORDER BY kind").all(a.accountId);
+    expect(rows).toEqual([{ user_id: y.userId, kind: "post.commented" }]);
   });
 
   it("the weekly cycle sees each owned account once, and listMembers is per account", async () => {

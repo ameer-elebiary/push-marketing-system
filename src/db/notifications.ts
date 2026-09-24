@@ -1,10 +1,15 @@
 // src/db/notifications.ts
 var DEFAULT_LIMIT2 = 50;
 var MAX_LIMIT2 = 200;
+// Written only for a current member of that account. Every caller names its
+// recipient from history (who submitted the post, who commented), and since
+// 0010 a person removed from the team can still exist through another
+// account; a rejection note about their old work must not keep landing on
+// them. One guard here covers every caller.
 export async function notify(db, entry) {
   try {
     await db.prepare(
-      "INSERT INTO notifications (id,account_id,user_id,kind,entity_type,entity_id,title,body,read_at,created_at) VALUES (?,?,?,?,?,?,?,?,NULL,?)"
+      "INSERT INTO notifications (id,account_id,user_id,kind,entity_type,entity_id,title,body,read_at,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,NULL,?9 WHERE EXISTS (SELECT 1 FROM memberships WHERE user_id = ?3 AND account_id = ?2)"
     ).bind(
       crypto.randomUUID(),
       entry.account_id,
