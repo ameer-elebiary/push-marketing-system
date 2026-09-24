@@ -102,9 +102,18 @@ export function tagUrl(raw: string, opts: UtmOptions): string {
 export function applyUtm(text: string, opts: UtmOptions & { enabled?: boolean }): string {
   const body = String(text ?? "");
   if (opts?.enabled === false || !opts?.platform) return body;
-  return body.replace(URL_RE, (match) => {
+  return mapLinks(body, (url) => tagUrl(url, opts));
+}
+
+/**
+ * Rewrite every link in the text, leaving the sentence's own punctuation
+ * outside it. The one place a link is found and replaced, so tagging and
+ * tracking agree on what a link is.
+ */
+export function mapLinks(text: string, fn: (url: string) => string): string {
+  return String(text ?? "").replace(URL_RE, (match) => {
     const [url, tail] = splitTrailingPunctuation(match);
-    return tagUrl(url, opts) + tail;
+    return fn(url) + tail;
   });
 }
 

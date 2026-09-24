@@ -292,6 +292,15 @@ them. Applied at publish, never on save, so the stored draft stays exactly what
 the writer typed. A tag the author set by hand is never overwritten, and
 trailing sentence punctuation is not swallowed into the link. Off by default.
 
+**Click tracking.** With it on, each link in a published post goes out as a
+short link — `{APP_ORIGIN}/l/{code}` — that redirects to the tagged URL and
+counts the click against the post. Clicks land in `metrics` as one row per
+post per day, so ROI, trends and digests pick them up with no other change,
+and without a platform API. Link-preview bots, HEAD requests and non-GET
+methods are redirected but not counted. The length and dead-link checks run
+in modes that never allocate a code. Off by default: it changes the link the
+audience sees, and it shows the mrkd domain until custom domains exist.
+
 Each connected channel has a **Check** button. Every check is read-only —
 Telegram's `getMe` plus `getChat`, a GET on the Discord webhook, a Bluesky
 sign-in — so it can be pressed on a live channel without anything appearing in

@@ -33,7 +33,8 @@ export interface PublishCheck {
 }
 
 export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
-  const ready = await preparePost(env, post);
+  // Placeholder links: the real short link's length, without allocating one.
+  const ready = await preparePost(env, post, { links: "placeholder" });
   const limit = limitFor(post.platform, !!post.image_key);
   if (!limit) return { ok: true };
 
@@ -76,7 +77,7 @@ export async function checkSchedulable(env: Env, post, fetchImpl: typeof fetch =
   // Warnings, not refusals: each of these still lets the post go out, but the
   // author decides that now, not by discovering it in their feed later.
   const warnings: string[] = [];
-  const ready = await preparePost(env, post);
+  const ready = await preparePost(env, post, { links: "placeholder" });
   if (post.image_key || post.video_key) {
     const media = await loadPostMedia(env, post, post.platform);
     const warn = imageWarning(media, post.platform, {
@@ -85,7 +86,9 @@ export async function checkSchedulable(env: Env, post, fetchImpl: typeof fetch =
     });
     if (warn) warnings.push(warn);
   }
-  // Checked on the tagged body, since that is the link the audience clicks.
-  warnings.push(...await checkLinks(findLinks(ready.body), fetchImpl));
+  // Checked on the tagged body, before tracking: the destination is what has
+  // to exist, not mrkd's own redirect.
+  const destinations = await preparePost(env, post, { links: "none" });
+  warnings.push(...await checkLinks(findLinks(destinations.body), fetchImpl));
   return warnings.length ? { ...check, warnings } : check;
 }

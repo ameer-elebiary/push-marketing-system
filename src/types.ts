@@ -88,6 +88,7 @@ export type PostStatus =
 /** Account settings that affect publishing. */
 export interface PublishSettings {
   utm_enabled: boolean;
+  link_tracking: boolean;
   utm_medium: string;
 }
 

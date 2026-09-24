@@ -2469,6 +2469,17 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p class="pm-note" id="utmExample" style="margin:10px 0 0;font-family:var(--font-mono);font-size:12px;word-break:break-all"></p>
       <p class="pm-note" id="utmMsg" aria-live="polite" style="margin:8px 0 0"></p>
     </div>
+    <div id="trackCard" class="card">
+      <h2>Click tracking</h2>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"When this is on, each link in a published post goes out as a short link through mrkd. A click takes your audience straight to your page and is counted against the post, so clicks show up in your ROI without entering them by hand. Link previews fetched by the platforms themselves are not counted."}
+      </p>
+      <label class="pm-row" style="gap:8px;margin-top:12px">
+        <input type="checkbox" id="trackEnabled" onchange="saveTracking()" />
+        <span>Track clicks with short links</span>
+      </label>
+      <p class="pm-note" id="trackMsg" aria-live="polite" style="margin:8px 0 0"></p>
+    </div>
   </Section>
   <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Scheduling to a channel you have not connected is refused, not quietly dropped.">
     <div class="card">
@@ -3034,8 +3045,19 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           var st=j.settings||j||{};
           document.getElementById('utmEnabled').checked=!!st.utm_enabled;
           document.getElementById('utmMedium').value=st.utm_medium||'social';
+          document.getElementById('trackEnabled').checked=!!st.link_tracking;
         } catch(e){}
         renderUtmExample();
+      }
+      async function saveTracking(){
+        var msg=document.getElementById('trackMsg');
+        var on=document.getElementById('trackEnabled').checked;
+        try{
+          var r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({link_tracking:on})});
+          var j=await r.json().catch(function(){return {};});
+          if(r.ok){ msg.textContent=on?'Saved. Links in posts published from now on are tracked.':'Saved. Tracking is off.'; msg.style.color='var(--ok)'; }
+          else { msg.textContent=j.error||'Could not save'; msg.style.color='var(--bad)'; document.getElementById('trackEnabled').checked=!on; }
+        } catch(e){ msg.textContent='Could not reach the server'; msg.style.color='var(--bad)'; }
       }
       loadUtm();
       async function loadConnections(){

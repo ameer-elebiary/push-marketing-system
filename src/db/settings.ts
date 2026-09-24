@@ -27,8 +27,13 @@ export async function getSettings(db, accountId) {
     // Off unless explicitly turned on: tagging rewrites the links a customer's
     // audience clicks, which is their call rather than a default to inherit.
     utm_enabled: row?.utm_enabled === 1,
-    utm_medium: row?.utm_medium || "social"
+    utm_medium: row?.utm_medium || "social",
+    link_tracking: row?.link_tracking === 1
   };
+}
+export async function setLinkTracking(db, accountId, enabled: boolean) {
+  await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();
+  await db.prepare("UPDATE settings SET link_tracking = ? WHERE account_id = ?").bind(enabled ? 1 : 0, accountId).run();
 }
 export async function setUtm(db, accountId, { enabled, medium }) {
   const sets = [];

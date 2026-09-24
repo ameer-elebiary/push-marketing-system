@@ -10,6 +10,7 @@ import { listDuePosts, listPosts, markPublishedById, recordPublishFailure } from
 import { getReportByToken } from "./db/research";
 import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
 import { buildCalendar } from "./calendar/ics";
+import { isBot, linkByCode, recordClick } from "./publish/tracking";
 import { getAccountName } from "./db/accounts";
 import { drainApprovalDigest, runApprovalDigest } from "./digest/approvals";
 import { drainWeeklyDigest, runWeeklyDigest } from "./digest/weekly";
@@ -257,6 +258,21 @@ app.get("/api/public/dashboard/:token", async (c) => {
   if (!accountId) return c.json({ error: "not found" }, 404);
   return c.json(await buildPublicDashboard(c.env, accountId, Date.now()));
 });
+// A tracked link. Public by design -- it is what the audience clicks. Only a
+// GET from something that looks like a person counts; HEAD requests and
+// link-preview bots still get the redirect, uncounted.
+app.get("/l/:code", async (c) => {
+  const link = await linkByCode(c.env.DB, c.req.param("code"));
+  if (!link) return c.html('<!doctype html><meta charset=utf-8><title>Link not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#1d1d1f"><h1>Link not found</h1><p style="color:#6e6e73">This link is not valid.</p></body>', 404);
+  // Hono answers HEAD through GET handlers, and link checkers send HEAD.
+  if (c.req.method === "GET" && !isBot(c.req.header("user-agent"))) {
+    await recordClick(c.env.DB, link as any).catch(() => {});
+  }
+  // 302, not 301: a permanent redirect would be cached by the browser and
+  // every later click would skip the count.
+  return new Response(null, { status: 302, headers: { location: String(link.url), "cache-control": "no-store", "referrer-policy": "no-referrer-when-downgrade" } });
+});
+
 // The subscribable calendar. No login: calendar apps poll this on their own
 // schedule with nothing but the URL, so the token is the whole credential.
 app.get("/cal/:token{.+\\.ics}", async (c) => {
