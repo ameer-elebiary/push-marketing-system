@@ -31,6 +31,7 @@ import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, s
 import { publishToChannel } from "../publish/connector";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { csvObjects } from "../export/csv";
+import { bestTimes, spreadTimes } from "../measure/timing";
 import { sniffImageType } from "../ai/selfhosted";
 import { loadPostMedia } from "../publish/media";
 import { preparePost } from "../publish/prepare";
@@ -657,35 +658,99 @@ var NEVER_SHIPPABLE = ["rejected", "pending_review"];
 function terminalRefusal(status, verb) {
   return NEVER_SHIPPABLE.includes(status) ? `a ${status} post cannot be ${verb} \u2014 resubmit it for review first` : null;
 }
-studioRoutes.post("/posts/:id/schedule", requireRole("approver"), workflowLimit, async (c) => {
-  const accountId = c.get("accountId");
-  const userId = c.get("userId");
-  const id = c.req.param("id");
-  const { when } = await c.req.json();
-  const post = await getPost(c.env.DB, accountId, id);
-  if (!post) return c.json({ error: "not found" }, 404);
+/**
+ * Every check that stands between a post and the queue, then the queueing.
+ *
+ * One function so the single and the batch route cannot drift apart -- the
+ * platform allowlist was hand-copied into two routes once and ended up the
+ * exact inverse of reality.
+ */
+type ScheduleOutcome =
+  | { ok: true; warnings: string[] }
+  | { ok: false; status: 400 | 409; body: { error: string; [k: string]: unknown } };
+async function trySchedule(c, post, whenMs, settings): Promise<ScheduleOutcome> {
   const refusal = terminalRefusal(post.status, "scheduled");
-  if (refusal) return c.json({ error: refusal }, 409);
-  const settings = await getSettings(c.env.DB, accountId);
+  if (refusal) return { ok: false, status: 409, body: { error: refusal } };
   if (settings.social_requires_approval && !["approved", "ready"].includes(post.status)) {
-    return c.json({ error: "approval required before scheduling" }, 409);
+    return { ok: false, status: 409, body: { error: "approval required before scheduling" } };
   }
-  const whenMs = Number(when);
-  if (!Number.isFinite(whenMs)) return c.json({ error: "invalid when" }, 400);
-  if (whenMs < Date.now() - 6e4) return c.json({ error: "cannot schedule in the past" }, 400);
+  if (!Number.isFinite(whenMs)) return { ok: false, status: 400, body: { error: "invalid when" } };
+  if (whenMs < Date.now() - 6e4) return { ok: false, status: 400, body: { error: "cannot schedule in the past" } };
   // Catch a post that only becomes over-length once campaign tags are added,
   // here rather than on a cron three days from now.
   const fits = await checkSchedulable(c.env, post);
-  if (!fits.ok) return c.json({ error: fits.error, limit: fits.limit, length: fits.length, connect: fits.blocked ? post.platform : undefined }, 409);
-  await schedulePost(c.env.DB, accountId, id, whenMs);
-  await auditAsUser(c.env.DB, accountId, userId, {
+  if (!fits.ok) return { ok: false, status: 409, body: { error: fits.error, limit: fits.limit, length: fits.length, connect: fits.blocked ? post.platform : undefined } };
+  await schedulePost(c.env.DB, c.get("accountId"), post.id, whenMs);
+  await auditAsUser(c.env.DB, c.get("accountId"), c.get("userId"), {
     action: "post.scheduled",
     entity_type: "post",
-    entity_id: id,
+    entity_id: post.id,
     summary: `Scheduled ${post.platform} post for autonomous publish`,
     meta: { platform: post.platform, from: post.status, scheduled_at: whenMs, warnings: fits.warnings ?? null }
   });
-  return c.json({ ok: true, warnings: fits.warnings ?? [] });
+  return { ok: true, warnings: fits.warnings ?? [] };
+}
+studioRoutes.post("/posts/:id/schedule", requireRole("approver"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const { when } = await c.req.json();
+  const post = await getPost(c.env.DB, accountId, c.req.param("id"));
+  if (!post) return c.json({ error: "not found" }, 404);
+  const out = await trySchedule(c, post, Number(when), await getSettings(c.env.DB, accountId));
+  if ("body" in out) return c.json(out.body, out.status);
+  return c.json({ ok: true, warnings: out.warnings });
+});
+
+/** Ranked posting slots from this account's own results; defaults until there are enough. */
+studioRoutes.get("/best-times", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const [posts, metrics] = await Promise.all([listPosts(c.env.DB, accountId), listMetrics(c.env.DB, accountId)]);
+  const tz = Number(c.req.query("tz") ?? 0);
+  return c.json(bestTimes(posts, metrics, {
+    platform: c.req.query("platform") || undefined,
+    tzOffsetMin: Number.isFinite(tz) && Math.abs(tz) <= 14 * 60 ? tz : 0,
+  }));
+});
+
+/**
+ * Schedule several posts across a window, on the best slots. Each post goes
+ * through the same checks as a single schedule; one that fails is reported
+ * and skipped, the rest still go.
+ */
+var BATCH_MAX = 50;
+studioRoutes.post("/schedule-batch", requireRole("approver"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const { ids, from, to, tz } = await c.req.json().catch(() => ({}));
+  if (!Array.isArray(ids) || ids.length === 0) return c.json({ error: "pick at least one post" }, 400);
+  if (ids.length > BATCH_MAX) return c.json({ error: `at most ${BATCH_MAX} posts at a time` }, 400);
+  const fromMs = Number(from), toMs = Number(to);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return c.json({ error: "pick a start and an end date" }, 400);
+  if (toMs - fromMs > 92 * 86_400_000) return c.json({ error: "the window can be at most three months" }, 400);
+  const tzMin = Number.isFinite(Number(tz)) && Math.abs(Number(tz)) <= 14 * 60 ? Number(tz) : 0;
+
+  const [all, metrics, settings] = await Promise.all([
+    listPosts(c.env.DB, accountId), listMetrics(c.env.DB, accountId), getSettings(c.env.DB, accountId),
+  ]);
+  const wanted = new Set(ids.map(String));
+  const posts = all.filter((p) => wanted.has(p.id));
+  const scheduled: { id: string; when: number; warnings: string[] }[] = [];
+  const skipped: { id: string; reason: string }[] = [];
+  for (const id of wanted) if (!posts.some((p) => p.id === id)) skipped.push({ id, reason: "not found" });
+
+  // Per platform, because a slot that works on LinkedIn says little about Telegram.
+  const byPlatform = new Map<string, any[]>();
+  for (const p of posts) byPlatform.set(p.platform, [...(byPlatform.get(p.platform) ?? []), p]);
+  const earliest = Math.max(fromMs, Date.now() + 5 * 60_000);
+  for (const [platform, group] of byPlatform) {
+    const { slots } = bestTimes(all, metrics, { platform, tzOffsetMin: tzMin });
+    const times = spreadTimes(group.length, earliest, toMs, slots, { tzOffsetMin: tzMin });
+    for (let i = 0; i < group.length; i++) {
+      const out = await trySchedule(c, group[i], times[i], settings);
+      if ("body" in out) skipped.push({ id: group[i].id, reason: out.body.error });
+      else scheduled.push({ id: group[i].id, when: times[i], warnings: out.warnings });
+    }
+  }
+  scheduled.sort((a, b) => a.when - b.when);
+  return c.json({ ok: true, scheduled, skipped });
 });
 studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   const accountId = c.get("accountId");

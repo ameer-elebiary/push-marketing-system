@@ -740,7 +740,14 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         <span class="pm-spacer" />
         <button type="button" class="btn btn-sm" id="bulkApprove" onclick="bulk('approve')" style="display:none">Approve selected</button>
         <button type="button" class="btn btn-sm" id="bulkReject" onclick="bulk('reject')" style="display:none">Reject selected</button>
+        <button type="button" class="btn btn-sm" onclick="openSpread()" title="Place the selected posts on your best posting times across a date range">Schedule across dates</button>
         <button type="button" class="btn btn-sm btn-danger" onclick="bulk('delete')">Delete selected</button>
+        <div id="spreadBox" style="display:none;flex-basis:100%;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:6px">
+          <label style="margin:0">From <input type="date" id="spFrom" style="width:auto;margin:0" /></label>
+          <label style="margin:0">To <input type="date" id="spTo" style="width:auto;margin:0" /></label>
+          <button type="button" class="btn btn-sm btn-accent" onclick="spreadSchedule(this)">Schedule</button>
+          <span id="spHint" class="pm-meta" style="flex-basis:100%" />
+        </div>
       </div>
       <div id="posts"><Skeleton rows={3} /></div>
     </Panel>
@@ -1430,6 +1437,45 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var r=await fetch('/api/studio/posts/bulk',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ids,action})});
         if(!r.ok){alert((await r.json()).error||'error');return;}
         await load();
+      }
+      var __DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      async function openSpread(){
+        var box=document.getElementById('spreadBox');
+        if(box.style.display!=='none'){ box.style.display='none'; return; }
+        box.style.display='flex';
+        var d=new Date(), iso=function(x){ return x.toISOString().slice(0,10); };
+        document.getElementById('spFrom').value=iso(d);
+        document.getElementById('spTo').value=iso(new Date(d.getTime()+13*864e5));
+        var hint=document.getElementById('spHint'); hint.textContent='Finding your best times\u2026';
+        try{
+          const r=await fetch('/api/studio/best-times?tz='+new Date().getTimezoneOffset());
+          const j=await r.json();
+          var list=(j.slots||[]).slice(0,3).map(function(s){ return __DAYS[s.weekday]+' '+String(s.hour).padStart(2,'0')+':00'; }).join(', ');
+          hint.textContent=j.source==='your-data'
+            ? 'Your best times, from '+j.measured+' measured posts: '+list+'. Each platform uses its own.'
+            : 'Not enough results yet ('+j.measured+' measured posts) \u2014 using common starting times: '+list+'.';
+        }catch(e){ hint.textContent=''; }
+      }
+      async function spreadSchedule(btn){
+        var ids=selectedIds();
+        if(!ids.length){ alert('Select at least one post'); return; }
+        var f=document.getElementById('spFrom').value, t=document.getElementById('spTo').value;
+        if(!f||!t){ alert('Pick a start and an end date'); return; }
+        var from=new Date(f+'T00:00').getTime(), to=new Date(t+'T23:59').getTime();
+        btn.disabled=true;
+        try{
+          const r=await fetch('/api/studio/schedule-batch',{method:'POST',headers:{'content-type':'application/json'},
+            body:JSON.stringify({ids:ids,from:from,to:to,tz:new Date().getTimezoneOffset()})});
+          const j=await r.json().catch(function(){return {};});
+          if(!r.ok){ alert(j.error||'Could not schedule'); return; }
+          var msg='Scheduled '+j.scheduled.length+' post'+(j.scheduled.length===1?'':'s')+'.';
+          var warned=j.scheduled.filter(function(s){return s.warnings&&s.warnings.length;});
+          if(warned.length) msg+='\n\n'+warned.length+' with warnings \u2014 check them in the queue.';
+          if(j.skipped.length) msg+='\n\nSkipped '+j.skipped.length+':\n'+j.skipped.slice(0,8).map(function(s){return '\u2022 '+s.reason;}).join('\n');
+          alert(msg);
+          document.getElementById('spreadBox').style.display='none';
+          await load();
+        } finally { btn.disabled=false; }
       }
       async function delPost(id){
         if(!confirm('Delete this post? This cannot be undone.')) return;
