@@ -97,7 +97,7 @@ researchRoutes.post(
     const brand = await resolveActiveBrand(c.env.DB, accountId);
     if (!brand) return c.json({ error: "add a brand first" }, 400);
     const facts = await listFacts(c.env.DB, accountId, brand.id);
-    const brandContext = assembleBrainContext(brand.name, facts);
+    const brandContext = assembleBrainContext(brand.name, facts, brand.language);
     let report;
     try {
       report = await generatePersonas(brandContext, String(notes ?? ""), makeModelFn(c.env));
@@ -151,7 +151,7 @@ researchRoutes.post(
     const brand = await resolveActiveBrand(c.env.DB, accountId);
     if (!brand) return c.json({ error: "add a brand first" }, 400);
     const facts = await listFacts(c.env.DB, accountId, brand.id);
-    const brandContext = assembleBrainContext(brand.name, facts);
+    const brandContext = assembleBrainContext(brand.name, facts, brand.language);
     const metrics = await listMetrics(c.env.DB, accountId);
     const posts = await listPosts(c.env.DB, accountId);
     const winners = topPerformers(metrics, posts, brand.id).map((p) => p.body).slice(0, 5);

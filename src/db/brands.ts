@@ -14,6 +14,9 @@ export async function listBrands(db, accountId) {
   const { results } = await db.prepare("SELECT * FROM brands WHERE account_id = ? ORDER BY created_at").bind(accountId).all();
   return results;
 }
+export async function setBrandLanguage(db, accountId, brandId, language) {
+  await db.prepare("UPDATE brands SET language = ? WHERE id = ? AND account_id = ?").bind(language, brandId, accountId).run();
+}
 export async function renameBrand(db, accountId, brandId, name) {
   await db.prepare("UPDATE brands SET name = ? WHERE id = ? AND account_id = ?").bind(name, brandId, accountId).run();
 }

@@ -37,7 +37,7 @@ jevRoutes.post("/content-check", requireRole("viewer"), rateLimit({ limit: 300, 
   if (!brandBrief) {
     const brand = await resolveActiveBrand(c.env.DB, accountId);
     if (!brand) return c.json({ error: "no brand — complete onboarding first" }, 400);
-    brandBrief = assembleBrainContext(brand.name, await listFacts(c.env.DB, accountId, brand.id));
+    brandBrief = assembleBrainContext(brand.name, await listFacts(c.env.DB, accountId, brand.id), brand.language);
   }
   const targetMarket = typeof body.target_market === "string" && MARKETS.includes(body.target_market) ? body.target_market : undefined;
   const brief = typeof body.brief === "string" ? body.brief : undefined;

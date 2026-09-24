@@ -1,3 +1,4 @@
+import { CONTENT_LANGUAGES, isContentLanguage } from "../brain/assembler";
 import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { makeModelFn } from "../ai/model";
@@ -7,7 +8,7 @@ import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
 import { importBrandFromUrl } from "../brain/importer";
 import { auditAsUser } from "../db/audit-actor";
-import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBrandForAccount, getFact, listBrandImageKeys, listBrands, listFacts, renameBrand, resolveActiveBrand, updateFact } from "../db/brands";
+import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBrandForAccount, getFact, listBrandImageKeys, listBrands, listFacts, renameBrand, resolveActiveBrand, updateFact, setBrandLanguage } from "../db/brands";
 import { deleteMediaKeys } from "../db/media";
 import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
@@ -67,11 +68,14 @@ brandRoutes.post("/active", requireRole("editor"), async (c) => {
 brandRoutes.patch("/:brandId", requireRole("editor"), async (c) => {
   const accountId = c.get("accountId");
   const brandId = c.req.param("brandId");
-  const { name } = await c.req.json();
-  if (!name) return c.json({ error: "name required" }, 400);
+  const { name, language } = await c.req.json().catch(() => ({}));
+  if (!name && language === void 0) return c.json({ error: "name or language required" }, 400);
+  if (language !== void 0 && !isContentLanguage(language))
+    return c.json({ error: `language must be one of ${Object.keys(CONTENT_LANGUAGES).join(", ")}` }, 400);
   const brand = await getBrandForAccount(c.env.DB, accountId, brandId);
   if (!brand) return c.json({ error: "not found" }, 404);
-  await renameBrand(c.env.DB, accountId, brandId, name);
+  if (name) await renameBrand(c.env.DB, accountId, brandId, name);
+  if (language !== void 0) await setBrandLanguage(c.env.DB, accountId, brandId, language);
   return c.json({ ok: true });
 });
 brandRoutes.delete("/:brandId", requireRole("admin"), async (c) => {

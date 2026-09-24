@@ -653,6 +653,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           <h3 id="activeBrandName" style="font-size:20px;letter-spacing:-.024em;margin:2px 0 12px">{"\u2014"}</h3>
           <div class="pm-row">
             <select id="brandSwitcher" onchange="switchBrand(this)" style="flex:1;min-width:150px;margin:0" />
+          <select id="brandLanguage" onchange="setLanguage(this)" title="The language this brand's posts are written in" style="width:auto;margin:0">
+            <option value="en">English</option>
+            <option value="ar-eg">{"Arabic \u2014 Egyptian"}</option>
+            <option value="ar-sa">{"Arabic \u2014 Saudi / Gulf"}</option>
+            <option value="ar-msa">{"Arabic \u2014 Modern Standard"}</option>
+            <option value="bilingual">Arabic + English</option>
+          </select>
             <button type="button" class="btn btn-sm" onclick="newBrand()">{"\uFF0B New brand"}</button>
           </div>
         </Panel>
@@ -762,10 +769,17 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!lr.ok||!ar.ok) return;
         const {brands}=await lr.json(); const {brand}=await ar.json();
         activeBrandId=brand?brand.id:null;
+        var langSel=document.getElementById('brandLanguage');
+        if(langSel){ langSel.value=(brand&&brand.language)||'en'; langSel.disabled=!brand; }
         document.getElementById('activeBrandName').textContent=brand?brand.name:'No brand yet';
         const sel=document.getElementById('brandSwitcher');
         sel.innerHTML=(brands||[]).map(b=>
           '<option value="'+esc(b.id)+'"'+(activeBrandId===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join('');
+      }
+      async function setLanguage(el){
+        if(!activeBrandId) return;
+        const r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({language:el.value})});
+        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save the language'); }
       }
       async function switchBrand(el){
         const brandId=el.value; if(!brandId) return;
@@ -1310,7 +1324,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // listener \u2014 but a textarea keeps its own scrollbar and its drag handle, so
           // the toggle moves its HEIGHT rather than masking the overflow away.
           +'<div class="pm-clamp">'
-            +'<textarea data-clamp-body id="b_'+esc(p.id)+'" data-platform="'+esc(p.platform)+'" data-has-image="'+(p.image_key?'1':'')+'">'+esc(p.body)+'</textarea>'
+            +'<textarea dir="auto" data-clamp-body id="b_'+esc(p.id)+'" data-platform="'+esc(p.platform)+'" data-has-image="'+(p.image_key?'1':'')+'">'+esc(p.body)+'</textarea>'
             +clampToggle('b_'+p.id,'Expand the editor','Collapse the editor')
           +'</div>'
           // The count the PLATFORM uses, next to the box where the copy is

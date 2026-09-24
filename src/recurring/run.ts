@@ -34,7 +34,7 @@ export async function runDueGenerations(env: Env, nowMs2) {
         continue;
       }
       const facts = await listFacts(env.DB, job.account_id, brand.id);
-      const brandContext = assembleBrainContext(brand.name, facts);
+      const brandContext = assembleBrainContext(brand.name, facts, brand.language);
       const corrections = await listCorrections(env.DB, job.account_id, brand.id);
       const allPosts = await listPosts(env.DB, job.account_id);
       const approved = allPosts.filter((p) => p.brand_id === brand.id && p.status === "approved").map((p) => p.body);

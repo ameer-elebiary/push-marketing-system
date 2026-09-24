@@ -201,7 +201,7 @@ studioRoutes.post("/generate", requireRole("editor"), rateLimit({ limit: 60, win
   if (!withinLimit(used, plan.limits.generationsPerMonth))
     return c.json({ error: "monthly generation limit reached \u2014 upgrade your plan", upgrade: true }, 402);
   const facts = await listFacts(c.env.DB, accountId, brand.id);
-  const brandContext = assembleBrainContext(brand.name, facts);
+  const brandContext = assembleBrainContext(brand.name, facts, brand.language);
   const corrections = await listCorrections(c.env.DB, accountId, brand.id);
   const allPosts = await listPosts(c.env.DB, accountId);
   const approvedBodies = allPosts.filter((p) => p.brand_id === brand.id && p.status === "approved").map((p) => p.body);
@@ -244,7 +244,7 @@ studioRoutes.post(
     if (!withinLimit(used, plan.limits.generationsPerMonth))
       return c.json({ error: "monthly generation limit reached \u2014 upgrade your plan", upgrade: true }, 402);
     const facts = await listFacts(c.env.DB, accountId, brand.id);
-    const brandContext = assembleBrainContext(brand.name, facts);
+    const brandContext = assembleBrainContext(brand.name, facts, brand.language);
     const corrections = await listCorrections(c.env.DB, accountId, brand.id);
     const allPosts = await listPosts(c.env.DB, accountId);
     const approvedBodies = allPosts.filter((p) => p.brand_id === brand.id && p.status === "approved").map((p) => p.body);
@@ -297,7 +297,7 @@ studioRoutes.post(
     const rate = await checkRate(c.env.RL, aiRateKey(accountId), AI_RATE_LIMIT, AI_RATE_WINDOW_SEC, valid.length);
     if (!rate.ok) return rateLimited(c, rate.retryAfter);
     const facts = await listFacts(c.env.DB, accountId, brand.id);
-    const brandContext = assembleBrainContext(brand.name, facts);
+    const brandContext = assembleBrainContext(brand.name, facts, brand.language);
     const corrections = await listCorrections(c.env.DB, accountId, brand.id);
     const allPosts = await listPosts(c.env.DB, accountId);
     const approvedBodies = allPosts.filter((p) => p.brand_id === brand.id && p.status === "approved").map((p) => p.body);
