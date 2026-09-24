@@ -242,6 +242,11 @@ a migration file atomically has **not** been proven. So none of this is optional
 3. Apply, deploy straight after, then check
    `SELECT (SELECT COUNT(*) FROM memberships) = (SELECT COUNT(*) FROM users)` is `1`.
 
+Known and accepted: invite links for new emails sent **before** 0010 carry no
+pinned placeholder hash, so for the rest of their 7 days the inviting admin's
+copy can still set that person's password — as it always could — but only
+while that person belongs to no other account.
+
 **Rolling 0010 back**, in this order (the header of the down script says why):
 
 1. `node tools/purge-invites.mjs` — deletes every pending invite from KV. The
