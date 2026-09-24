@@ -22,7 +22,7 @@ import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
 import { deleteMediaKeys } from "../db/media";
 import { listMetrics, recordMetric } from "../db/metrics";
-import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody } from "../db/posts";
+import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey } from "../db/posts";
 import { getScrollPush, recordScrollPush } from "../db/scroll";
 import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
@@ -36,7 +36,7 @@ import { loadPostMedia } from "../publish/media";
 import { preparePost } from "../publish/prepare";
 import { checkSchedulable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
-import { imageToVideo } from "../publish/videogen";
+import { makeVideoFn, MOTION_PROMPT } from "../ai/video";
 
 /**
  * resolveConnection now throws when a row exists but will not decrypt, so that
@@ -756,11 +756,17 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), async (c) => {
   if (resolved.response) return resolved.response;
   const conn = resolved.conn;
   if (!conn) return c.json({ error: "connect Scroll first (Settings \u2192 Connected channels)", configured: false }, 400);
-  if (!post.image_key) return c.json({ error: "generate an image for this post first" }, 400);
-  const imgObj = await c.env.MEDIA.get(post.image_key);
-  if (!imgObj) return c.json({ error: "image missing" }, 400);
-  const video = await imageToVideo(c.env, await imgObj.arrayBuffer());
-  if (!video) return c.json({ error: "video generation not configured \u2014 add a video generator (Higgsfield) to auto-post to Scroll", configured: false }, 503);
+  // Reuse the post's video when it already has one, rather than paying for
+  // (or waiting on) a second render of the same thing.
+  let video;
+  const stored = post.video_key ? await c.env.MEDIA.get(post.video_key) : null;
+  if (stored) {
+    video = new Uint8Array(await stored.arrayBuffer());
+  } else {
+    const out = await videoFor(c, post);
+    if ("error" in out) return c.json({ error: out.error, configured: out.status !== 503 }, out.status);
+    video = out.video;
+  }
   const form2 = new FormData();
   form2.set("video", new Blob([video], { type: "video/mp4" }), "promo.mp4");
   form2.set("caption", post.body.slice(0, 200));
@@ -832,6 +838,36 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   const alt = altTextFromPrompt(prompt, post.body);
   await setImageKey(c.env.DB, accountId, id, key, alt);
   return c.json({ ok: true, image_key: key, image_alt: alt });
+});
+/**
+ * Turn a post's image into a short video, and keep it with the post.
+ *
+ * Image-to-video rather than text-to-video: the image is already on-brand and
+ * approved-looking, and animating it is what open video models do best on
+ * modest hardware. No generator configured is a 503 that says so -- there is
+ * no free hosted video model to fall back to, unlike images.
+ */
+async function videoFor(c, post) {
+  const make = makeVideoFn(c.env);
+  if (!make) return { error: "video generation is not set up \u2014 point VIDEO_ENDPOINT at your own model", status: 503 as const };
+  if (!post.image_key) return { error: "generate an image for this post first \u2014 the video animates it", status: 400 as const };
+  const img = await c.env.MEDIA.get(post.image_key);
+  if (!img) return { error: "this post's image is missing \u2014 generate it again", status: 400 as const };
+  const video = await make(new Uint8Array(await img.arrayBuffer()), MOTION_PROMPT);
+  if (!video) return { error: "video generation failed \u2014 please try again", status: 502 as const };
+  return { video };
+}
+studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 20, windowSec: 86400, keyFn: (c) => `vid:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const out = await videoFor(c, post);
+  if ("error" in out) return c.json({ error: out.error }, out.status);
+  const key = `${accountId}/${id}.mp4`;
+  await c.env.MEDIA.put(key, out.video, { httpMetadata: { contentType: "video/mp4" } });
+  await setVideoKey(c.env.DB, accountId, id, key);
+  return c.json({ ok: true, video_key: key });
 });
 studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
   const posts = await listPosts(c.env.DB, c.get("accountId"));

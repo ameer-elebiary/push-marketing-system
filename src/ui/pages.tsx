@@ -1318,6 +1318,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Use the generated description when there is one. "Generated image
           // for this post" tells a screen-reader user nothing about the image.
           +(p.image_key?'<img src="/media/'+encodeURIComponent(p.image_key)+'" alt="'+esc(p.image_alt||'Generated image for this post')+'" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
+          +(p.video_key?'<video src="/media/'+encodeURIComponent(p.video_key)+'" controls muted playsinline preload="metadata" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0"></video>':'')
           +'<div class="st-acts">'
           // Approve AND Reject are both review decisions the API gates at approver+.
           // Showing either to an editor would only hand them a 403.
@@ -1339,6 +1340,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="repurpose" data-id="'+esc(p.id)+'">\u2194 Repurpose</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
+          +(p.image_key?'<button type="button" class="btn btn-sm btn-quiet" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post\'s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="syncscroll" data-id="'+esc(p.id)+'">\u21BA Sync Scroll sales</button>'
           // Review rounds. Collapsed by default so the list stays skimmable.
@@ -1378,6 +1380,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         repurpose:repurposePost,
         publish:publishNow,
         image:makeImage,
+        video:makeVideo,
         scroll:toScroll,
         syncscroll:syncScroll,
         schedule:scheduleAt,
@@ -1491,6 +1494,16 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!platforms.length) return;
         var r=await fetch('/api/studio/repurpose',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({postId:id,platforms})});
         if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }
+      async function makeVideo(id, btn){
+        var b=btn||document.querySelector('[data-act="video"][data-id="'+id+'"]');
+        if(b){ b.disabled=true; b.textContent='Making video\u2026 (can take a few minutes)'; }
+        try{
+          const r=await fetch('/api/studio/posts/'+id+'/video',{method:'POST',headers:{'content-type':'application/json'}});
+          const j=await r.json().catch(function(){return {};});
+          if(!r.ok){ alert(j.error||'Could not make a video'); return; }
+          await load();
+        } finally { if(b){ b.disabled=false; } }
+      }
       async function makeImage(id){
         const r=await fetch('/api/studio/posts/'+id+'/image',{method:'POST',headers:{'content-type':'application/json'}});
         if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }

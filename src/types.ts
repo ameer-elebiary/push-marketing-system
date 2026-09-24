@@ -30,6 +30,8 @@ export interface Env {
   IMAGE_ENDPOINT?: string;
   /** Bearer token the self-hosted server checks. A secret, not a var. */
   SELF_HOSTED_TOKEN?: string;
+  /** Your own video model (Wan, LTX-Video), behind a URL. See src/ai/video.ts. */
+  VIDEO_ENDPOINT?: string;
   EMAIL_FROM?: string;
 
   // --- secrets (wrangler secret put). All optional: the code degrades rather

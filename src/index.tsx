@@ -114,10 +114,35 @@ app.get("/media/:key{.+}", requireAuth, async (c) => {
   const key = c.req.param("key");
   const accountId = c.get("accountId");
   if (!key || !key.startsWith(accountId + "/")) return c.json({ error: "forbidden" }, 403);
-  const obj = await c.env.MEDIA.get(key);
+  // Byte ranges, because Safari will not play a <video> from a server that
+  // ignores them -- it asks for bytes 0-1 first and gives up on a 200.
+  const range = parseRange(c.req.header("range"));
+  const obj = await c.env.MEDIA.get(key, range ? { range } : undefined);
   if (!obj) return c.json({ error: "not found" }, 404);
-  return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "image/jpeg" } });
+  const headers: Record<string, string> = {
+    "content-type": obj.httpMetadata?.contentType ?? "image/jpeg",
+    "accept-ranges": "bytes",
+  };
+  if (range && "range" in obj && obj.range) {
+    const r = obj.range as { offset: number; length: number };
+    headers["content-range"] = `bytes ${r.offset}-${r.offset + r.length - 1}/${obj.size}`;
+    headers["content-length"] = String(r.length);
+    return new Response(obj.body, { status: 206, headers });
+  }
+  headers["content-length"] = String(obj.size);
+  return new Response(obj.body, { headers });
 });
+
+/** `bytes=a-b`, `bytes=a-` and `bytes=-n` as an R2 range; anything else is ignored. */
+export function parseRange(h: string | undefined): { offset: number; length?: number } | { suffix: number } | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(h ?? "");
+  if (!m || (m[1] === "" && m[2] === "")) return null;
+  if (m[1] === "") return { suffix: Number(m[2]) };
+  const offset = Number(m[1]);
+  if (m[2] === "") return { offset };
+  const end = Number(m[2]);
+  return end >= offset ? { offset, length: end - offset + 1 } : null;
+}
 app.get("/wl-logo/:accountId", async (c) => {
   const accountId = c.req.param("accountId");
   const key = await getWhiteLabelLogoKey(c.env.DB, accountId);

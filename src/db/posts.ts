@@ -20,6 +20,9 @@ export async function getPost(db, accountId, postId) {
 export async function updateBody(db, accountId, postId, body) {
   await db.prepare("UPDATE posts SET body = ? WHERE id = ? AND account_id = ?").bind(body, postId, accountId).run();
 }
+export async function setVideoKey(db, accountId, postId, key) {
+  await db.prepare("UPDATE posts SET video_key = ? WHERE id = ? AND account_id = ?").bind(key, postId, accountId).run();
+}
 export async function setImageKey(db, accountId, postId, key, alt = null) {
   await db.prepare("UPDATE posts SET image_key = ?, image_alt = ? WHERE id = ? AND account_id = ?").bind(key, alt, postId, accountId).run();
 }

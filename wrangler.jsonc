@@ -67,6 +67,8 @@
     // request/response contract is in src/ai/selfhosted.ts. Pair with the
     // SELF_HOSTED_TOKEN secret.
     // "IMAGE_ENDPOINT": "https://gpu.pushholding.com/image",
+    // Same idea for video (Wan, LTX-Video); contract in src/ai/video.ts.
+    // "VIDEO_ENDPOINT": "https://gpu.pushholding.com/video",
     "EMAIL_FROM": "onboarding@resend.dev"
 
     // Set SECURITY_CONTACT to the address vulnerability reports should go to

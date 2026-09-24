@@ -243,6 +243,16 @@ image, generation falls back to Gemini or Workers AI, so a sleeping machine
 costs a slower image, not a failed one. `SELF_HOSTED_TOKEN` is a secret —
 `wrangler secret put SELF_HOSTED_TOKEN`.
 
+**Video.** Every post with an image gets a *Make video* button that animates
+it into a short clip, stored with the post and playable in the queue. Set
+`VIDEO_ENDPOINT` to your own model (Wan, LTX-Video) speaking the same shape —
+`{ "prompt", "image": "<base64 start frame>" }` in, MP4 bytes or
+`{ "video": "<base64>" }` out; contract in `src/ai/video.ts`. Higgsfield is
+the paid fallback when its keys are set. Unlike images there is no free
+hosted video model, so with neither configured the button says so plainly.
+Publishing the clip to channels is not wired yet — it lives in the app and
+goes to Scroll.
+
 The Gemini wire format in `src/ai/image-gemini.ts` was taken from the published
 docs and covered with tests, but has never been run against the live API from
 here — that needs a key. The response parser searches for the image shape
