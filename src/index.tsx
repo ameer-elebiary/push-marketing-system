@@ -10,6 +10,7 @@ import { listCalendarPosts, listDuePosts, markPublishedById, recordPublishFailur
 import { getReportByToken } from "./db/research";
 import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
 import { buildCalendar } from "./calendar/ics";
+import { runMetricsSync } from "./measure/sync";
 import { clientIp, rateLimit } from "./mw/ratelimit";
 import { firstClickRecently, isBot, linkByCode, pruneCodes, recordClick } from "./publish/tracking";
 import { getAccountName } from "./db/accounts";
@@ -341,7 +342,7 @@ async function runScheduledPublish(env: Env) {
       const ready = await preparePost(env, post);
       const res = await publishToChannel(ready, conn, fetch, media);
       if (res.ok) {
-        await markPublishedById(env.DB, post.id, Date.now());
+        await markPublishedById(env.DB, post.id, Date.now(), res.externalId ?? null);
         if (env.APP_ORIGIN) await pruneCodes(env.DB, post.account_id, post.id, ready.body, env.APP_ORIGIN).catch(() => {});
         await auditAsSystem(env.DB, post.account_id, {
           action: "post.published",
@@ -408,7 +409,8 @@ function jobsForCron(cron, env: Env) {
     { name: JOB.recurringGenerations, run: () => runDueGenerations(env, Date.now()) },
     { name: JOB.notificationPrune, run: () => pruneNotifications(env.DB, Date.now()) },
     { name: JOB.weeklyDigestDrain, run: () => drainWeeklyDigest(env, env.APP_ORIGIN) },
-    { name: JOB.approvalDigestDrain, run: () => drainApprovalDigest(env, env.APP_ORIGIN) }
+    { name: JOB.approvalDigestDrain, run: () => drainApprovalDigest(env, env.APP_ORIGIN) },
+    { name: JOB.metricsSync, run: () => runMetricsSync(env, Date.now()) }
   ];
 }
 async function runScheduled(event, env: Env, ctx) {

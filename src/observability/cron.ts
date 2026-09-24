@@ -10,7 +10,8 @@ export var JOB = {
   approvalDigestDrain: "approval-digest-drain",
   weeklyDigest: "weekly-digest",
   mediaSweep: "media-sweep",
-  approvalDigest: "approval-digest"
+  approvalDigest: "approval-digest",
+  metricsSync: "metrics-sync"
 };
 var MIN = 6e4;
 var HOUR = 60 * MIN;
@@ -18,6 +19,7 @@ var DAY = 24 * HOUR;
 export var CRON_JOBS = [
   { name: JOB.autoPublish, label: "Auto-publish sweep", staleAfterMs: 20 * MIN },
   { name: JOB.recurringGenerations, label: "Recurring generations", staleAfterMs: 20 * MIN },
+  { name: JOB.metricsSync, label: "Engagement sync (Bluesky, Mastodon)", staleAfterMs: 20 * MIN },
   { name: JOB.notificationPrune, label: "Notification prune", staleAfterMs: 20 * MIN },
   { name: JOB.weeklyDigestDrain, label: "Weekly digest drain", staleAfterMs: 20 * MIN },
   { name: JOB.approvalDigestDrain, label: "Approver digest drain", staleAfterMs: 20 * MIN },

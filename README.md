@@ -332,6 +332,12 @@ than pretend:
 { ok: false, error: "instagram publishing is not available yet", permanent: true }
 ```
 
+**Engagement syncs itself on Bluesky and Mastodon.** The platform's id for
+each published post is stored, and the five-minute cron asks Bluesky's public
+AppView and the Mastodon instance for likes, replies and reposts on posts
+from the last 30 days, each at most once an hour. Totals replace one row per
+post rather than adding up. Impressions are not offered by either API.
+
 They used to return `{ ok: true }` and a fake `stub-` id. The caller marked the
 post published and wrote "Published to instagram" into the append-only audit
 log with nothing sent — and the same held for any platform the account had

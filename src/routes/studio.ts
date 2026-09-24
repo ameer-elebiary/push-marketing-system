@@ -815,7 +815,7 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
       ? c.json({ error: result.error, connect: post.platform }, 409)
       : c.json({ error: "publish failed", detail: result.error }, 502);
   }
-  await markPublished(c.env.DB, accountId, id, nowMs());
+  await markPublished(c.env.DB, accountId, id, nowMs(), result.externalId ?? null);
   // A failed attempt with different links would otherwise leave live codes
   // for text that never went out.
   if (c.env.APP_ORIGIN) await pruneCodes(c.env.DB, accountId, id, ready.body, c.env.APP_ORIGIN).catch(() => {});

@@ -124,8 +124,8 @@ var CLEAR_PUBLISH_FAILURE = "publish_attempts = 0, publish_last_error = NULL, pu
 export async function schedulePost(db, accountId, postId, whenMs) {
   await db.prepare(`UPDATE posts SET scheduled_at = ?, status = 'scheduled', ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, postId, accountId).run();
 }
-export async function markPublished(db, accountId, postId, whenMs) {
-  await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, postId, accountId).run();
+export async function markPublished(db, accountId, postId, whenMs, externalId = null) {
+  await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, externalId, postId, accountId).run();
 }
 export async function deletePost(db, accountId, postId) {
   await db.batch([
@@ -169,8 +169,8 @@ export async function listDuePosts(db, nowMs2) {
   batch.sort((a, b) => (a.scheduled_at ?? 0) - (b.scheduled_at ?? 0) || a.id.localeCompare(b.id));
   return batch;
 }
-export async function markPublishedById(db, postId, whenMs) {
-  await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', ${CLEAR_PUBLISH_FAILURE} WHERE id = ?`).bind(whenMs, postId).run();
+export async function markPublishedById(db, postId, whenMs, externalId = null) {
+  await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ?`).bind(whenMs, externalId, postId).run();
 }
 export async function recordPublishFailure(db, post, rawError, nowMs2, permanent = false) {
   const attempts = (post.publish_attempts ?? 0) + 1;
