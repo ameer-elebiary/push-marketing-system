@@ -14,6 +14,10 @@ import { notifyDecision } from "../src/notify/workflow";
 // which a string-matching fake can see.
 
 afterEach(() => vi.unstubAllGlobals());
+// Each test hashes several real passwords (PBKDF2, 100k rounds). Alone that is
+// well under the default 5 s; beside the rest of the suite on a busy machine it
+// once was not.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** A browser holding a session in `accountId` for `userId`. */
 async function sessionIn(w: ReturnType<typeof testWorld>, userId: string, accountId: string) {
@@ -269,6 +273,117 @@ describe("digests and notifications go only to current members of that account",
     expect(page.rows.map((r: any) => [r.accountId, r.ownerEmail])).toEqual([[a.accountId, a.email], [b.accountId, b.email]]);
     expect((await listMembers(w.db, b.accountId)).map((m: any) => [m.email, m.role])).toEqual([[b.email, "owner"], [a.email, "admin"]]);
     expect((await listMembers(w.db, a.accountId)).map((m: any) => [m.email, m.role])).toEqual([[a.email, "owner"]]);
+  });
+});
+
+describe("inviting an email that already has a login", () => {
+  // The takeover this guards: an admin of B invites victim@ (who owns A), keeps
+  // the token the invite response hands back, and uses it to set the victim's
+  // password -- then logs in as them and switches into A.
+  async function setup() {
+    const w = testWorld();
+    const victim = await w.signup("acme", "victim@example.com", "victims-own-password");
+    const b = await w.signup("bravo");
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(b.accountId);
+    const hashBefore = (w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(victim.userId) as any).h;
+    const inv = await b.b.req("POST", "/api/team/invite", { email: "victim@example.com", role: "editor" });
+    expect(inv.status).toBe(200);
+    const hash = () => (w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(victim.userId) as any).h;
+    const tokenLive = () => w.kv.map.has("invite:" + inv.json.inviteToken);
+    return { w, victim, b, token: inv.json.inviteToken as string, hashBefore, hash, tokenLive };
+  }
+
+  it("never sets or changes their password, whoever holds the token", async () => {
+    const { w, victim, b, token, hashBefore, hash, tokenLive } = await setup();
+    // Nobody logged in.
+    const anon = await w.browser().req("POST", "/auth/accept-invite", { token, password: "attacker-password" });
+    expect(anon).toEqual({ status: 401, json: { error: "login_required" } });
+    // The inviting admin, logged in as themselves.
+    const admin = await b.b.req("POST", "/auth/accept-invite", { token, password: "attacker-password" });
+    expect(admin).toEqual({ status: 401, json: { error: "login_required" } });
+    expect(hash()).toBe(hashBefore);
+    expect(tokenLive()).toBe(true);   // kept, so the real invitee can still use it
+    expect((await w.browser().req("POST", "/auth/login", { email: victim.email, password: "attacker-password" })).status).toBe(401);
+    // Nothing was written for B before the invitee acts.
+    expect(w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM memberships WHERE user_id = ? AND account_id = ?").get(victim.userId, b.accountId)).toEqual({ n: 0 });
+  });
+
+  it("adds the seat when they accept logged in as themselves -- password untouched, token spent", async () => {
+    const { w, victim, b, token, hashBefore, hash, tokenLive } = await setup();
+    expect((await w.browser().req("GET", `/auth/invite?token=${token}`)).json).toEqual({ kind: "join", accountName: "bravo" });
+
+    const r = await victim.b.req("POST", "/auth/accept-invite", { token, password: "ignored-completely" });
+    expect(r.status).toBe(200);
+    expect(hash()).toBe(hashBefore);
+    expect(w.db.sqlite.prepare("SELECT role FROM memberships WHERE user_id = ? AND account_id = ?").get(victim.userId, b.accountId)).toEqual({ role: "editor" });
+    expect((await victim.b.req("POST", "/api/probe")).json).toEqual({ accountId: b.accountId, role: "editor" });
+    expect(tokenLive()).toBe(false);
+    expect((await victim.b.req("POST", "/auth/accept-invite", { token })).status).toBe(400);
+    // Their own login and account are exactly as before.
+    const again = w.browser();
+    expect((await again.req("POST", "/auth/login", { email: victim.email, password: "victims-own-password" })).status).toBe(200);
+    expect((await again.req("GET", "/api/account")).json.accounts.map((a: any) => [a.name, a.role])).toEqual([["acme", "owner"], ["bravo", "editor"]]);
+    expect(w.db.sqlite.prepare("SELECT account_id, action, actor_role FROM audit_log WHERE action = 'user.joined'").get())
+      .toEqual({ account_id: b.accountId, action: "user.joined", actor_role: "editor" });
+    expect(w.invariant()).toEqual({ broken: [], fk: [] });
+  });
+
+  it("re-checks the seat limit at accept, and keeps the token when it is full", async () => {
+    const { w, victim, b, token, tokenLive } = await setup();
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'free' WHERE id = ?").run(b.accountId);
+    expect((await victim.b.req("POST", "/auth/accept-invite", { token })).status).toBe(402);
+    expect(tokenLive()).toBe(true);
+  });
+
+  it("refuses to invite someone already in the account, and enforces the seat limit at invite", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const x = await w.signup("xavier");
+    expect((await a.b.req("POST", "/api/team/invite", { email: x.email, role: "editor" })).status).toBe(402);  // free: 1 seat
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(a.accountId);
+    expect((await a.b.req("POST", "/api/team/invite", { email: a.email, role: "editor" })).status).toBe(409);
+  });
+});
+
+describe("the invite link for a new email", () => {
+  async function invited() {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(a.accountId);
+    const inv = await a.b.req("POST", "/api/team/invite", { email: "new@example.com", role: "editor" });
+    return { w, a, token: inv.json.inviteToken as string, id: w.userIdOf("new@example.com") };
+  }
+
+  it("works once", async () => {
+    const { w, token } = await invited();
+    expect((await w.browser().req("GET", `/auth/invite?token=${token}`)).json.kind).toBe("new");
+    expect((await w.browser().req("POST", "/auth/accept-invite", { token, password: "first-password" })).status).toBe(200);
+    expect((await w.browser().req("POST", "/auth/accept-invite", { token, password: "second-password" })).status).toBe(400);
+    expect((await w.browser().req("POST", "/auth/login", { email: "new@example.com", password: "first-password" })).status).toBe(200);
+  });
+
+  it("is dead once the invitee has set a password another way (reset)", async () => {
+    const { w, token, id } = await invited();
+    const { mintResetToken } = await import("../src/auth/reset-token");
+    const { createResetForEmail } = await import("../src/db/password-reset");
+    const t = await mintResetToken();
+    await createResetForEmail(w.db, { selector: t.selector, tokenHash: t.hash, email: "new@example.com", now: Date.now() });
+    expect((await w.browser().req("POST", "/auth/reset-password", { token: t.token, password: "my-real-password" })).status).toBe(200);
+    const after = (w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(id) as any).h;
+
+    // The inviting admin still holds the unused link.
+    expect((await w.browser().req("POST", "/auth/accept-invite", { token, password: "admin-chosen" })).status).toBe(400);
+    expect((w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(id) as any).h).toBe(after);
+  });
+
+  it("a pre-0010 token (no kind, no ph) cannot set the password of someone with another seat", async () => {
+    const { w, a, id } = await invited();
+    const b = await w.signup("bravo");
+    w.addSeat(id, b.accountId, "viewer");
+    const before = (w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(id) as any).h;
+    await w.kv.put("invite:legacy", JSON.stringify({ userId: id, accountId: a.accountId }));
+    expect((await w.browser().req("POST", "/auth/accept-invite", { token: "legacy", password: "admin-chosen" })).status).toBe(400);
+    expect((w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(id) as any).h).toBe(before);
   });
 });
 

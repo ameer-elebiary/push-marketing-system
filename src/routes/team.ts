@@ -28,25 +28,37 @@ teamRoutes.post("/invite", requireRole("admin"), async (c) => {
   if (rank(role) > rank(c.get("role"))) return c.json({ error: "cannot grant a role above your own" }, 403);
   const existing = await findUserByEmail(c.env.DB, email);
   if (existing && await findMember(c.env.DB, accountId, existing.id)) return c.json({ error: "already a member" }, 409);
-  if (existing) return c.json({ error: "email already in use" }, 409);
   const { plan } = await planLimits(c.env, accountId);
   const members = await listMembers(c.env.DB, accountId);
   if (!withinLimit(members.length, plan.limits.members))
     return c.json({ error: "team member limit reached \u2014 upgrade your plan", upgrade: true }, 402);
-  const placeholder = await hashPassword(crypto.randomUUID());
-  const member = await createMember(c.env.DB, accountId, email, placeholder, role);
   const token = crypto.randomUUID();
-  await c.env.RL.put("invite:" + token, JSON.stringify({ userId: member.id, accountId }), { expirationTtl: INVITE_TTL_SEC });
+  let invitedId;
+  if (existing) {
+    // Someone who already has a login (in another account). Nothing is written
+    // to the database until THEY accept, while logged in as themselves: the
+    // token alone -- which this response hands to the inviting admin -- must
+    // never be enough to set their password or act as them. See /auth/accept-invite.
+    invitedId = existing.id;
+    await c.env.RL.put("invite:" + token, JSON.stringify({ kind: "join", userId: existing.id, accountId, role }), { expirationTtl: INVITE_TTL_SEC });
+  } else {
+    const placeholder = await hashPassword(crypto.randomUUID());
+    const member = await createMember(c.env.DB, accountId, email, placeholder, role);
+    invitedId = member.id;
+    // ph pins the link to the placeholder: once a password is set by anyone
+    // (this link, or a reset), the hash no longer matches and the link is dead.
+    await c.env.RL.put("invite:" + token, JSON.stringify({ kind: "new", userId: member.id, accountId, ph: placeholder }), { expirationTtl: INVITE_TTL_SEC });
+  }
   const inviteUrl = new URL(c.req.url).origin + "/join?token=" + token;
   const acct = await c.env.DB.prepare("SELECT name FROM accounts WHERE id = ?").bind(accountId).first();
-  const tpl = inviteEmail({ accountName: acct?.name ?? "your team", inviteUrl, role });
+  const tpl = inviteEmail({ accountName: acct?.name ?? "your team", inviteUrl, role, existing: !!existing });
   const emailRes = await sendEmail(c.env, { to: email, subject: tpl.subject, html: tpl.html, text: tpl.text });
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
     action: "user.invited",
     entity_type: "user",
-    entity_id: member.id,
+    entity_id: invitedId,
     summary: `Invited ${email} as ${role}`,
-    meta: { email, role, emailed: emailRes.sent }
+    meta: { email, role, emailed: emailRes.sent, existing_login: !!existing }
   });
   return c.json({ inviteToken: token, inviteUrl, emailed: emailRes.sent });
 });

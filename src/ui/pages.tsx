@@ -3227,7 +3227,13 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
 export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Invitation</span>
-    <h2>Set your password to join</h2>
+    <h2 id="joinTitle">Set your password to join</h2>
+    <div id="joinExisting" style="display:none">
+      <p class="pm-sub" style="margin-bottom:16px">
+        {"You're invited to "}<b id="joinAccount" />{". You already have a login with this email: log in as that address, and your password stays the same."}
+      </p>
+      <button type="button" class="btn btn-lg btn-accent" id="joinExistingBtn" onclick="acceptExisting()" style="width:100%">Join</button>
+    </div>
     <div id="joinForm">
       <p class="pm-sub" style="margin-bottom:16px">Choose a password to accept your invite.</p>
       <form onsubmit="return accept(this)">
@@ -3240,9 +3246,41 @@ export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `
       var token=new URLSearchParams(location.search).get('token');
-      if(!token){
+      function invalid(){
         document.getElementById('joinForm').style.display='none';
+        document.getElementById('joinExisting').style.display='none';
         document.getElementById('joinInvalid').style.display='block';
+      }
+      // Ask first which kind of invite this is. Someone who already has a login is
+      // never shown a password box: joining adds a seat, it does not set a password.
+      // Joining is a click, never automatic on load -- otherwise a link alone could
+      // drop a logged-in person into someone else's workspace.
+      (async function(){
+        if(!token){ invalid(); return; }
+        try{
+          var r=await fetch('/auth/invite?token='+encodeURIComponent(token));
+          if(!r.ok){ invalid(); return; }
+          var j=await r.json();
+          if(j.kind==='join'){
+            document.getElementById('joinTitle').textContent='Join '+j.accountName;
+            document.getElementById('joinAccount').textContent=j.accountName;
+            document.getElementById('joinForm').style.display='none';
+            document.getElementById('joinExisting').style.display='block';
+          }
+        }catch(e){}
+      })();
+      async function acceptExisting(){
+        var btn=document.getElementById('joinExistingBtn'); var label=btn.textContent;
+        btn.disabled=true; btn.textContent='Joining…';
+        try{
+          var r=await fetch('/auth/accept-invite',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:token})});
+          if(r.ok){ location.href='/app'; return; }
+          var j={}; try{ j=await r.json(); }catch(e){}
+          if(r.status===401 && j.error==='login_required'){
+            location.href='/login?next='+encodeURIComponent('/join?token='+token); return;
+          }
+          alert(j.error||'Could not accept invite');
+        } finally { btn.disabled=false; btn.textContent=label; }
       }
       async function accept(f){ event.preventDefault();
         const btn=document.getElementById('joinBtn'); const label=btn.textContent;
@@ -3308,6 +3346,17 @@ export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
     </p>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `
+      // Where to go after logging in (the Join page sends people here to accept an
+      // invite). Resolved against this origin and kept only if it stays here, so
+      // ?next=//evil.example or a backslash trick cannot turn login into an open redirect.
+      function nextUrl(){
+        var n=new URLSearchParams(location.search).get('next');
+        if(!n || n.charAt(0)!=='/') return '/app';
+        // pathname is checked too: "/.//evil.example" normalises to "//evil.example",
+        // which a browser would read as another host.
+        try{ var u=new URL(n, location.origin); if(u.origin===location.origin && u.pathname.charAt(1)!=='/') return u.pathname+u.search+u.hash; }catch(e){}
+        return '/app';
+      }
       async function doLogin(f){ event.preventDefault();
         var err=document.getElementById('loginErr'); err.style.display='none'; err.textContent='';
         var btn=document.getElementById('loginBtn'); var label=btn.textContent;
@@ -3315,7 +3364,7 @@ export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
         try{
           var d=Object.fromEntries(new FormData(f).entries());
           var r=await fetch('/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
-          if(r.ok){ location.href='/app'; return false; }
+          if(r.ok){ location.href=nextUrl(); return false; }
           var j={}; try{ j=await r.json(); }catch(e){}
           // The error message lands via textContent, never innerHTML \u2014 the server-supplied
           // string is data, and this page draws it as text.

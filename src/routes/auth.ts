@@ -3,10 +3,13 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "../auth/password";
 import { mintResetToken, parseResetToken, resetTokenMatches, sha256Hex } from "../auth/reset-token";
-import { createAccountWithUser, findUserByEmail, landingAccountId } from "../db/accounts";
+import { createAccountWithUser, findMember, findUserByEmail, landingAccountId, listMembers } from "../db/accounts";
+import { ROLES } from "../auth/roles";
+import { planLimits } from "../billing/enforce";
+import { withinLimit } from "../billing/plans";
 import { auditAsUser } from "../db/audit-actor";
 import { RESET_TTL_MINUTES, RESET_TTL_MS, consumeReset, createResetForEmail, deleteUserResetsStmt, getReset } from "../db/password-reset";
-import { createSession, deleteUserSessionsStmt, destroySession } from "../db/sessions";
+import { createSession, deleteUserSessionsStmt, destroySession, getSession, switchSessionAccount } from "../db/sessions";
 import { sendEmail } from "../email/send";
 import { passwordResetEmail, welcomeEmail } from "../email/templates";
 import { checkRate, clientIp, rateLimit, rateLimited } from "../mw/ratelimit";
@@ -45,12 +48,18 @@ authRoutes.post("/login", rateLimit({ limit: 20, windowSec: 900, keyFn: (c) => `
   setSid(c, sid);
   return c.json({ ok: true });
 });
-authRoutes.post("/accept-invite", rateLimit({ limit: 20, windowSec: 900, keyFn: (c) => `accept:${clientIp(c)}` }), async (c) => {
-  const { token, password } = await c.req.json();
-  if (typeof token !== "string" || !token) return c.json({ error: "invalid token" }, 400);
-  const raw2 = await c.env.RL.get("invite:" + token);
-  if (!raw2) return c.json({ error: "invalid or expired invite" }, 400);
-  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) return c.json({ error: "invalid input" }, 400);
+// Invites come in two kinds (see POST /api/team/invite):
+//   new  -- a placeholder identity was created; the link sets its password once.
+//   join -- the email already has a login. The link adds a seat, and ONLY for
+//           the person logged in as that identity. It never touches a password:
+//           the inviting admin sees the token, and a token that could set the
+//           password of someone who is also in another company would be a
+//           takeover of that other company.
+// Tokens written before 0010 carry no kind; they were always "new".
+async function readInvite(kv, token) {
+  if (typeof token !== "string" || !token) return null;
+  const raw2 = await kv.get("invite:" + token);
+  if (!raw2) return null;
   // The app writes this value itself, but a KV read that comes back truncated
   // or otherwise malformed must fail the invite, not throw: an uncaught throw
   // here is a 500 that also leaves the invite token undeleted.
@@ -60,19 +69,77 @@ authRoutes.post("/accept-invite", rateLimit({ limit: 20, windowSec: 900, keyFn: 
   } catch {
     invite = null;
   }
-  const userId = invite?.userId;
-  const accountId = invite?.accountId;
-  if (typeof userId !== "string" || typeof accountId !== "string") {
+  if (typeof invite?.userId !== "string" || typeof invite?.accountId !== "string") {
+    await kv.delete("invite:" + token);
+    return null;
+  }
+  return { ...invite, kind: invite.kind === "join" ? "join" : "new" };
+}
+// What the Join page needs to show before anyone clicks: which account, and
+// whether to ask for a password or for a login. Nothing here changes state.
+authRoutes.get("/invite", rateLimit({ limit: 60, windowSec: 900, keyFn: (c) => `invite-info:${clientIp(c)}` }), async (c) => {
+  const invite = await readInvite(c.env.RL, c.req.query("token"));
+  if (!invite) return c.json({ error: "invalid or expired invite" }, 404);
+  const acct = await c.env.DB.prepare("SELECT name FROM accounts WHERE id = ?").bind(invite.accountId).first();
+  if (!acct) return c.json({ error: "invalid or expired invite" }, 404);
+  return c.json({ kind: invite.kind, accountName: acct.name });
+});
+async function acceptJoin(c, token, invite) {
+  const { userId, accountId } = invite;
+  // Logged in, as the invited identity. Anything else is 401 and the token is
+  // KEPT, so the right person can still use it after logging in.
+  const sid = getCookie(c, "sid");
+  const session = sid ? await getSession(c.env.DB, sid) : null;
+  if (!session || session.user_id !== userId) return c.json({ error: "login_required" }, 401);
+  if (!ROLES.includes(invite.role) || invite.role === "owner") {
     await c.env.RL.delete("invite:" + token);
     return c.json({ error: "invalid or expired invite" }, 400);
   }
+  // The seat limit is checked again here: other invites may have been accepted
+  // since this one was sent.
+  if (!await findMember(c.env.DB, accountId, userId)) {
+    const { plan } = await planLimits(c.env, accountId);
+    const members = await listMembers(c.env.DB, accountId);
+    if (!withinLimit(members.length, plan.limits.members))
+      return c.json({ error: "team member limit reached — ask the account admin to upgrade", upgrade: true }, 402);
+  }
+  try {
+    await c.env.DB.prepare("INSERT OR IGNORE INTO memberships (user_id, account_id, role, created_at) VALUES (?, ?, ?, ?)")
+      .bind(userId, accountId, invite.role, Date.now()).run();
+  } catch {
+    // The account is gone (the foreign key refused the seat).
+    await c.env.RL.delete("invite:" + token);
+    return c.json({ error: "invite no longer valid" }, 400);
+  }
+  await c.env.RL.delete("invite:" + token);
+  await switchSessionAccount(c.env.DB, sid, accountId);
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "user.joined",
+    entity_type: "user",
+    entity_id: userId,
+    summary: "Accepted an invite with an existing login and joined the account"
+  });
+  return c.json({ ok: true });
+}
+authRoutes.post("/accept-invite", rateLimit({ limit: 20, windowSec: 900, keyFn: (c) => `accept:${clientIp(c)}` }), async (c) => {
+  const { token, password } = await c.req.json();
+  if (typeof token !== "string" || !token) return c.json({ error: "invalid token" }, 400);
+  const invite = await readInvite(c.env.RL, token);
+  if (!invite) return c.json({ error: "invalid or expired invite" }, 400);
+  if (invite.kind === "join") return acceptJoin(c, token, invite);
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) return c.json({ error: "invalid input" }, 400);
+  const { userId, accountId } = invite;
   const hash = await hashPassword(password);
-  // Sets the password of an identity whose ONLY seat is the inviting account.
-  // Anyone who already belongs somewhere else owns their password; an invite
-  // link must never be able to set it (see migration 0010).
+  // A compare-and-swap on the placeholder. It sets the password only while the
+  // hash is still the one the invite created (ph), so once the invitee has set
+  // or reset it, this link is dead -- the inviting admin does not keep a
+  // working password-setter for seven days. And only for an identity whose one
+  // seat is the inviting account: anyone who belongs elsewhere owns their
+  // password. Tokens from before 0010 have no ph and rely on the second guard.
+  const ph = typeof invite.ph === "string" ? invite.ph : null;
   const res = await c.env.DB.prepare(
-    "UPDATE users SET password_hash = ?1 WHERE id = ?2 AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id = ?3) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id <> ?3)"
-  ).bind(hash, userId, accountId).run();
+    "UPDATE users SET password_hash = ?1 WHERE id = ?2 AND (?4 IS NULL OR password_hash = ?4) AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id = ?3) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id <> ?3)"
+  ).bind(hash, userId, accountId, ph).run();
   if (res.meta.changes !== 1) {
     await c.env.RL.delete("invite:" + token);
     return c.json({ error: "invite no longer valid" }, 400);

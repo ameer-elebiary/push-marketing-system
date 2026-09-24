@@ -6,11 +6,11 @@ export function inviteEmail(opts) {
   const html = wrap(`
     <h1 style="margin:0 0 12px">You're invited</h1>
     <p>You've been added as <b>${escapeHtml(opts.role)}</b> to <b>${escapeHtml(opts.accountName)}</b> on ${PRODUCT_NAME}.</p>
-    <p>Set your password and join:</p>
+    <p>${opts.existing ? `Log in to ${PRODUCT_NAME} with this email address, then accept. Your password does not change.` : "Set your password and join:"}</p>
     <p><a href="${opts.inviteUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Accept invite</a></p>
     <p style="color:#667">This link works once and expires in 7 days.</p>
   `);
-  const text = `You've been invited to ${opts.accountName} as ${opts.role}. Accept: ${opts.inviteUrl} (works once, expires in 7 days).`;
+  const text = `You've been invited to ${opts.accountName} as ${opts.role}.${opts.existing ? " Log in with this email address, then accept." : ""} Accept: ${opts.inviteUrl} (works once, expires in 7 days).`;
   return { subject, html, text };
 }
 export function welcomeEmail(opts) {
