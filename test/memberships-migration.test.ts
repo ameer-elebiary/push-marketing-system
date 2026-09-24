@@ -109,4 +109,23 @@ describe("tools/down-0010_memberships.sql", () => {
     expect(db.sqlite.prepare("SELECT id FROM sessions ORDER BY id").all()).toEqual([{ id: "s1" }, { id: "s4" }]);
     expect(db.sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
+
+  it("leaves nothing that stops the OLD account delete, and keeps a copy of the seats", () => {
+    const db = oldWorld();
+    apply(db, UP);
+    // u1's home is A, and they also sit in B: the case where a leftover
+    // memberships table would make B's delete trip its foreign key.
+    db.sqlite.exec("INSERT INTO memberships (user_id, account_id, role, created_at) VALUES ('u1', 'B', 'viewer', 20)");
+    apply(db, DOWN);
+    expect(db.sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'memberships'").get()).toBeUndefined();
+    expect(db.sqlite.prepare("SELECT COUNT(*) AS n FROM memberships_0010_backup").get()).toEqual({ n: 5 });
+
+    // deleteAccountCascade as it was before 0010 (git show ad0b2be:src/db/accounts.ts).
+    const PRE_0010 = ["metrics", "tracked_links", "corrections", "post_comments", "post_approvals", "entity_approvals",
+      "scroll_pushes", "posts", "campaigns", "recurring_jobs", "audience_stats", "research_reports", "brand_facts",
+      "brands", "connections", "usage", "notifications", "notify_prefs", "sessions", "password_resets", "settings", "users"];
+    apply(db, [...PRE_0010.map((t) => `DELETE FROM ${t} WHERE account_id = 'B';`), "DELETE FROM accounts WHERE id = 'B';"].join("\n"));
+    expect(db.sqlite.prepare("SELECT id FROM accounts").all()).toEqual([{ id: "A" }]);
+    expect(db.sqlite.prepare("SELECT id FROM users ORDER BY id").all()).toEqual([{ id: "u1" }, { id: "u2" }]);
+  });
 });

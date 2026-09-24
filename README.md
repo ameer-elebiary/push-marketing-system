@@ -211,6 +211,46 @@ If 0001 shows as unapplied on a database that already has tables, mark it
 applied by hand rather than running it. Apply migrations first, then deploy
 the code.
 
+### Migration 0010 (memberships) — before applying
+
+0010 renames `users.account_id`, drops `users.role` and creates `memberships`.
+The migration and the code that reads it must ship together: the old code on
+the new schema fails closed (logins 500, role checks 403) until the deploy
+lands. `test/memberships-migration.test.ts` proves the SQL on stock SQLite
+inside `BEGIN … COMMIT`, but D1 does not accept `BEGIN`, and whether D1 applies
+a migration file atomically has **not** been proven. So none of this is optional:
+
+1. **Rehearse on a D1 copy of production**, never on production first:
+   ```
+   npx wrangler d1 export pms-dev --remote --output=pre-0010.sql   # holds hashes + emails: keep out of git and OneDrive
+   npx wrangler d1 create pms-rehearsal
+   npx wrangler d1 execute pms-rehearsal --remote --file=pre-0010.sql
+   npx wrangler d1 execute pms-rehearsal --remote --file=migrations/0010_memberships.sql
+   npx wrangler d1 execute pms-rehearsal --remote --file=tools/down-0010_memberships.sql   # the rollback must run clean too
+   npx wrangler d1 delete pms-rehearsal
+   ```
+   Also note a time-travel bookmark: `npx wrangler d1 time-travel info pms-dev`.
+2. **Preflight on production** (read-only, `npx wrangler d1 execute pms-dev --remote --command "…"`).
+   Stop unless every answer is as stated:
+
+   | Query | Must be |
+   | --- | --- |
+   | `SELECT role, COUNT(*) FROM users GROUP BY role` | only `viewer`, `editor`, `approver`, `admin`, `owner` (anything else fails 0010's CHECK) |
+   | `SELECT COUNT(*) FROM users u LEFT JOIN accounts a ON a.id = u.account_id WHERE a.id IS NULL` | `0` (a user whose account is gone fails the new foreign key) |
+   | `SELECT sql FROM sqlite_master WHERE tbl_name = 'users'` | the 0001 shape: an `account_id … REFERENCES accounts(id)` column, a `role` column, `email … UNIQUE`, and no index or trigger on `users` besides the automatic ones (an index or trigger naming `role` blocks the `DROP COLUMN`) |
+   | `npx wrangler d1 migrations list pms-dev --remote` | only 0010 pending (see above) |
+3. Apply, deploy straight after, then check
+   `SELECT (SELECT COUNT(*) FROM memberships) = (SELECT COUNT(*) FROM users)` is `1`.
+
+**Rolling 0010 back**, in this order (the header of the down script says why):
+
+1. `node tools/purge-invites.mjs` — deletes every pending invite from KV. The
+   pre-0010 code would treat an invite to an existing login as a link that
+   sets that person's password. Try it first with `--local`. Pending invites
+   to new emails must be re-sent afterwards.
+2. `npx wrangler d1 execute pms-dev --remote --file=tools/down-0010_memberships.sql`
+3. `npx wrangler rollback`
+
 ### Cron triggers — verify before deploying
 
 `wrangler.jsonc` declares three schedules. The two named ones are read straight
