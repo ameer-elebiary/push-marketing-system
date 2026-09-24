@@ -4,7 +4,8 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "../auth/password";
 import { mintResetToken, parseResetToken, resetTokenMatches, sha256Hex } from "../auth/reset-token";
 import { createAccountWithUser, findMember, findUserByEmail, landingAccountId, listMembers } from "../db/accounts";
-import { ROLES } from "../auth/roles";
+import { ROLES, atLeast, rank } from "../auth/roles";
+import { joinInviteKey } from "./team";
 import { requireAuth } from "../auth/middleware";
 import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
@@ -74,7 +75,14 @@ async function readInvite(kv, token) {
     await kv.delete("invite:" + token);
     return null;
   }
-  return { ...invite, kind: invite.kind === "join" ? "join" : "new" };
+  const kind = invite.kind === "join" ? "join" : "new";
+  // A join token is live only while it is THE token for this person here:
+  // re-inviting replaced it, or removing the person revoked it.
+  if (kind === "join" && await kv.get(joinInviteKey(invite.accountId, invite.userId)) !== token) {
+    await kv.delete("invite:" + token);
+    return null;
+  }
+  return { ...invite, kind };
 }
 // What the Join page needs to show before anyone clicks: which account, and
 // whether to ask for a password or for a login. Nothing here changes state.
@@ -92,9 +100,20 @@ async function acceptJoin(c, token, invite) {
   const sid = getCookie(c, "sid");
   const session = sid ? await getSession(c.env.DB, sid) : null;
   if (!session || session.user_id !== userId) return c.json({ error: "login_required" }, 401);
-  if (!ROLES.includes(invite.role) || invite.role === "owner") {
+  const spend = async () => {
     await c.env.RL.delete("invite:" + token);
+    await c.env.RL.delete(joinInviteKey(accountId, userId));
+  };
+  if (!ROLES.includes(invite.role) || invite.role === "owner") {
+    await spend();
     return c.json({ error: "invalid or expired invite" }, 400);
+  }
+  // The invite is only as good as the person who sent it, now: an admin who
+  // has since been removed or demoted cannot still let someone in.
+  const inviter = typeof invite.invitedBy === "string" ? await findMember(c.env.DB, accountId, invite.invitedBy) : null;
+  if (!inviter || !atLeast(inviter.role, "admin") || rank(invite.role) > rank(inviter.role)) {
+    await spend();
+    return c.json({ error: "invite no longer valid" }, 400);
   }
   // The seat limit is checked again here: other invites may have been accepted
   // since this one was sent.
@@ -109,10 +128,10 @@ async function acceptJoin(c, token, invite) {
       .bind(userId, accountId, invite.role, Date.now()).run();
   } catch {
     // The account is gone (the foreign key refused the seat).
-    await c.env.RL.delete("invite:" + token);
+    await spend();
     return c.json({ error: "invite no longer valid" }, 400);
   }
-  await c.env.RL.delete("invite:" + token);
+  await spend();
   await switchSessionAccount(c.env.DB, sid, accountId);
   await auditAsUser(c.env.DB, accountId, userId, {
     action: "user.joined",

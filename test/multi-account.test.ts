@@ -329,6 +329,43 @@ describe("inviting an email that already has a login", () => {
     expect(w.invariant()).toEqual({ broken: [], fk: [] });
   });
 
+  it("a leftover link cannot bring back someone the admin removed", async () => {
+    const { w, victim, b, token: first } = await setup();
+    const second = (await b.b.req("POST", "/api/team/invite", { email: victim.email, role: "editor" })).json.inviteToken;
+    expect((await victim.b.req("POST", "/auth/accept-invite", { token: second })).status).toBe(200);
+    expect((await b.b.req("DELETE", `/api/team/${victim.userId}`)).status).toBe(200);
+
+    expect((await victim.b.req("POST", "/auth/accept-invite", { token: first })).status).toBe(400);
+    expect((await victim.b.req("POST", "/auth/accept-invite", { token: second })).status).toBe(400);
+    expect(w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM memberships WHERE user_id = ? AND account_id = ?").get(victim.userId, b.accountId)).toEqual({ n: 0 });
+  });
+
+  it("removing someone who has not accepted yet revokes their pending invite", async () => {
+    const { w, victim, b, token } = await setup();
+    await b.b.req("DELETE", `/api/team/${victim.userId}`);
+    expect((await w.browser().req("GET", `/auth/invite?token=${token}`)).status).toBe(404);
+    expect((await victim.b.req("POST", "/auth/accept-invite", { token })).status).toBe(400);
+  });
+
+  it("dies with the inviting admin's authority: removed or demoted since, it no longer lets anyone in", async () => {
+    const w = testWorld();
+    const b = await w.signup("bravo");
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(b.accountId);
+    const admin = await w.signup("adam");
+    w.addSeat(admin.userId, b.accountId, "admin");
+    const adminInB = await sessionIn(w, admin.userId, b.accountId);
+    const y = await w.signup("yara");
+    const z = await w.signup("zed");
+    const ty = (await adminInB.req("POST", "/api/team/invite", { email: y.email, role: "editor" })).json.inviteToken;
+    const tz = (await adminInB.req("POST", "/api/team/invite", { email: z.email, role: "admin" })).json.inviteToken;
+
+    w.db.sqlite.prepare("UPDATE memberships SET role = 'editor' WHERE user_id = ? AND account_id = ?").run(admin.userId, b.accountId);
+    expect((await z.b.req("POST", "/auth/accept-invite", { token: tz })).status).toBe(400);
+    await b.b.req("DELETE", `/api/team/${admin.userId}`);
+    expect((await y.b.req("POST", "/auth/accept-invite", { token: ty })).status).toBe(400);
+    expect(w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM memberships WHERE account_id = ?").get(b.accountId)).toEqual({ n: 1 });
+  });
+
   it("re-checks the seat limit at accept, and keeps the token when it is full", async () => {
     const { w, victim, b, token, tokenLive } = await setup();
     w.db.sqlite.prepare("UPDATE accounts SET plan = 'free' WHERE id = ?").run(b.accountId);
@@ -375,6 +412,15 @@ describe("the invite link for a new email", () => {
     // The inviting admin still holds the unused link.
     expect((await w.browser().req("POST", "/auth/accept-invite", { token, password: "admin-chosen" })).status).toBe(400);
     expect((w.db.sqlite.prepare("SELECT password_hash AS h FROM users WHERE id = ?").get(id) as any).h).toBe(after);
+  });
+
+  it("a pre-0010 link (no kind, no ph) still works for a placeholder whose only seat is that account", async () => {
+    const { w, a, id } = await invited();
+    await w.kv.put("invite:legacy", JSON.stringify({ userId: id, accountId: a.accountId }));
+    const joiner = w.browser();
+    expect((await joiner.req("POST", "/auth/accept-invite", { token: "legacy", password: "legacy-password" })).status).toBe(200);
+    expect((await joiner.req("POST", "/api/probe")).json).toEqual({ accountId: a.accountId, role: "editor" });
+    expect((await w.browser().req("POST", "/auth/login", { email: "new@example.com", password: "legacy-password" })).status).toBe(200);
   });
 
   it("a pre-0010 token (no kind, no ph) cannot set the password of someone with another seat", async () => {

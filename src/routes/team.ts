@@ -14,6 +14,8 @@ import { inviteEmail } from "../email/templates";
 export var teamRoutes = new Hono<AppEnv>();
 teamRoutes.use("*", requireAuth);
 var INVITE_TTL_SEC = 604800;
+/** KV key holding the only live join-invite token for this person in this account. */
+export var joinInviteKey = (accountId, userId) => `invite-join:${accountId}:${userId}`;
 var safe = (u) => ({ id: u.id, email: u.email, role: u.role, created_at: u.created_at });
 var isRole = (r) => typeof r === "string" && ROLES.includes(r);
 teamRoutes.get("/", requireRole("viewer"), async (c) => {
@@ -40,7 +42,13 @@ teamRoutes.post("/invite", requireRole("admin"), async (c) => {
     // token alone -- which this response hands to the inviting admin -- must
     // never be enough to set their password or act as them. See /auth/accept-invite.
     invitedId = existing.id;
-    await c.env.RL.put("invite:" + token, JSON.stringify({ kind: "join", userId: existing.id, accountId, role }), { expirationTtl: INVITE_TTL_SEC });
+    // Nothing in the database marks a pending join, so KV holds the one live
+    // token per (account, person). Re-inviting replaces it; removing the person
+    // deletes it; accept refuses any token that is not the current one. Without
+    // this a second invite, or one accepted before a removal, would let someone
+    // the admin just removed walk back in for up to seven days.
+    await c.env.RL.put("invite:" + token, JSON.stringify({ kind: "join", userId: existing.id, accountId, role, invitedBy: c.get("userId") }), { expirationTtl: INVITE_TTL_SEC });
+    await c.env.RL.put(joinInviteKey(accountId, existing.id), token, { expirationTtl: INVITE_TTL_SEC });
   } else {
     const placeholder = await hashPassword(crypto.randomUUID());
     const member = await createMember(c.env.DB, accountId, email, placeholder, role);
@@ -86,6 +94,8 @@ teamRoutes.delete("/:userId", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");
   const userId = c.req.param("userId");
   const target = await findMember(c.env.DB, accountId, userId).catch(() => null);
+  // Also revokes a pending invite for an existing login, member or not yet.
+  await c.env.RL.delete(joinInviteKey(accountId, userId));
   const removed = await removeMember(c.env.DB, accountId, userId);
   if (removed) {
     await auditAsUser(c.env.DB, accountId, c.get("userId"), {
