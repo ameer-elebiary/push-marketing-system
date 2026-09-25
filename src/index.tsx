@@ -4,6 +4,7 @@ import { requireAuth, requirePage } from "./auth/middleware";
 import { PageAccount } from "./ui/layout";
 import { PLANS } from "./billing/plans";
 import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PNG, PUSH_HOLDING_LOGO_WHITE_PNG } from "./brand/assets";
+import { ALEXANDRIA_ARABIC_WOFF2, ONEST_WOFF2 } from "./brand/fonts";
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
 import { pruneNotifications } from "./db/notifications";
@@ -207,6 +208,9 @@ app.get("/favicon-32.png", () => asset(FAVICON_32_PNG, "image/png"));
 app.get("/favicon.ico", () => asset(FAVICON_32_PNG, "image/png"));
 app.get("/icon-180.png", () => asset(ICON_180_PNG, "image/png"));
 app.get("/og.png", () => asset(OG_PNG, "image/png"));
+// Self-hosted type (the CSP allows fonts from 'self' only).
+app.get("/fonts/onest.woff2", () => asset(ONEST_WOFF2, "font/woff2"));
+app.get("/fonts/alexandria-arabic.woff2", () => asset(ALEXANDRIA_ARABIC_WOFF2, "font/woff2"));
 // The PUSH Holding endorsement mark, in both polarities: the marketing pages
 // are light and the app is dark.
 app.get("/brand/push-holding.png", () => asset(PUSH_HOLDING_LOGO_PNG, "image/png"));

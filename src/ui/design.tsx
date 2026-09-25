@@ -1,5 +1,5 @@
 import { raw } from "hono/html";
-import { MARK_INNER, MARK_VIEWBOX, WORDMARK_INNER, WORDMARK_VIEWBOX } from "../brand/assets";
+import { MARK_INNER, MARK_VIEWBOX, SHARD_D, SHARD_VIEWBOX, WORDMARK_INNER, WORDMARK_VIEWBOX } from "../brand/assets";
 import { PRODUCT_NAME } from "../brand/identity";
 
 type TopNavProps = { current?: any };
@@ -10,59 +10,65 @@ type SecNavProps = { items?: any };
 type SkeletonRowsProps = { cols?: any; rows?: number };
 
 // src/ui/design.tsx
-var CSS_TOKENS = `:root{
---font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
---font-mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
---navy:#1D1D1F;
---navy-deep:#000000;
---navy-soft:#424245;
-/* System blue. The amber this replaced is the house colour of every AI product
-   shipped in the last two years; blue is the accent people already read as
-   "interactive" rather than "generated". */
+var CSS_TOKENS = `/* Onest is the closest free match to the wordmark's letters (0.75 overlap, best of
+   33 tested); Alexandria carries Arabic output. Both are self-hosted, because the
+   CSP allows fonts from 'self' only -- that is why Poppins never loaded. */
+@font-face{font-family:Onest;src:url(/fonts/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Alexandria;src:url(/fonts/alexandria-arabic.woff2) format("woff2");font-weight:100 900;font-display:swap;
+unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+:root{
+--font:Onest,Alexandria,system-ui,-apple-system,"Segoe UI",sans-serif;
+/* Labels and figures share the UI face. Mono is kept for code only: as a label
+   style it was a costume, not a measurement. */
+--font-mono:var(--font);
+--font-code:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+--navy:#081226;
+--navy-deep:#081226;
+--navy-soft:#12203D;
+/* Cobalt from the logo, and the only accent. Amber is kept for one meaning:
+   a post that is waiting on a person. */
 --accent:#0071E3;
---accent-hover:#0077ED;
---accent-press:#0062C4;
---accent-ink:#0066CC;
+--accent-hover:#0062C4;
+--accent-press:#0057B8;
+--accent-ink:#0057B8;
 --accent-on:#FFFFFF;
---accent-wash:rgba(0,113,227,.10);
---ok:#1D8A4E;      --ok-wash:rgba(29,138,78,.10);
---warn:#B25000;    --warn-wash:rgba(178,80,0,.10);
---bad:#D70015;     --bad-wash:rgba(215,0,21,.08);
---info:#0071E3;    --info-wash:rgba(0,113,227,.10);
-/* Neutral greys, not navy-tinted. A colour cast in the text is the fastest way
-   to make an interface look themed rather than designed. */
---ink:#1D1D1F;
---ink-2:#515154;
---ink-3:#86868B;
---ground:#FFFFFF;
-/* No mesh gradient. A radial wash behind everything is decoration that never
-   earns its place, and it is the single most recognisable AI-product tell. */
+--accent-wash:#EEF5FE;
+--accent-soft:#D6E7FB;
+--step-done:#7FB0EE;
+--step-todo:#AEB6C3;
+--ok:#0A7C4A;      --ok-wash:#E7F4EC;
+--warn:#B45F06;    --warn-wash:#FDF1E3;
+--bad:#C8102E;     --bad-wash:#FCEBEE;
+--info:#0071E3;    --info-wash:#EEF5FE;
+--ink:#0B0D12;
+--ink-2:#394050;
+--ink-3:#636B7A;
+--ground:#F4F5F7;
 --ground-mesh:none;
 --glass-1:#FFFFFF;
---glass-2:#F5F5F7;
+--glass-2:#F4F5F7;
 --glass-solid:#FFFFFF;
---nav-bg:rgba(255,255,255,.72);
+--nav-bg:#F4F5F7;
 --field-bg:#FFFFFF;
---hover-bg:rgba(0,0,0,.04);
---blur:saturate(180%) blur(20px);
+--hover-bg:#EEF0F3;
+--blur:none;
 --spec:none;
---hairline:rgba(0,0,0,.10);
---hairline-strong:rgba(0,0,0,.18);
---hairline-2:rgba(0,0,0,.06);
-/* Shadows sit close and stay soft. Apple separates with hairlines and material,
-   not with big drop shadows. */
---shadow-1:0 1px 2px rgba(0,0,0,.04),0 4px 14px -8px rgba(0,0,0,.10);
---shadow-2:0 2px 6px rgba(0,0,0,.05),0 18px 40px -20px rgba(0,0,0,.16);
-/* Bigger, more continuous corners. Apple's radii are generous and consistent;
-   tight corners read as utilitarian. */
---r-panel:18px; --r-card:16px; --r-inner:12px; --r-control:10px; --r-chip:980px;
-/* Critically damped: reaches the target and stops, no overshoot. Bounce is for
-   motion a gesture threw, and nothing here is thrown. */
---ease:cubic-bezier(.25,.1,.25,1);
---ease-out:cubic-bezier(.2,.8,.2,1);
+--hairline:#E3E6EB;
+--hairline-strong:#CDD2DA;
+--hairline-2:#EDEFF2;
+--shadow-1:0 1px 2px rgba(11,13,18,.05),0 2px 6px -2px rgba(11,13,18,.06);
+--shadow-2:0 12px 32px -22px rgba(11,13,18,.28),0 1px 2px rgba(11,13,18,.05);
+--r-panel:14px; --r-card:14px; --r-inner:10px; --r-control:10px; --r-chip:980px;
+/* tan(37.8deg): the rising edge of the m. Every cut and wipe uses it. */
+--rise:.776;
+--ease:cubic-bezier(.16,1,.3,1);
+--ease-out:cubic-bezier(.16,1,.3,1);
 --dur:260ms;
---dur-fast:160ms;
+--dur-fast:150ms;
 }
+::selection{background:var(--accent-soft);color:var(--ink)}
+html{scrollbar-color:#C9CED6 transparent;scrollbar-width:thin}
+:lang(ar){font-family:Alexandria,var(--font)}
 @supports not (backdrop-filter: blur(1px)){
 :root{--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
 }
@@ -79,50 +85,84 @@ background:var(--ground);background-image:var(--ground-mesh)}
    too loose as it grows and wants negative tracking, body sits near zero.
    Leading moves the opposite way -- tight on display, comfortable on copy. */
 h1,h2,h3,h4{margin:0;text-wrap:balance;color:var(--ink);font-optical-sizing:auto}
-h1{font-size:var(--t-title-1,clamp(30px,4vw,48px));line-height:1.06;letter-spacing:-.022em;font-weight:600}
-h2{font-size:clamp(19px,2.1vw,24px);line-height:1.22;letter-spacing:-.014em;font-weight:600}
-h3{font-size:16px;line-height:1.32;letter-spacing:-.008em;font-weight:590}
+h1{font-size:var(--t-title-1,clamp(30px,4vw,48px));line-height:1.03;letter-spacing:-.04em;font-weight:900}
+h2{font-size:clamp(17px,1.8vw,20px);line-height:1.22;letter-spacing:-.02em;font-weight:700}
+h3{font-size:15.5px;line-height:1.32;letter-spacing:-.01em;font-weight:650}
 p{margin:0 0 10px}
 a{color:var(--accent-ink);text-underline-offset:3px;text-decoration-thickness:.06em}
 small{font-size:12.5px}
-code,kbd,.mono,.num,.tnum{font-family:var(--font-mono);letter-spacing:0;font-variant-numeric:tabular-nums}
-code,kbd,.mono{font-size:.92em}`;
+code,kbd,.mono{font-family:var(--font-code);letter-spacing:0;font-size:.92em}
+.num{font-weight:600}
+/* Tabular only where figures stack in a column: Onest's tabular 1 is wide, and
+   in running text it spaces "$4,110" into "$4,1 10". */
+.tnum,table.pm-tbl td.num{font-variant-numeric:tabular-nums}
+body{caret-color:var(--accent)}`;
 var CSS_LAYOUT = `.pm-wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,3.2vw,32px);width:100%}
-.pm-main{padding:clamp(20px,3vw,34px) 0 96px}
+/* Longhands: a padding shorthand here zeroed .pm-wrap's side gutter on phones. */
+.pm-main{padding-top:clamp(20px,3vw,34px);padding-bottom:96px}
 .pm-stack{display:grid;gap:clamp(14px,1.8vw,20px)}
 .pm-stack>*{min-width:0}
 .pm-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pm-spacer{flex:1}`;
-var CSS_TOOLBAR_THE_APP_S_ONE_PIECE_OF_CHROME = `.pm-nav{position:sticky;top:0;z-index:40;background:var(--nav-bg);
--webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
-box-shadow:0 1px 0 var(--hairline)}
-.pm-nav-inner{display:flex;align-items:center;gap:14px;
-padding-top:10px;padding-bottom:10px;min-height:58px}
-.pm-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
-color:var(--accent);font-weight:600;letter-spacing:-.02em;
+var CSS_TOOLBAR_THE_APP_S_ONE_PIECE_OF_CHROME = `.pm-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+color:var(--accent);font-weight:700;letter-spacing:-.02em;
 font-size:17px;line-height:1;white-space:nowrap}
 .pm-mark{height:20px;width:auto;color:var(--accent);flex:none;display:block}
-.pm-word{height:16px;width:auto;color:var(--accent);flex:none;display:block;margin-top:2px}
+.pm-word{height:15px;width:auto;color:var(--accent);flex:none;display:block;margin-top:2px}
 .pm-brand-sub{color:var(--ink-3);font-weight:450}
-.pm-tabs{display:flex;gap:1px;align-items:center;overflow-x:auto;scrollbar-width:none;
-margin-left:6px;padding:2px;flex:1;min-width:0}
-.pm-tabs::-webkit-scrollbar{display:none}
-.pm-tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none;
-color:var(--ink-2);font-size:13px;font-weight:510;letter-spacing:-.006em;
-padding:6px 11px;border-radius:var(--r-control);
+/* The shard: the middle stroke of the logo's m, drawn from the mark's own path
+   (a sprite symbol in Layout). It is the only accent shape in the product. */
+svg.pm-sh{width:9px;height:11px;fill:currentColor;flex:none;overflow:visible}
+/* THE RAIL. The app's one piece of chrome: a left column on a real screen, a top
+   bar on a phone. The current page carries the shard at the rail's edge. */
+body.app{padding-left:232px}
+.pm-nav{position:fixed;inset:0 auto 0 0;width:232px;z-index:40;background:var(--glass-1);
+box-shadow:1px 0 0 var(--hairline);display:flex;flex-direction:column;overflow-y:auto}
+.pm-nav-inner{display:flex;flex-direction:column;gap:18px;padding:22px 14px 16px;min-height:100%}
+.pm-nav .pm-brand{padding:0 10px}
+.pm-tabs{display:flex;flex-direction:column;gap:1px}
+.pm-grp{font-size:11.5px;font-weight:600;color:var(--ink-3);padding:14px 10px 6px}
+.pm-grp:first-child{padding-top:0}
+.pm-tab{position:relative;display:flex;align-items:center;gap:10px;white-space:nowrap;text-decoration:none;
+color:var(--ink-2);font-size:13.5px;font-weight:500;padding:7px 10px;border-radius:8px;
 transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
-.pm-tab:hover{background:var(--hover-bg);color:var(--ink)}
-.pm-tab[aria-current="page"]{background:var(--glass-2);color:var(--ink);font-weight:590;
-box-shadow:inset 0 0 0 1px var(--hairline)}
-.pm-tab .count{font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;
-color:var(--accent-ink)}
-.pm-nav-end{display:flex;align-items:center;gap:6px;margin-left:auto}
-.pm-nav-end select{width:auto;max-width:180px;margin:0;padding:6px 10px;font-size:13px}`;
+.pm-tab>svg:not(.pm-sh){width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;
+stroke-linecap:round;stroke-linejoin:round;color:var(--ink-3);flex:none}
+.pm-tab:hover{background:var(--glass-2);color:var(--ink)}
+.pm-tab[aria-current="page"]{background:var(--glass-2);color:var(--ink);font-weight:650}
+.pm-tab[aria-current="page"]>svg:not(.pm-sh){color:var(--ink)}
+.pm-tab>.pm-sh{display:none}
+.pm-tab[aria-current="page"]>.pm-sh{display:block;position:absolute;left:-10px;color:var(--accent)}
+.pm-tab .count{margin-left:auto;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;
+color:#fff;background:var(--accent);border-radius:5px;padding:1px 6px;min-width:20px;text-align:center}
+.pm-tab .count:empty{display:none}
+.pm-nav-end{display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:14px;
+border-top:1px solid var(--hairline-2)}
+.pm-nav-end select{margin:0;padding:7px 10px;font-size:13px}
+.pm-nav-end .btn{justify-content:flex-start}
+@media (max-width:900px){
+body.app{padding-left:0}
+.pm-nav{position:sticky;inset:auto;top:0;width:auto;height:auto;flex-direction:row;overflow:visible;
+box-shadow:0 1px 0 var(--hairline)}
+.pm-nav-inner{flex-direction:row;align-items:center;gap:10px;padding:10px 16px;min-height:0;flex-wrap:wrap}
+.pm-nav .pm-brand{padding:0}
+.pm-tabs{flex-direction:row;order:3;width:100%;overflow-x:auto;scrollbar-width:none}
+.pm-tabs::-webkit-scrollbar{display:none}
+.pm-grp{display:none}
+.pm-tab[aria-current="page"]>.pm-sh{display:none}
+.pm-nav-end{flex-direction:row;margin:0 0 0 auto;padding:0;border:0}
+.pm-nav-end .lbl{display:none}
+.pm-nav-end select{max-width:128px}
+}`;
 var CSS_PAGE_HEADER = `.pm-head{padding:clamp(10px,2vw,22px) 0 clamp(14px,2vw,24px);max-width:64ch}
-.pm-eyebrow{display:block;font-family:var(--font-mono);font-size:11px;font-weight:600;
-letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:0 0 12px}
-.pm-title{font-size:clamp(28px,4.2vw,42px);line-height:1.03;letter-spacing:-.033em;
-font-weight:680;margin:0}
+.pm-eyebrow{display:block;font-size:13.5px;font-weight:600;color:var(--ink-3);margin:0 0 10px}
+.pm-title{font-size:clamp(30px,4.2vw,44px);line-height:1.02;letter-spacing:-.04em;
+font-weight:900;margin:0}
+.pm-title .quiet{display:block;color:#767E8C;font-weight:800}
+.pm-title .quiet b{color:var(--ink);font-weight:900}
+.pm-title .quiet[hidden]{display:none}
+.pm-nav-end .count{font-size:11px;font-weight:600;color:#fff;background:var(--accent);border-radius:5px;padding:1px 6px}
+.pm-nav-end .count:empty{display:none}
 .pm-lede{margin:12px 0 0;color:var(--ink-2);font-size:clamp(15px,1.5vw,17px);max-width:62ch;
 line-height:1.5}`;
 var CSS_SURFACES = `.pm-panel,.card{
@@ -170,7 +210,7 @@ button[disabled],.btn[disabled]{opacity:.42;cursor:not-allowed;transform:none}
 .btn-accent{background:var(--accent);color:var(--accent-on);
 box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 2px rgba(0,0,0,.12)}
 .btn-accent:hover{background:var(--accent-hover);
-box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 14px -4px var(--accent-wash)}
+box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 14px -8px rgba(11,13,18,.35)}
 .btn-accent:active{background:var(--accent-press)}
 .btn-solid{background:var(--navy);color:#fff;
 box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.2)}
@@ -186,19 +226,28 @@ var CSS_STATUS = `.pill{display:inline-flex;align-items:center;gap:5px;padding:2
 font-size:11.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;
 font-family:var(--font-mono);font-variant-numeric:tabular-nums;
 background:var(--hover-bg);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--hairline-2)}
-.pill::before{content:"\u2022";font-size:11px;line-height:1}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 .pill-ok{background:var(--ok-wash);color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok-wash)}
-.pill-ok::before{content:"\u2713"}
 .pill-warn{background:var(--warn-wash);color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn-wash)}
-.pill-warn::before{content:"\u25D4"}
 .pill-bad{background:var(--bad-wash);color:var(--bad);font-weight:700;box-shadow:inset 0 0 0 1px var(--bad-wash)}
-.pill-bad::before{content:"\u26A0"}
 .pill-accent{background:var(--accent-wash);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-wash)}
-.pill-accent::before{content:"\u25C6"}`;
+/* A post's four steps -- draft, in review, scheduled, live -- as four shards, all
+   present, the current one struck. Pending is an outline, done is pale cobalt,
+   and the current step carries the colour of what it needs: ink for a draft,
+   amber when a person must act, cobalt when it is queued, black when it is live. */
+.pm-steps{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.pm-steps>span{display:inline-flex;gap:2px}
+.pm-steps svg{width:10px;height:12px;overflow:visible;fill:none;stroke:var(--step-todo);stroke-width:1.2px}
+.pm-steps[data-at="2"] svg:nth-child(1),.pm-steps[data-at="3"] svg:nth-child(-n+2),
+.pm-steps[data-at="4"] svg:nth-child(-n+3){fill:var(--step-done);stroke:var(--step-done)}
+.pm-steps[data-at="1"] svg:nth-child(1){stroke:var(--ink-2);stroke-width:1.7px}
+.pm-steps[data-at="2"] svg:nth-child(2){fill:var(--warn);stroke:var(--warn)}
+.pm-steps[data-at="3"] svg:nth-child(3){fill:var(--accent);stroke:var(--accent)}
+.pm-steps[data-at="4"] svg:nth-child(4){fill:var(--ink);stroke:var(--ink)}`;
 var CSS_DATA = `.pm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table.pm-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 table.pm-tbl th{text-align:left;padding:8px 10px;color:var(--ink-3);
-font-family:var(--font-mono);font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+font-family:var(--font-mono);font-size:10.5px;font-weight:600;
 border-bottom:1px solid var(--hairline-strong);white-space:nowrap}
 table.pm-tbl td{padding:11px 10px;border-bottom:1px solid var(--hairline-2);
 color:var(--ink);vertical-align:top}
@@ -209,7 +258,7 @@ font-variant-numeric:tabular-nums}
 .pm-stat{background:var(--glass-2);border-radius:var(--r-inner);padding:13px 15px;
 box-shadow:inset 0 0 0 1px var(--hairline-2)}
 .pm-stat .k{display:block;font-family:var(--font-mono);font-size:10.5px;font-weight:600;
-letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+color:var(--ink-3)}
 .pm-stat .v{display:block;font-family:var(--font-mono);font-size:clamp(21px,2.4vw,28px);font-weight:600;
 letter-spacing:-.02em;margin-top:6px;color:var(--ink);font-variant-numeric:tabular-nums}
 .pm-stat.lead .v{color:var(--accent-ink)}
@@ -240,8 +289,7 @@ gap:clamp(20px,3vw,40px);align-items:center}
    place the accent ink is spent on a value rather than an action. Everything else on the
    screen is sized to defer to it. */
 .pm-figure{display:flex;flex-direction:column}
-.pm-figure .lbl{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.14em;
-text-transform:uppercase;color:var(--ink-3)}
+.pm-figure .lbl{font-size:13px;font-weight:600;color:var(--ink-3)}
 .pm-figure .val{font-family:var(--font-mono);font-variant-numeric:tabular-nums;
 font-size:clamp(44px,6.6vw,74px);line-height:.94;letter-spacing:-.04em;font-weight:680;
 color:var(--accent-ink);margin-top:10px}
@@ -363,8 +411,7 @@ transition:max-height var(--dur) var(--ease)}
 var CSS_SECTIONS = `.pm-sec{margin-top:clamp(24px,3.2vw,38px);scroll-margin-top:80px}
 .pm-sec:first-of-type{margin-top:4px}
 .pm-sec-hd{margin:0 0 10px;padding:0 4px}
-.pm-sec-hd h2{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.12em;
-text-transform:uppercase;color:var(--ink-3);line-height:1.3}
+.pm-sec-hd h2{font-size:15px;font-weight:700;color:var(--ink);line-height:1.3}
 .pm-sec-hd p{margin:5px 0 0;font-size:13px;color:var(--ink-3);max-width:74ch}
 .pm-sec>.card:first-of-type{margin-top:0}
 .pm-secnav{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 0}
@@ -434,7 +481,7 @@ letter-spacing:-.02em;color:var(--ink);font-size:15px}
 .pm-foot-nav{display:flex;gap:clamp(28px,5vw,64px);flex-wrap:wrap}
 .pm-foot-col{display:grid;gap:9px;align-content:start}
 .pm-foot-col .h{font-family:var(--font-mono);font-size:10.5px;font-weight:600;
-letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+color:var(--ink-3)}
 .pm-foot-col a{color:var(--ink-2);text-decoration:none;font-size:13.5px}
 .pm-foot-col a:hover{color:var(--ink)}
 .pm-foot-col span{color:var(--ink-2);font-size:13.5px}
@@ -492,7 +539,7 @@ font-variant-numeric:tabular-nums}
 .lg-doc a{color:var(--accent-ink)}
 .lg-doc table{width:100%;border-collapse:collapse;margin:0 0 16px;font-size:14px}
 .lg-doc th{text-align:left;padding:8px 10px;color:var(--ink-3);font-family:var(--font-mono);
-font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+font-size:10.5px;font-weight:600;
 border-bottom:1px solid var(--hairline-strong)}
 .lg-doc td{padding:9px 10px;border-bottom:1px solid var(--hairline-2);color:var(--ink-2);
 vertical-align:top}
@@ -615,12 +662,27 @@ async function loadQueueCount(){
   var el=document.getElementById('navQueueCount'); if(!el) return;
   try{ var r=await fetch('/api/studio/queue'); if(!r.ok) return;
     var d=await r.json(); var n=(d.items&&d.items.length)||0;
-    el.textContent=n?('('+n+')'):''; }catch(e){}
+    el.textContent=n?String(n):''; }catch(e){}
 }
 async function loadNotifCount(){
   var el=document.getElementById('navNotifCount'); if(!el) return;
   try{ var r=await fetch('/api/notifications/count'); if(!r.ok) return;
-    var d=await r.json(); el.textContent=d.unread?('('+d.unread+')'):''; }catch(e){}
+    var d=await r.json(); el.textContent=d.unread?String(d.unread):''; }catch(e){}
+}
+// --- A post's steps, as four shards ------------------------------------------
+// draft 1, waiting on a person 2, queued to go 3, live 4. Failed and rejected are
+// not a step on the way to live, so they keep their pill. The label is plain words:
+// the shards are learnable, but nobody should have to learn them to read a row.
+var PM_STEP={draft:[1,'Draft'],pending_review:[2,'In review'],approved:[3,'Approved'],ready:[3,'Ready'],
+  scheduled:[3,'Scheduled'],published:[4,'Live']};
+function pmSteps(status){
+  var s=PM_STEP[status];
+  if(!s){
+    var bad=status==='failed'||status==='rejected';
+    return '<span class="pill '+(bad?'pill-bad':'')+'">'+esc(status==null?'':status)+'</span>';
+  }
+  var sh='<svg><use href="#pm-sh"/></svg>';
+  return '<span class="pm-steps" data-at="'+s[0]+'"><span aria-hidden="true">'+sh+sh+sh+sh+'</span>'+s[1]+'</span>';
 }
 // The Audit tab is admin+. It is revealed HERE, by the module that renders the
 // toolbar, rather than by each page's own loadRole() \u2014 otherwise the tab would
@@ -847,26 +909,57 @@ export var Wordmark = () => (
   <svg class="pm-word" viewBox={WORDMARK_VIEWBOX} role="img" aria-label={PRODUCT_NAME}>{raw(WORDMARK_INNER)}</svg>
 );
 
+/**
+ * The shard sprite: the middle stroke of the m, cut from the mark's own path so
+ * it can never drift from the logo. Rendered once per page by Layout; everything
+ * else points at it with <use href="#pm-sh">.
+ */
+export var ShardSprite = () => (
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    {raw(`<symbol id="pm-sh" viewBox="${SHARD_VIEWBOX}"><path vector-effect="non-scaling-stroke" d="${SHARD_D}"/></symbol>`)}
+  </svg>
+);
+export var Shard = () => <svg class="pm-sh" aria-hidden="true">{raw('<use href="#pm-sh"/>')}</svg>;
+
+// Line icons for the rail: one stroke, one weight, drawn here rather than borrowed.
+var NAV_ICON: Record<string, string> = {
+  "/app": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+  "/queue": '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  "/calendar": '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  "/research": '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  "/dashboard": '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  "/campaigns": '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  "/team": '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.4.7 2.3 2.4 2.6 5"/>',
+  "/audit": '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/>',
+  "/settings": '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>'
+};
+var navIcon = (href: string) => <svg viewBox="0 0 24 24" aria-hidden="true">{raw(NAV_ICON[href] || "")}</svg>;
+
 export var TopNav = ({ current }: TopNavProps) => {
   const tab = (href, label, id?) => <a class="pm-tab" href={href} aria-current={current === href ? "page" : void 0}>
+    <Shard />
+    {navIcon(href)}
     {label}
     {id ? <span class="count" id={id} /> : null}
   </a>;
-  return <nav class="pm-nav">
-    <div class="pm-wrap pm-nav-inner">
+  return <nav class="pm-nav" aria-label="Main">
+    <div class="pm-nav-inner">
       <a class="pm-brand" href="/app">
         <Mark />
         <Wordmark />
       </a>
       <div class="pm-tabs">
+        <p class="pm-grp">Create</p>
         {tab("/app", "Studio")}
         {tab("/queue", "Review", "navQueueCount")}
-        {tab("/dashboard", "ROI")}
-        {tab("/campaigns", "Campaigns")}
         {tab("/calendar", "Calendar")}
         {tab("/research", "Research")}
+        <p class="pm-grp">Measure</p>
+        {tab("/dashboard", "ROI")}
+        {tab("/campaigns", "Campaigns")}
+        <p class="pm-grp">Account</p>
         {tab("/team", "Team")}
-        <a class="pm-tab" id="navAudit" href="/audit" style="display:none">Audit trail</a>
+        <a class="pm-tab" id="navAudit" href="/audit" style="display:none" aria-current={current === "/audit" ? "page" : void 0}><Shard />{navIcon("/audit")}Audit trail</a>
         {tab("/settings", "Settings")}
       </div>
       <div class="pm-nav-end">
@@ -877,6 +970,7 @@ export var TopNav = ({ current }: TopNavProps) => {
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 8-3 8h18s-3-1-3-8" />
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />
           </svg>
+          <span class="lbl">Notifications</span>
           <span class="count" id="navNotifCount" />
         </a>
         <button type="button" class="btn btn-sm btn-quiet" onclick="logout()">Log out</button>
@@ -890,7 +984,7 @@ export var PageHead = ({
   lede,
   children
 }: PageHeadProps) => <header class="pm-head">
-  {eyebrow ? <span class="pm-eyebrow">{eyebrow}</span> : null}
+  {/* No eyebrow: the rail already names the page. The prop stays for callers. */}
   <h1 class="pm-title">{title}</h1>
   {lede ? <p class="pm-lede">{lede}</p> : null}
   {children}

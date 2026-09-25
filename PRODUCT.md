@@ -1,0 +1,64 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Four groups use mrkd day to day, all doing the same core job: turn a brief into on-brand posts, get them approved, publish them, and prove what they earned.
+
+- In-house marketers running one brand (a café, a clinic, a shop).
+- Agency teams running many client brands from one login.
+- Owners with no marketer, who want the posts written and measured for them.
+- PUSH Holding's own team, running its clients' marketing.
+
+Most are in Egypt, Saudi Arabia and the Gulf.
+
+## Product Purpose
+
+mrkd learns a brand, writes on-brand posts, routes them through review, publishes them to the brand's channels, and reports what they earned. Success is a user who can say how much revenue their posts produced this month, not only how many people saw them.
+
+## Positioning
+
+Revenue, not reach. Every post is tied to money: tracked short links, clicks, spend, revenue and ROI per post, per platform and per campaign. The landing page promise is "Marketing you can measure. From brief to revenue."
+
+## Operating Context
+
+- Studio: write a brief, generate posts, edit, duplicate.
+- Review queue with roles (viewer, editor, approver) and client approval links.
+- Calendar and scheduling, with publish checks that refuse a post before it is queued if the channel cannot take it.
+- Performance: revenue, ROI, clicks, CTR, best times to post, reports and public dashboards.
+- Brand brain: facts about each brand that shape generation.
+- Multi-account: one person can belong to several accounts and switch between them.
+
+## Capabilities and Constraints
+
+- Cloudflare Workers, Hono server-rendered JSX, D1, R2, KV. Plain CSS in `src/ui/design.tsx`. No React, no client framework. Page behaviour is inline script inside TSX template literals.
+- Publishing connectors: Bluesky, Mastodon, Telegram, Discord. Instagram and other platforms are not available yet and must not be shown as working.
+- Click tracking and metrics sync are real features. Paid plans get tracked links.
+- Budget: free tools and services only.
+- Deploys only when the owner asks.
+
+## Brand Commitments
+
+- Name: mrkd, always lowercase. Domain: mrkd.pushholding.com. A PUSH Holding product.
+- Logo: a lowercase m made of three slanted strokes, plus a heavy lowercase wordmark. Masters in `brand/`; the Photoshop original is `brand/mrkd-lockup.psd`. Cobalt #0071E3.
+- The middle stroke of the m is the product's design language (owner's decision, 2026-09-25).
+- Interface language is English. Generated content can be English, Egyptian Arabic, Saudi Arabic, Modern Standard Arabic, or bilingual, set per brand.
+- Voice is professional. Never "fire your agency" style copy.
+- Footer credit: "Designed, built & marketed by [PUSH Holding logo] · Design · Digital · Marketing".
+
+## Evidence on Hand
+
+No real customers, testimonials, logos or case-study numbers yet. Mockups use invented sample brands (e.g. Nimbus Coffee) and must never be presented as real results.
+
+## Product Principles
+
+1. Money first. Show revenue and ROI before reach and likes.
+2. Never pretend. A post that was not sent is never shown as published; a missing connector says so.
+3. The brand's voice, in the brand's language. Arabic output is a first-class feature, not a translation.
+4. One place from brief to revenue. Fewer tools, fewer handoffs.
+5. Built for teams. Roles, approvals and an audit trail are part of the product, not add-ons.

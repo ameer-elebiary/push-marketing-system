@@ -1,5 +1,5 @@
 import { createContext, useContext } from "hono/jsx";
-import { DESIGN_CSS, UI_JS } from "./design";
+import { DESIGN_CSS, ShardSprite, UI_JS } from "./design";
 import { APP_ORIGIN, PRODUCT_NAME } from "../brand/identity";
 
 /**
@@ -17,11 +17,10 @@ var OG_IMAGE = `${APP_ORIGIN}/og.png`;
 export var Layout = ({ title, description, wide, chrome, children }: LayoutProps) => {
   const accountId = useContext(PageAccount);
   return (
-  // The design system is Studio Dark: the APP is dark by default, the marketing
-  // Landing/pricing (wide) are a light Keynote showcase. Pinning data-theme on <html>
-  // lets each surface win over the reader's OS preference in its own direction, while
-  // the tokens under :root[data-theme="…"] outrank the prefers-color-scheme block.
-  <html lang="en" data-theme={wide ? "light" : "dark"}>
+  // Light everywhere: white and graphite with one cobalt, the approved direction
+  // (see DESIGN.md). Pinned so a reader's OS dark preference does not flip the app
+  // into a theme that has not been designed yet.
+  <html lang="en" data-theme="light">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,7 +28,8 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
       <link rel="apple-touch-icon" href="/icon-180.png" />
-      <meta name="theme-color" content="#0C0E12" />
+      <meta name="theme-color" content="#F4F5F7" />
+      <link rel="preload" href="/fonts/onest.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
       <title>{title}</title>
       {description && <>
         <meta name="description" content={description} />
@@ -49,7 +49,8 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
       <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
       <script dangerouslySetInnerHTML={{ __html: UI_JS }} />
     </head>
-    <body class={wide ? "wide" : void 0}>
+    <body class={wide ? "wide" : chrome ? "app" : void 0}>
+      <ShardSprite />
       <a class="sr-only sr-only-focusable pm-skip" href="#main">Skip to content</a>
       {chrome}
       <main id="main" class={wide ? "pm-main" : "pm-main pm-wrap"}>{children}</main>

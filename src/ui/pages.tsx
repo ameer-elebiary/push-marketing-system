@@ -507,7 +507,22 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       .st-kind{min-width:74px;font-size:11px;font-weight:640;letter-spacing:.06em;
         text-transform:uppercase;color:var(--ink-3)}
     ` }} />
-  <PageHead eyebrow="Studio" title="Make the work" lede="Teach the brand once, then generate, review and ship. Everything this account has made lives below.">
+  <PageHead title={<><span id="needLine">Studio</span><span class="quiet" id="moneyLine" hidden>Posts earned <b id="moneyVal" /> in the last 30 days.</span></>} lede="Teach the brand once, then generate, review and ship. Everything this account has made lives below.">
+    {/* The page leads with what needs the reader and what the posts earned -- the
+        queue and the money -- read from the same endpoints the rail and ROI use.
+        Until they answer, the heading just says where you are. */}
+    <script dangerouslySetInnerHTML={{ __html: `
+      (async function(){
+        try{
+          var q=await fetch('/api/studio/queue'); if(q.ok){ var d=await q.json(); var n=(d.items&&d.items.length)||0;
+            document.getElementById('needLine').textContent=n?(n+(n===1?' post needs you.':' posts need you.')):'Nothing needs you.'; }
+          var t=await fetch('/api/metrics/trend?days=30'); if(t.ok){ var s=((await t.json()).series)||[], c=0;
+            s.forEach(function(p){ c+=Number(p.revenue_cents)||0; });
+            if(c>0){ document.getElementById('moneyVal').textContent='$'+Math.round(c/100).toLocaleString('en-US');
+              document.getElementById('moneyLine').hidden=false; } }
+        }catch(e){}
+      })();
+    ` }} />
     <div class="pm-row" style="margin-top:18px">
       <a class="btn btn-accent" href="#genCard">Generate posts</a>
       <a class="btn" href="/queue">Review queue</a>
@@ -1097,15 +1112,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +(p.publish_last_error?' \xB7 '+esc(p.publish_last_error):'')
           +'</div>';
       }
-      // Status as a PILL, and the pill carries its state in form (glyph + weight) as
-      // well as colour, so it survives greyscale. \`failed\` is the one status on this
-      // page that needs an ACTION from the reader, so it is the only loud one.
-      function statusLabel(p){
-        var tone=p.status==='failed'?'pill-bad'
-          :(p.status==='published'||p.status==='approved'?'pill-ok'
-          :(p.status==='pending_review'||p.status==='scheduled'?'pill-warn':''));
-        return '<span class="pill '+tone+'">'+esc(p.status)+'</span>';
-      }
+      // Status as the post's four steps (see pmSteps in design.tsx): the shards carry
+      // the state in form as well as colour, and a plain word names it. Failed stays
+      // a loud pill because it is the one status here that needs the reader to act.
+      function statusLabel(p){ return pmSteps(p.status); }
       // Retry is approver+ \u2014 the SAME gate /schedule and /publish use, because the effect
       // is the same: it re-arms autonomous publication to a real channel. Revealed by the
       // shared __canReview read, so there is exactly one role mechanism on this page. The
