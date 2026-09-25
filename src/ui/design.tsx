@@ -144,9 +144,10 @@ border-top:1px solid var(--hairline-2)}
 body.app{padding-left:0}
 .pm-nav{position:sticky;inset:auto;top:0;width:auto;height:auto;flex-direction:row;overflow:visible;
 box-shadow:0 1px 0 var(--hairline)}
-.pm-nav-inner{flex-direction:row;align-items:center;gap:10px;padding:10px 16px;min-height:0;flex-wrap:wrap}
+.pm-nav-inner{flex-direction:row;align-items:center;gap:10px;padding:10px 16px;min-height:0;flex-wrap:wrap;
+flex:1 1 auto;min-width:0;max-width:100%}
 .pm-nav .pm-brand{padding:0}
-.pm-tabs{flex-direction:row;order:3;width:100%;overflow-x:auto;scrollbar-width:none}
+.pm-tabs{flex-direction:row;order:3;width:100%;min-width:0;overflow-x:auto;scrollbar-width:none}
 .pm-tabs::-webkit-scrollbar{display:none}
 .pm-grp{display:none}
 .pm-tab[aria-current="page"]>.pm-sh{display:none}
@@ -220,7 +221,8 @@ box-shadow:inset 0 0 0 1px var(--bad-wash)}
 .btn-danger:hover{background:var(--bad-wash);box-shadow:inset 0 0 0 1px var(--bad)}
 .btn-quiet{background:transparent;box-shadow:none;color:var(--ink-2)}
 .btn-quiet:hover{background:var(--hover-bg);box-shadow:none;color:var(--ink)}
-.btn-sm{padding:5px 10px;font-size:12.5px;border-radius:var(--r-chip)}
+.btn-sm{padding:5px 10px;min-height:32px;font-size:12.5px;border-radius:var(--r-chip)}
+@media (pointer:coarse){.btn-sm{min-height:44px}}
 .btn-lg{padding:12px 20px;font-size:15px;border-radius:var(--r-inner)}`;
 var CSS_STATUS = `.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:var(--r-chip);
 font-size:11.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;
@@ -675,13 +677,16 @@ async function loadNotifCount(){
 // the shards are learnable, but nobody should have to learn them to read a row.
 var PM_STEP={draft:[1,'Draft'],pending_review:[2,'In review'],approved:[3,'Approved'],ready:[3,'Ready'],
   scheduled:[3,'Scheduled'],published:[4,'Live']};
-function pmSteps(status){
+// bare: shards only, for tight places like a calendar chip; the word moves to the
+// accessible name so it is still read out.
+function pmSteps(status,bare){
   var s=PM_STEP[status];
   if(!s){
     var bad=status==='failed'||status==='rejected';
     return '<span class="pill '+(bad?'pill-bad':'')+'">'+esc(status==null?'':status)+'</span>';
   }
   var sh='<svg><use href="#pm-sh"/></svg>';
+  if(bare) return '<span class="pm-steps" data-at="'+s[0]+'" role="img" aria-label="'+s[1]+'"><span>'+sh+sh+sh+sh+'</span></span>';
   return '<span class="pm-steps" data-at="'+s[0]+'"><span aria-hidden="true">'+sh+sh+sh+sh+'</span>'+s[1]+'</span>';
 }
 // The Audit tab is admin+. It is revealed HERE, by the module that renders the

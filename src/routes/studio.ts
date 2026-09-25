@@ -466,6 +466,9 @@ studioRoutes.get("/queue", requireRole("viewer"), async (c) => {
   const raw2 = (c.req.query("brandId") ?? "").trim();
   const brandId = raw2.length > 0 ? raw2 : void 0;
   const pending = await listPendingReview(c.env.DB, accountId, brandId);
+  // The approval policy says whether THIS approval would count; the role says
+  // whether this person may approve at all. Both decide the button.
+  const canReview = atLeast(c.get("role"), "approver");
   const allPendingBudgets = await listPendingBudgets(c.env.DB, accountId);
   const pendingBudgets = brandId ? allPendingBudgets.filter((cp) => cp.brand_id === brandId) : allPendingBudgets;
   const emailById = new Map(
@@ -492,8 +495,8 @@ studioRoutes.get("/queue", requireRole("viewer"), async (c) => {
         // unknown id from leaking anything. An id with no member resolves to null.
         approvers: progress.approvers.map((id) => emailById.get(id) ?? null).filter((e) => !!e)
       },
-      can_approve: verdict.allowed,
-      approve_blocked_reason: verdict.allowed ? null : verdict.reason
+      can_approve: canReview && verdict.allowed,
+      approve_blocked_reason: !canReview ? "role" : verdict.allowed ? null : verdict.reason
     };
   });
   const budgets = budgetQueueItems(pendingBudgets, await castsForBudgets(c.env.DB, accountId, pendingBudgets), me, policy, emailById);
@@ -531,8 +534,8 @@ function budgetQueueItems(pending, castsByCampaign, me, policy, emailById) {
         remaining: progress.remaining,
         approvers: progress.approvers.map((id) => emailById.get(id) ?? null).filter((e) => !!e)
       },
-      can_approve: verdict.allowed,
-      approve_blocked_reason: verdict.allowed ? null : verdict.reason
+      can_approve: canReview && verdict.allowed,
+      approve_blocked_reason: !canReview ? "role" : verdict.allowed ? null : verdict.reason
     };
   });
 }

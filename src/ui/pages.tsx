@@ -1,4 +1,7 @@
-import { Mark, PageHead, Panel, SecNav, Section, Skeleton, SkeletonRows, TopNav, Wordmark } from "./design";
+import { raw } from "hono/html";
+import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark } from "./design";
+import { MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
+import { CONTENT_LANGUAGES } from "../brain/assembler";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
@@ -29,10 +32,14 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
  * listed mastodon twice. Saying "draft only" on the face of the option is the
  * honest version of what the settings page used to bury in a paragraph.
  */
+// Display names for platform slugs; a slug is data, not a label.
+var PLATFORM_LABEL: Record<string, string> = { telegram: "Telegram", bluesky: "Bluesky", mastodon: "Mastodon", discord: "Discord",
+  instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads", slack: "Slack" };
+var platformLabel = (p: string) => PLATFORM_LABEL[p] || p;
 var PlatformOptions = ({ plain }: { plain?: any }) => <>
   {GENERATABLE_PLATFORMS.map((p) => (
     <option value={p}>
-      {plain || IMPLEMENTED_PLATFORMS.includes(p) ? p : `${p} \u2014 draft only`}
+      {plain || IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : `${platformLabel(p)} \u2014 draft only`}
     </option>
   ))}
 </>;
@@ -504,18 +511,154 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       .st-fact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;
         border-top:1px solid var(--hairline-2)}
       .st-fact:first-child{border-top:0}
-      .st-kind{min-width:74px;font-size:11px;font-weight:640;letter-spacing:.06em;
-        text-transform:uppercase;color:var(--ink-3)}
+      .st-kind{min-width:74px;font-size:12.5px;font-weight:600;color:var(--ink-3)}
+      .st-kind::first-letter{text-transform:uppercase}
+
+      /* The next post that goes out, under the headline. */
+      .st-next{display:inline-flex;align-items:center;gap:10px;margin:16px 0 0;padding:9px 14px;
+        background:var(--glass-1);border-radius:10px;box-shadow:inset 0 0 0 1px var(--hairline);
+        font-size:13px;color:var(--ink-2)}
+      .st-next[hidden]{display:none}
+      .st-next .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+      .st-next b{color:var(--ink);font-weight:700}
+
+      /* THE BRIEF. One big field, the controls in a row beneath it, Generate at
+         the end. The m in the button builds itself while posts are written. */
+      .st-composer{padding:0;box-shadow:inset 0 0 0 1px #CFE0F6,0 12px 32px -22px rgba(11,13,18,.28)}
+      .st-composer:focus-within{box-shadow:inset 0 0 0 2px var(--accent),0 12px 32px -22px rgba(11,13,18,.28)}
+      .st-brief{display:flex;gap:12px;padding:18px 20px 8px}
+      .st-brief>.pm-sh{width:12px;height:14px;color:var(--accent);margin-top:9px}
+      .st-brief textarea{flex:1;margin:0;padding:0;border:0;box-shadow:none;background:none;
+        font-size:20px;font-weight:500;letter-spacing:-.015em;line-height:1.4;min-height:58px;
+        resize:none;field-sizing:content}
+      .st-brief textarea:focus-visible{outline:none;box-shadow:none}
+      .st-cf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px 12px 20px;
+        border-top:1px solid var(--hairline-2)}
+      .st-opt{display:inline-flex;align-items:center;gap:4px;height:36px;margin:0;padding:0 4px 0 10px;
+        border-radius:8px;box-shadow:inset 0 0 0 1px var(--hairline);background:var(--glass-1);
+        font-size:12.5px;font-weight:500;color:var(--ink-3)}
+      .st-opt select,.st-opt input{margin:0;border:0;box-shadow:none;background:transparent;
+        width:auto;height:32px;padding:0 6px;font-weight:600;color:var(--ink)}
+      .st-opt input{width:54px}
+      .st-opt:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+      button.st-opt{padding-right:12px;cursor:pointer}
+      button.st-opt:hover{background:var(--glass-2)}
+      .st-opt b{font-weight:600;color:var(--ink)}
+      .st-gen{margin-left:auto;height:44px;padding:0 18px 0 16px;font-size:14.5px;border-radius:12px;min-width:196px}
+      .st-gen.busy[disabled]{opacity:1;cursor:progress}
+      .st-mb{width:20px;height:16px;flex:none;overflow:visible;fill:#fff}
+      .st-gen:not(.busy) .st-mb path:nth-child(1),.st-gen:not(.busy) .st-mb path:nth-child(3){opacity:0}
+      .st-gen.busy .st-mb path{animation:st-build 1.2s var(--ease) infinite both}
+      .st-gen.busy .st-mb path:nth-child(2){animation-delay:.15s}
+      .st-gen.busy .st-mb path:nth-child(3){animation-delay:.3s}
+      @keyframes st-build{0%{opacity:0;transform:translateY(6%)}30%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-3%)}}
+
+      /* THE DESK. Needs you on the left; what earned and the ideas on the right. */
+      .st-over{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:clamp(14px,1.8vw,18px);align-items:start}
+      @media (max-width:1100px){.st-over{grid-template-columns:minmax(0,1fr)}}
+      .st-col{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(14px,1.8vw,18px);min-width:0}
+      .st-card{padding:0}
+      .st-ch{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--hairline-2)}
+      .st-ch h2{font-size:15px;min-width:0}
+      .st-ch .n{font-size:12.5px;font-weight:600;color:var(--ink-3)}
+      .st-ch .end{margin-left:auto;display:flex;align-items:center;gap:14px}
+      .st-list{list-style:none;margin:0;padding:0}
+      .st-list>li:not([class]){padding:6px 18px}
+      .st-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;
+        padding:14px 18px;border-top:1px solid var(--hairline-2)}
+      .st-row:first-child{border-top:0}
+      .st-row p{margin:0;font-size:14px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;
+        -webkit-box-orient:vertical;overflow:hidden;max-width:70ch}
+      .st-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;font-size:12.5px;color:var(--ink-3)}
+      .st-row-acts{display:flex;gap:8px;align-items:center}
+      .st-list .st-more{padding:12px 18px;border-top:1px solid var(--hairline-2);font-size:13px}
+      .st-empty{padding:28px 18px;text-align:center;color:var(--ink-3);font-size:13.5px}
+      .st-empty .pm-sh{display:block;width:20px;height:24px;margin:0 auto 10px;color:var(--accent-soft)}
+      /* A row leaves on a wipe whose edge rises at the m's angle: --run is the
+         row's height over tan(37.8deg), set per row by the script. */
+      @keyframes st-wipe{from{clip-path:polygon(0 0,calc(100% + var(--run,120px)) 0,100% 100%,0 100%)}
+        to{clip-path:polygon(0 0,0 0,calc(0px - var(--run,120px)) 100%,0 100%)}}
+      .st-leave{animation:st-wipe .32s cubic-bezier(.7,0,.84,0) both}
+
+      /* What each post earned. Bars end on the m's rising edge. */
+      .st-led-list{list-style:none;margin:0;padding:4px 18px}
+      .st-led-list>li+li{border-top:1px solid var(--hairline-2)}
+      .st-led{display:block;padding:12px 0;text-decoration:none;color:inherit}
+      .st-led:hover p{color:var(--accent-ink)}
+      .st-led-t{display:flex;gap:12px;align-items:baseline}
+      .st-led-t p{flex:1;min-width:0;margin:0;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .st-led-m{font-size:12px;color:var(--ink-3);margin:2px 0 8px}
+      .st-led-m b{color:var(--ink-2);font-weight:600}
+      .st-bar{display:block;height:8px;background:var(--accent-soft);
+        clip-path:polygon(0 0,100% 0,calc(100% - 10.3px) 100%,0 100%);transform-origin:left;animation:st-grow .9s var(--ease) both}
+      .st-bar.top{background:var(--accent)}
+      @keyframes st-grow{from{transform:scaleX(0)}}
+      .st-led-f{display:flex;justify-content:space-between;gap:10px;padding:12px 18px 14px;border-top:1px solid var(--hairline-2);
+        font-size:12.5px;color:var(--ink-3)}
+      .st-led-f[hidden]{display:none}
+      .st-led-f b{color:var(--ink);font-weight:600}
+
+      /* Ideas: the one navy block on the page, one large shard behind it. */
+      .st-ideas{position:relative;overflow:hidden;background:var(--navy);color:#fff;border-radius:var(--r-panel);padding:20px 20px 8px}
+      .st-ideas>.pm-sh{position:absolute;right:-30px;top:-46px;width:176px;height:202px;color:var(--accent);
+        -webkit-mask-image:linear-gradient(205deg,#000 5%,transparent 72%);mask-image:linear-gradient(205deg,#000 5%,transparent 72%)}
+      .st-ideas h2{position:relative;color:#fff;font-size:19px;font-weight:800;letter-spacing:-.025em;max-width:18ch;margin:0 0 10px}
+      .st-idea{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:2px 8px;align-items:start;position:relative;
+        padding:13px 0;border-top:1px solid #1B2741}
+      .st-idea>.pm-sh{color:#4C9BFF;width:8px;height:10px;margin-top:5px}
+      .st-idea p{margin:0;font-size:14px;font-weight:500;color:#fff}
+      .st-idea small{grid-column:2;font-size:12px;color:#9DA9C4}
+      .st-idea button{grid-row:1/span 2;grid-column:3;background:var(--navy-soft);color:#fff;box-shadow:none;font-size:12.5px;padding:6px 11px}
+      .st-idea button:hover{background:#1A2C52;box-shadow:none}
+      .st-idea-none{position:relative;color:#C9D1E4;font-size:13.5px;margin:0 0 14px;max-width:34ch}
+      .st-ideas .btn{position:relative;margin-bottom:14px}
+
+      /* This week: each post as its four steps, live posts with what they earned. */
+      .st-legend{gap:16px;font-size:12px;color:var(--ink-3)}
+      .st-legend>span{display:inline-flex;align-items:center;gap:7px}
+      .st-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+      .st-day{padding:12px 10px 14px;border-left:1px solid var(--hairline-2);min-height:112px;min-width:0}
+      .st-day:first-child{border-left:0}
+      .st-dh{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:12px;color:var(--ink-3)}
+      .st-dh b{font-size:18px;font-weight:800;color:var(--ink);letter-spacing:-.03em}
+      .st-day.today{background:linear-gradient(var(--accent-wash),transparent 80%)}
+      .st-day.today .st-dh{color:var(--accent-ink)}
+      .st-day.today .st-dh b,.st-day.today .st-dh .pm-sh{color:var(--accent)}
+      .st-wk{display:flex;align-items:center;gap:7px;padding:6px 7px;margin-bottom:6px;border-radius:8px;
+        box-shadow:inset 0 0 0 1px var(--hairline);background:var(--glass-1);font-size:12px;color:var(--ink-2);text-decoration:none}
+      .st-wk:hover{box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+      .st-wk.past{background:transparent}
+      .st-wk .pm-steps svg{width:9px;height:11px}
+      .st-wk .t{font-weight:500;font-variant-numeric:tabular-nums}
+      .st-wk .p{margin-left:auto;font-size:11px;font-weight:600;color:var(--ink-3)}
+      .st-wk .p.earned{color:var(--ok);font-weight:700}
+      .st-wk.retry{box-shadow:inset 0 0 0 1px var(--warn)}
+      .st-wk .p.retry{color:var(--warn);font-weight:700}
+      .st-fill{display:flex;width:100%;height:28px;justify-content:center;font-size:12px;color:var(--ink-3);
+        background:transparent;box-shadow:inset 0 0 0 1px var(--hairline-strong);border-radius:8px;opacity:.9}
+      .st-fill:hover{color:var(--accent-ink);background:var(--accent-wash);box-shadow:inset 0 0 0 1px var(--accent)}
+
+      @media (max-width:760px){
+        .st-cf{padding:12px 14px}
+        .st-gen{width:100%;margin-left:0}
+        .st-row{grid-template-columns:minmax(0,1fr)}
+        .st-ch .st-legend{display:none}
+        .st-days{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+        .st-day{flex:0 0 44%;scroll-snap-align:start}
+        .st-brief textarea{font-size:17px}
+      }
+      @media (prefers-reduced-motion:reduce){
+        .st-leave,.st-bar{animation:none}
+        .st-gen.busy .st-mb path{animation:none;opacity:1}
+      }
     ` }} />
-  <PageHead title={<><span id="needLine">Studio</span><span class="quiet" id="moneyLine" hidden>Posts earned <b id="moneyVal" /> in the last 30 days.</span></>} lede="Teach the brand once, then generate, review and ship. Everything this account has made lives below.">
+  <PageHead title={<><span class="sr-only">Studio: </span><span id="needLine">Studio</span><span class="quiet" id="moneyLine" hidden>Posts earned <b id="moneyVal" /> in 30 days.</span></>}>
     {/* The page leads with what needs the reader and what the posts earned -- the
         queue and the money -- read from the same endpoints the rail and ROI use.
         Until they answer, the heading just says where you are. */}
     <script dangerouslySetInnerHTML={{ __html: `
       (async function(){
         try{
-          var q=await fetch('/api/studio/queue'); if(q.ok){ var d=await q.json(); var n=(d.items&&d.items.length)||0;
-            document.getElementById('needLine').textContent=n?(n+(n===1?' post needs you.':' posts need you.')):'Nothing needs you.'; }
           var t=await fetch('/api/metrics/trend?days=30'); if(t.ok){ var s=((await t.json()).series)||[], c=0;
             s.forEach(function(p){ c+=Number(p.revenue_cents)||0; });
             if(c>0){ document.getElementById('moneyVal').textContent='$'+Math.round(c/100).toLocaleString('en-US');
@@ -523,16 +666,11 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         }catch(e){}
       })();
     ` }} />
-    <div class="pm-row" style="margin-top:18px">
-      <a class="btn btn-accent" href="#genCard">Generate posts</a>
-      <a class="btn" href="/queue">Review queue</a>
-      <a class="btn btn-quiet" href="/dashboard">See the ROI</a>
-      <a class="btn btn-quiet" href="#recurringCard">Recurring</a>
-    </div>
+    {/* Filled from the calendar by the overview script: the next post that will go out. */}
+    <p id="nextPost" class="st-next" hidden><span class="dot" /><span id="nextPostText" /></p>
   </PageHead>
   <div class="pm-stack">
     <div id="firstRunHero" class="st-hero" style="display:none">
-      <span class="pm-eyebrow" style="color:var(--accent-ink)">{"Start here \xB7 first run"}</span>
       <h2>Set up your brand in 30 seconds</h2>
       <p>{"Paste your website \u2014 we'll draft your brand, voice and audience for you."}</p>
       <div class="pm-row" style="max-width:520px;gap:8px">
@@ -541,8 +679,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       </div>
       <p id="heroImportNote" aria-live="polite" style="font-size:12.5px;color:var(--ink-3);margin:10px 0 0;min-height:1em" />
       <p class="pm-row" style="margin:16px 0 0;gap:20px">
-        <a onclick="scrollToTeach()">{"or set it up manually \u2193"}</a>
-        <a id="heroDemoBtn" onclick="seedDemo(this)" style="color:var(--ink-3)">{"or load demo data \u2192"}</a>
+        <a onclick="scrollToTeach()">{"or set it up manually"}</a>
+        <a id="heroDemoBtn" onclick="seedDemo(this)" style="color:var(--ink-3)">{"or load demo data"}</a>
       </p>
     </div>
     <section id="activationChecklist" class="pm-panel pm-panel-tight" style="display:none">
@@ -555,6 +693,59 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       <div id="actPips" class="pm-pips" style="margin-bottom:12px" />
       <div id="actSteps" class="pm-row" style="gap:7px" />
       <p id="actNext" class="pm-note" style="margin:12px 0 0" />
+    </section>
+    {/* THE BRIEF. Making posts is the job, so the composer leads. Same form, same
+        names and ids as before (gen(), prefillGen() and the Research deep link all
+        read them); only its shape changed. The output language is the brand's own
+        setting, shown here and changed where it lives. */}
+    <section id="genCard" class="pm-panel st-composer" aria-label="Generate posts">
+      <form onsubmit="return gen(this)">
+        <div class="st-brief">
+          <Shard />
+          <textarea name="goal" rows={2} aria-label="Brief" placeholder="What should we post about? For example: drive foot traffic this weekend" />
+        </div>
+        <div class="st-cf">
+          <label class="st-opt"><span>Channel</span><select name="platform"><PlatformOptions /></select></label>
+          <label class="st-opt"><span>Posts</span><input type="number" name="count" value="3" min="1" max="10" /></label>
+          <button type="button" class="st-opt st-lang" id="genLangBtn" title="Change it under Brand"><span>Output</span><b id="genLang">Brand language</b></button>
+          <small id="genHint" class="pill pill-accent" style="display:none">Generate your first batch</small>
+          <button type="submit" class="btn btn-accent st-gen" id="genBtn">
+            <svg class="st-mb" viewBox={MARK_VIEWBOX} aria-hidden="true">{raw(MARK_STROKES.map((d) => `<path d="${d}"/>`).join(""))}</svg>
+            <span class="lbl">Generate posts</span>
+          </button>
+        </div>
+      </form>
+    </section>
+    {/* THE DESK: what needs the reader, and what the posts earned. */}
+    <div class="st-over">
+      <div class="st-col">
+        <section class="pm-panel st-card" aria-labelledby="needsH">
+          <div class="st-ch"><h2 id="needsH" tabindex={-1}>Needs you</h2><span class="n" id="needsCount" />
+            <div class="end"><a class="btn btn-sm" href="/queue">Open Review</a></div></div>
+          <ul class="st-list" id="needsList"><li><Skeleton rows={2} /></li></ul>
+        </section>
+        <section class="st-ideas" aria-labelledby="ideasH">
+          <Shard />
+          <h2 id="ideasH">Ideas from your strategy</h2>
+          <div id="ideasList"><p class="st-idea-none">Loading ideas</p></div>
+        </section>
+      </div>
+      <div class="st-col">
+        <section class="pm-panel st-card" aria-labelledby="earnedH">
+          <div class="st-ch"><h2 id="earnedH">What earned</h2><span class="n">all time</span>
+            <div class="end"><a class="btn btn-sm btn-quiet" href="/dashboard">ROI</a></div></div>
+          <ol class="st-led-list" id="earnedList"><li><Skeleton rows={2} /></li></ol>
+          <div class="st-led-f" id="earnedFoot" hidden />
+        </section>
+      </div>
+    </div>
+    <section class="pm-panel st-card" aria-labelledby="weekH">
+      <div class="st-ch"><h2 id="weekH">This week</h2><span class="n" id="weekCount" />
+        <div class="end st-legend" aria-hidden="true">{raw(
+          [[1, "Draft"], [2, "In review"], [3, "Scheduled"], [4, "Live"]].map(([n, l]) =>
+            `<span><span class="pm-steps" data-at="${n}"><span><svg><use href="#pm-sh"/></svg><svg><use href="#pm-sh"/></svg><svg><use href="#pm-sh"/></svg><svg><use href="#pm-sh"/></svg></span></span>${l}</span>`).join("")
+        )}</div></div>
+      <div class="st-days" id="weekDays" />
     </section>
     <div class="st-grid">
       <div class="pm-stack">
@@ -577,61 +768,23 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             <label for="f_dont">A rule it must never break (DONT)</label>
             <input id="f_dont" name="dont" placeholder="never discount below 10%" />
             <div class="pm-row" style="margin-top:14px">
-              <button type="submit" class="btn btn-solid">Save brand</button>
+              <button type="submit" class="btn btn-accent">Save brand</button>
               <small id="brandLoaded" class="pill pill-ok" style="display:none">Brand loaded</small>
             </div>
           </form>
         </Panel>
-        <Panel id="genCard" title="Generate posts" sub="On-brand drafts, in a batch, in seconds." actions={<small id="genHint" class="pill pill-accent" style="display:none">Generate your first batch</small>}>
-          <form onsubmit="return gen(this)">
-            <div class="pm-row" style="align-items:flex-end;gap:12px">
-              <div style="flex:1;min-width:150px">
-                <label>Platform</label>
-                <select name="platform">
-                  <PlatformOptions />
-                </select>
-              </div>
-              <div style="flex:2;min-width:200px">
-                <label>Goal</label>
-                <input name="goal" placeholder="drive foot traffic this weekend" />
-              </div>
-              <div style="width:104px">
-                <label>How many</label>
-                <input type="number" name="count" value="3" min="1" max="10" />
-              </div>
-            </div>
-            <button type="submit" class="btn btn-accent" id="genBtn" style="margin-top:14px">Generate</button>
-          </form>
-        </Panel>
-        <Panel id="repurposeCard" title="Repurpose" sub={"One idea \u2192 a tailored post for every channel."}>
+        <Panel id="repurposeCard" title="Repurpose" sub="One idea, a tailored post for every channel.">
           <label>Paste an idea or post to repurpose</label>
           <textarea id="rpSource" placeholder="e.g. Weekend sale on all coffee beans" />
           <label style="display:block;margin-top:10px">Repurpose to</label>
           <div id="rpPlatforms" class="pm-row" style="gap:14px;margin:8px 0 14px">
-            <label class="pm-row" style="gap:6px">
-              <input type="checkbox" value="instagram" checked />
-              {"instagram"}
-            </label>
-            <label class="pm-row" style="gap:6px">
-              <input type="checkbox" value="linkedin" checked />
-              {"linkedin"}
-            </label>
-            <label class="pm-row" style="gap:6px">
-              <input type="checkbox" value="tiktok" />
-              {"tiktok"}
-            </label>
-            <label class="pm-row" style="gap:6px">
-              <input type="checkbox" value="facebook" />
-              {"facebook"}
-            </label>
-            <label class="pm-row" style="gap:6px">
-              <input type="checkbox" value="x" />
-              {"x"}
-            </label>
-            <label class="pm-row" style="gap:6px">
-              <input type="checkbox" value="threads" />
-              {"threads"}
-            </label>
+            {/* Channels that can publish are pre-checked; the rest say they are draft only. */}
+            {GENERATABLE_PLATFORMS.map((p) => (
+              <label class="pm-row" style="gap:6px">
+                <input type="checkbox" value={p} checked={IMPLEMENTED_PLATFORMS.includes(p)} />
+                {IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : `${platformLabel(p)} (draft only)`}
+              </label>
+            ))}
           </div>
           <button type="button" class="btn" id="rpBtn" onclick="repurpose()">Repurpose to selected</button>
         </Panel>
@@ -859,9 +1012,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(el){ el.style.pointerEvents='none'; el.textContent='Loading demo\u2026'; }
         try{
           const r=await fetch('/api/account/seed-demo',{method:'POST'});
-          if(!r.ok){ const j=await r.json().catch(function(){return {};}); alert(j.error||'Could not load demo data'); if(el){ el.style.pointerEvents=''; el.textContent='or load demo data \u2192'; } return; }
+          if(!r.ok){ const j=await r.json().catch(function(){return {};}); alert(j.error||'Could not load demo data'); if(el){ el.style.pointerEvents=''; el.textContent='or load demo data'; } return; }
           location.reload();
-        }catch(e){ alert('Could not load demo data'); if(el){ el.style.pointerEvents=''; el.textContent='or load demo data \u2192'; } }
+        }catch(e){ alert('Could not load demo data'); if(el){ el.style.pointerEvents=''; el.textContent='or load demo data'; } }
       }
       async function importSite(fromHero){
         var urlEl=fromHero?document.getElementById('heroImportUrl'):document.getElementById('importUrl');
@@ -917,7 +1070,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           document.getElementById('actSteps').innerHTML=steps.map(function(s){
             var tgt=ACT_TARGET[s.key]||'#teachCard';
             return '<button type="button" class="st-chip'+(s.done?' done':'')+'" data-act-go="'+esc(tgt)+'">'
-              +(s.done?'\u2713':'\u25CB')+esc(s.label)+'</button>';
+              +esc(s.label)+'</button>';
           }).join('');
           // The single next thing to do, foregrounded and deep-linked. This is what keeps
           // a taught-but-not-yet-generated account pointed at "Generate posts".
@@ -971,13 +1124,19 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'could not save the approval policy'); await loadApproval(); }
       }
       async function gen(f){ event.preventDefault();
-        const btn=document.getElementById('genBtn'); const label=btn.textContent;
-        btn.disabled=true; btn.textContent='Generating\u2026';
+        // The label lives in its own span so the m in the button survives; while
+        // posts are written the m builds itself (the .busy animation in the page CSS).
+        const btn=document.getElementById('genBtn'); const lbl=btn.querySelector('.lbl')||btn; const label=lbl.textContent;
+        btn.disabled=true; btn.classList.add('busy'); lbl.textContent='Writing posts\u2026';
         try{
           const d=Object.fromEntries(new FormData(f).entries()); d.count=Number(d.count);
           const r=await fetch('/api/studio/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
-          if(!r.ok){alert((await r.json()).error);return false;} await load(); return false;
-        } finally { btn.disabled=false; btn.textContent=label; } }
+          if(!r.ok){alert((await r.json()).error);return false;} await load();
+          // New drafts land in the list below, not here: take the reader to them.
+          var pl=document.getElementById('posts'); if(pl) pl.scrollIntoView({block:'start'});
+          if(typeof loadStudioWeek==='function') loadStudioWeek();
+          return false;
+        } finally { btn.disabled=false; btn.classList.remove('busy'); lbl.textContent=label; } }
       var __posts=[];
       // Has the posts fetch actually ANSWERED? An empty list and an unanswered fetch
       // look identical in __posts, and they mean opposite things to the reader.
@@ -1107,7 +1266,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var n=Number(p.publish_attempts)||0;
         if(n<1) return '';
         return '<div style="font-size:12px;color:var(--warn);margin-top:5px">'
-          +'\u21BB Retrying \u2014 attempt '+(n+1)+' of '+__maxAttempts
+          +'Retrying \u2014 attempt '+(n+1)+' of '+__maxAttempts
           +(p.publish_next_attempt_at?' \xB7 next try '+esc(whenLabel(p.publish_next_attempt_at)):'')
           +(p.publish_last_error?' \xB7 '+esc(p.publish_last_error):'')
           +'</div>';
@@ -1126,7 +1285,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // then JS parser), so &#39; decodes back into a real quote and breaks out.
       function retryButton(p){
         if(!__canReview||p.status!=='failed') return '';
-        return '<button type="button" class="btn btn-sm retryPub" data-post-id="'+esc(p.id)+'">\u21BB Retry publish</button>';
+        return '<button type="button" class="btn btn-sm retryPub" data-post-id="'+esc(p.id)+'">Retry publish</button>';
       }
       // Success puts the post back in \`scheduled\` (retryFailedPublish resets the attempt
       // budget and re-stamps scheduled_at), so a reload is what repaints the row honestly
@@ -1348,7 +1507,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<div class="pm-note st-qa" id="qa_'+esc(p.id)+'" style="margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px"></div>'
           // Use the generated description when there is one. "Generated image
           // for this post" tells a screen-reader user nothing about the image.
-          +(p.image_key?'<img src="/media/'+encodeURIComponent(p.image_key)+'" alt="'+esc(p.image_alt||'Generated image for this post')+'" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
+          +(p.image_key?'<img onerror="this.hidden=true" src="/media/'+encodeURIComponent(p.image_key)+'" alt="'+esc(p.image_alt||'Generated image for this post')+'" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
           +(p.video_key?'<video src="/media/'+encodeURIComponent(p.video_key)+'" controls muted playsinline preload="metadata" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0"></video>':'')
           +'<div class="st-acts">'
           // Approve AND Reject are both review decisions the API gates at approver+.
@@ -1365,10 +1524,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // The way back out of the terminal state, for the person who just read the
           // error above and fixed its cause. Approver+, failed posts only.
           +retryButton(p)
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="vary3" data-id="'+esc(p.id)+'">Variations \xD73</button>'
+          +'<button type="button" class="btn btn-sm btn-quiet" data-act="vary3" data-id="'+esc(p.id)+'">3 variations</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="repurpose" data-id="'+esc(p.id)+'">\u2194 Repurpose</button>'
+          +'<button type="button" class="btn btn-sm btn-quiet" data-act="repurpose" data-id="'+esc(p.id)+'">Repurpose</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>'
           +'<button type="button" class="btn btn-sm btn-quiet" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
           +(p.image_key?'<button type="button" class="btn btn-sm btn-quiet" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
@@ -1705,6 +1864,213 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // toolbar rather than only here.
       loadBrands(); loadFacts(); prefillBrand(); loadApproval(); loadRole(); loadMemberEmails(); load(); loadActivation(); prefillGen(); loadRecurring();
     ` }} />
+  {/* THE DESK: Needs you, What earned, Ideas, This week, and the next post under the
+      headline. Its own script, so it adds to the page without touching the main one;
+      it only calls into it through load() (to refresh the list after an approval). */}
+  <script dangerouslySetInnerHTML={{ __html: `
+    (function(){
+      var RISE=0.776; /* tan(37.8deg), the m's rising edge */
+      var LANG=${JSON.stringify(Object.fromEntries(Object.entries(CONTENT_LANGUAGES).map(([k, v]) => [k, v.label]))).replace(/</g, "\\u003c")};
+      var PLAT={telegram:'Telegram',bluesky:'Bluesky',mastodon:'Mastodon',discord:'Discord',instagram:'Instagram',linkedin:'LinkedIn',facebook:'Facebook',tiktok:'TikTok',x:'X'};
+      var ABBR={telegram:'TG',bluesky:'BS',mastodon:'MA',discord:'DC'};
+      var LIVE=${JSON.stringify(IMPLEMENTED_PLATFORMS).replace(/</g, "\\u003c")};
+      var BLOCKED={self_approval:'Needs another approver',already_approved:'You approved; waiting on another',role:'Needs an approver'};
+      function plat(p){ return PLAT[p]||String(p==null?'':p); }
+      function abbr(p){ return ABBR[p]||plat(p).slice(0,2).toUpperCase(); }
+      function money(c){ return '$'+Math.round((Number(c)||0)/100).toLocaleString('en-US'); }
+      function isAr(s){ s=String(s||''); for(var i=0;i<s.length;i++){ var c=s.charCodeAt(i); if(c>=1536&&c<=1791) return true; } return false; }
+      function clip(s,n){ s=String(s==null?'':s); return s.length>n?s.slice(0,n-1)+'…':s; }
+      function waited(ms){ var m=Math.round((Number(ms)||0)/60000); if(m<2) return 'just in'; if(m<60) return m+' min waiting';
+        var h=Math.round(m/60); return h<48?h+'h waiting':Math.round(h/24)+' days waiting'; }
+      var earnedBy={}, weekItems=null, needTotal=0;
+      var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+      function setNeed(n){
+        needTotal=n;
+        var el=document.getElementById('needLine'); if(el) el.textContent=n?(n+(n===1?' post needs you.':' posts need you.')):'Nothing needs you.';
+        var c=document.getElementById('needsCount'); if(c) c.textContent=n?String(n):'';
+        if(typeof loadQueueCount==='function') loadQueueCount();
+      }
+
+      // --- Needs you: posts waiting on a review ---------------------------------
+      async function loadNeeds(){
+        var box=document.getElementById('needsList');
+        try{
+          var r=await fetch('/api/studio/queue'); if(!r.ok) throw new Error('queue');
+          var d=await r.json(), items=d.items||[], budgets=(d.budgets||[]).length;
+          setNeed(items.length);
+          var bud=budgets?'<li class="st-more"><a href="/queue">'+budgets+(budgets===1?' budget request is':' budget requests are')+' waiting in Review</a></li>':'';
+          if(!items.length){ box.innerHTML=(budgets?'':'<li class="st-empty"><svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg>Nothing needs you right now.</li>')+bud; return; }
+          var shown=items.slice(0,6);
+          box.innerHTML=shown.map(function(p){
+            var a=p.approvals||{}, of=(a.need>1)?(' · '+a.have+' of '+a.need+' approvals'):'';
+            // Approve is offered only where the server said it would succeed; the
+            // API is the real gate either way.
+            var act=p.can_approve
+              ? '<button type="button" class="btn btn-sm btn-accent" data-approve="'+esc(p.id)+'">Approve</button>'
+              : '<span class="pm-note" style="margin:0">'+esc(BLOCKED[p.approve_blocked_reason]||'Waiting for an approver')+'</span>';
+            return '<li class="st-row"><div><p'+(isAr(p.body)?' dir="rtl" lang="ar"':'')+'>'+esc(clip(p.body,240))+'</p>'
+              +'<div class="st-meta">'+pmSteps(p.status)+'<span>'+esc(plat(p.platform))+'</span><span>'+esc(waited(p.waiting_ms)+of)+'</span></div></div>'
+              +'<div class="st-row-acts"><a class="btn btn-sm" href="#post-'+esc(p.id)+'">Open</a>'+act+'</div></li>';
+          }).join('')+(items.length>shown.length?'<li class="st-more"><a href="/queue">'+(items.length-shown.length)+' more in Review</a></li>':'')+bud;
+        }catch(e){ box.innerHTML='<li class="st-empty">Could not load what needs you. Refresh to try again.</li>'; }
+      }
+      document.getElementById('needsList').addEventListener('click',async function(ev){
+        var b=ev.target.closest('[data-approve]'); if(!b||b.disabled) return;
+        var row=b.closest('.st-row'); b.disabled=true;
+        try{
+          var r=await fetch('/api/studio/posts/'+encodeURIComponent(b.getAttribute('data-approve'))+'/review',
+            {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({decision:'approved'})});
+          var j={}; try{ j=await r.json(); }catch(e){}
+          if(!r.ok){ b.disabled=false; alert(BLOCKED[j.reason]||j.error||'Could not approve this post.'); return; }
+          // Still pending means your sign-off counted but another is required.
+          if(j.status==='pending_review'){ b.textContent='You approved'; return; }
+          var st=row.querySelector('.pm-steps'); if(st) st.outerHTML=pmSteps(j.status||'approved');
+          leave(row);
+        }catch(e){ b.disabled=false; alert('Could not reach the server. Try again.'); }
+      });
+      function leave(row){
+        function done(){
+          // Keep keyboard focus on the list: the next Approve, else the heading.
+          var nx=row.nextElementSibling&&row.nextElementSibling.querySelector('[data-approve]');
+          var had=row.contains(document.activeElement)||document.activeElement===document.body;
+          row.remove();
+          if(had){ if(nx) nx.focus(); else { var hd=document.getElementById('needsH'); if(hd) hd.focus(); } }
+          loadNeeds(); if(typeof load==='function') load(); loadWeek(); }
+        if(reduce||!row.animate){ done(); return; }
+        // Hold a beat so the struck shard is seen, then leave on the m's angle.
+        setTimeout(function(){
+          var h=row.offsetHeight; row.style.setProperty('--run',(h/RISE).toFixed(1)+'px'); row.classList.add('st-leave');
+          row.animate([{height:h+'px'},{height:'0px',paddingTop:'0px',paddingBottom:'0px'}],
+            {duration:280,delay:220,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'}).onfinish=done;
+        },350);
+      }
+
+      // --- What earned: best posts by recorded revenue ---------------------------
+      async function loadEarned(){
+        var box=document.getElementById('earnedList'), foot=document.getElementById('earnedFoot');
+        try{
+          var r=await fetch('/api/metrics/by-post'); if(!r.ok) throw new Error('metrics');
+          var rows=((await r.json()).posts)||[], rev=0, spend=0;
+          rows.forEach(function(x){ var v=Number(x.revenue_cents)||0; earnedBy[x.post_id]=v; rev+=v; spend+=Number(x.spend_cents)||0; });
+          var top=rows.filter(function(x){ return (Number(x.revenue_cents)||0)>0; }).slice(0,5);
+          if(!top.length){ box.innerHTML='<li class="st-empty">Record results on published posts and what each one earned shows here, best first.</li>'; foot.hidden=true; renderWeek(); return; }
+          var max=Number(top[0].revenue_cents)||1;
+          box.innerHTML=top.map(function(x,i){
+            var bits=[plat(x.platform)];
+            if((Number(x.spend_cents)||0)>0) bits.push(money(x.spend_cents)+' spent');
+            var roi=(x.roi_pct==null||!isFinite(Number(x.roi_pct)))?'':' · ROI <b>'+Math.round(Number(x.roi_pct)).toLocaleString('en-US')+'%</b>';
+            var w=Math.max(6,Math.round((Number(x.revenue_cents)||0)/max*100));
+            return '<li><a class="st-led" href="#post-'+esc(x.post_id)+'">'
+              +'<div class="st-led-t"><p'+(isAr(x.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(x.snippet||'Untitled post')+'</p><span class="num">'+esc(money(x.revenue_cents))+'</span></div>'
+              +'<div class="st-led-m">'+esc(bits.join(' · '))+roi+'</div>'
+              +'<i class="st-bar'+(i===0?' top':'')+'" style="width:'+w+'%;animation-delay:'+(i*60)+'ms"></i></a></li>';
+          }).join('');
+          var roiAll=spend>0?Math.round((rev-spend)/spend*100):null;
+          foot.innerHTML='<span>'+rows.length+(rows.length===1?' post':' posts')+(roiAll==null?'':' · ROI <b>'+roiAll.toLocaleString('en-US')+'%</b>')+'</span>'
+            +'<span><b>'+esc(money(rev))+'</b> earned in all</span>';
+          foot.hidden=false;
+        }catch(e){ box.innerHTML='<li class="st-empty">Could not load earnings. Refresh to try again.</li>'; foot.hidden=true; }
+        renderWeek();
+      }
+
+      // --- Ideas: the starter calendar of the latest strategy report -------------
+      // Only ideas the account's own strategy produced; with none, it says where
+      // they come from rather than inventing any.
+      async function loadIdeas(){
+        var box=document.getElementById('ideasList');
+        var none='<p class="st-idea-none">Run a content strategy in Research and its starter ideas land here, one click from a draft.</p><a class="btn btn-sm" href="/research">Open Research</a>';
+        try{
+          var r=await fetch('/api/research'); if(!r.ok) throw new Error('research');
+          var s=(((await r.json()).reports)||[]).filter(function(x){ return x.kind==='strategy'; })[0];
+          if(!s){ box.innerHTML=none; return; }
+          var r2=await fetch('/api/research/'+encodeURIComponent(s.id)); if(!r2.ok) throw new Error('report');
+          var c=(await r2.json()).content||{};
+          var ideas=(c.starter_calendar||[]).filter(function(x){ return x&&x.idea; }).slice(0,3);
+          if(!ideas.length){ box.innerHTML=none; return; }
+          box.innerHTML=ideas.map(function(x){
+            var pl=String(x.platform||'').toLowerCase(); var sub=[x.pillar,pl?(plat(pl)+(LIVE.indexOf(pl)<0?' (draft only)':'')):''].filter(Boolean).join(' · ');
+            return '<div class="st-idea"><svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg><p>'+esc(x.idea)+'</p>'
+              +(sub?'<small>'+esc(sub)+'</small>':'')
+              +'<button type="button" data-idea="'+esc(x.goal||x.idea)+'" data-platform="'+esc(String(x.platform||'').toLowerCase())+'">Draft it</button></div>';
+          }).join('');
+        }catch(e){ box.innerHTML=none; }
+      }
+      function toComposer(goal,platform){
+        var g=document.querySelector('#genCard [name=goal]'), ps=document.querySelector('#genCard [name=platform]');
+        if(g&&goal) g.value=goal;
+        if(ps&&platform&&Array.prototype.some.call(ps.options,function(o){ return o.value===platform; })) ps.value=platform;
+        var gc=document.getElementById('genCard'); if(gc) gc.scrollIntoView({block:'center'}); if(g) g.focus();
+      }
+      document.getElementById('ideasList').addEventListener('click',function(ev){
+        var b=ev.target.closest('[data-idea]'); if(b) toComposer(b.getAttribute('data-idea'),b.getAttribute('data-platform'));
+      });
+
+      // --- This week, and the next post under the headline -----------------------
+      async function loadWeek(){
+        try{ var r=await fetch('/api/studio/calendar'); weekItems=r.ok?(((await r.json()).items)||[]):[]; }catch(e){ weekItems=[]; }
+        renderWeek(); renderNext();
+      }
+      window.loadStudioWeek=loadWeek;
+      function dayStart(d){ return new Date(d.getFullYear(),d.getMonth(),d.getDate()); }
+      function renderWeek(){
+        var box=document.getElementById('weekDays'); if(!box||!weekItems) return;
+        var today=dayStart(new Date()), start=new Date(today); start.setDate(today.getDate()-((today.getDay()+6)%7));
+        var total=0, html='';
+        for(var i=0;i<7;i++){
+          var d=new Date(start); d.setDate(start.getDate()+i);
+          var key=d.toDateString(), isToday=key===today.toDateString(), past=d<today;
+          var list=weekItems.filter(function(it){ return new Date(Number(it.when)).toDateString()===key; })
+            .sort(function(a,b){ return Number(a.when)-Number(b.when); });
+          total+=list.length;
+          var chips=list.map(function(it){
+            var t=new Date(Number(it.when)).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+            var e=earnedBy[it.id]||0, retry=it.status==='scheduled'&&Number(it.publish_attempts)>0;
+            var right=(it.status==='published'&&e>0)?'<span class="p earned">'+esc(money(e))+'</span>':'<span class="p">'+esc(abbr(it.platform))+'</span>';
+            if(retry) right='<span class="p retry">Retrying</span>';
+            return '<a class="st-wk'+(past?' past':'')+(retry?' retry':'')+'" href="#post-'+esc(it.id)+'" title="'+esc(plat(it.platform)+': '+(it.snippet||''))+'">'
+              +pmSteps(it.status,true)+'<span class="t">'+esc(t)+'</span>'+right+'</a>';
+          }).join('');
+          if(!list.length&&!past) chips='<button type="button" class="st-fill" data-fill>Fill the gap</button>';
+          html+='<div class="st-day'+(isToday?' today':'')+'"><div class="st-dh">'
+            +(isToday?'<svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg>':'')
+            +'<b>'+d.getDate()+'</b>'+(isToday?'Today':d.toLocaleDateString('en-US',{weekday:'short'}))+'</div>'+chips+'</div>';
+        }
+        box.innerHTML=html;
+        var wc=document.getElementById('weekCount'); if(wc) wc.textContent=total+(total===1?' post':' posts');
+      }
+      function renderNext(){
+        var el=document.getElementById('nextPost'), tx=document.getElementById('nextPostText'); if(!el||!tx||!weekItems) return;
+        var now=Date.now(), up=weekItems.filter(function(it){ return it.status==='scheduled'&&Number(it.when)>now&&!(Number(it.publish_attempts)>0); })
+          .sort(function(a,b){ return Number(a.when)-Number(b.when); })[0];
+        if(!up){ el.hidden=true; return; }
+        var mins=Math.max(1,Math.round((Number(up.when)-now)/60000)), h=Math.floor(mins/60), m=mins%60;
+        var inTxt=h>=48?Math.round(h/24)+' days':(h?h+'h '+m+'m':m+'m');
+        tx.innerHTML='Next post goes out in <b>'+esc(inTxt)+'</b> on '+esc(plat(up.platform));
+        el.hidden=false;
+      }
+      document.getElementById('weekDays').addEventListener('click',function(ev){
+        if(ev.target.closest('[data-fill]')) toComposer('','');
+      });
+
+      // --- Output language: the brand's own setting, shown in the composer --------
+      function showLang(l){ var g=document.getElementById('genLang'); if(g) g.textContent=LANG[l]||l||'English'; }
+      async function loadLang(){
+        try{ var r=await fetch('/api/brand'); if(!r.ok) return; var b=(await r.json()).brand; showLang((b&&b.language)||'en'); }catch(e){}
+      }
+      document.getElementById('genLangBtn').addEventListener('click',function(){
+        var s=document.getElementById('brandLanguage'); if(s){ s.scrollIntoView({block:'center'}); if(!s.disabled) s.focus(); }
+      });
+      // Re-read after the Brand panel's own save, so the label shows what was stored.
+      var bl=document.getElementById('brandLanguage'); if(bl) bl.addEventListener('change',function(){ setTimeout(loadLang,800); });
+
+      var goal=document.querySelector('#genCard [name=goal]');
+      if(goal) goal.addEventListener('keydown',function(ev){
+        if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ ev.preventDefault(); var f=goal.form; if(f&&f.requestSubmit) f.requestSubmit(); }
+      });
+      loadNeeds(); loadEarned(); loadWeek(); loadIdeas(); loadLang();
+    })();
+  ` }} />
 </Layout>;
 export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
   <style dangerouslySetInnerHTML={{ __html: `
@@ -1779,7 +2145,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         </div>
       </div>
     </section>
-    <Panel title="Revenue vs spend over time" sub={"Every day in the last 30, money in against money out. The gold line is revenue; the dotted line is spend. Widening gold is widening profit \u2014 and it is drawn only from what you recorded."}><div id="trendBox" class="pm-spark"><Skeleton rows={2} /></div></Panel>
+    <Panel title="Revenue vs spend over time" sub={"Every day in the last 30, money in against money out. The solid line is revenue; the dotted line is spend. A widening gap is widening profit \u2014 and it is drawn only from what you recorded."}><div id="trendBox" class="pm-spark"><Skeleton rows={2} /></div></Panel>
     <Panel title="Per-post performance" sub={"Which posts actually made money. Sorted by revenue \u2014 the best is marked, and anything that lost money is called out."}>
       <div class="pm-scroll">
         <table class="pm-tbl">
@@ -4206,6 +4572,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
       function blockedTitle(reason){
         if(reason==='self_approval') return 'You submitted this post \u2014 someone else must approve it';
         if(reason==='already_approved') return 'You have already approved this \u2014 it needs a different approver';
+        if(reason==='role') return 'Approving needs the approver role';
         return 'You cannot approve this post';
       }
       // The disabled attribute + its explanation, as one attribute string. A function

@@ -19,6 +19,13 @@ colors:
   hairline-soft: "#EDEFF2"
   navy: "#081226"
   navy-2: "#12203D"
+  navy-line: "#1B2741"
+  navy-hover: "#1A2C52"
+  shard-on-navy: "#4C9BFF"
+  on-navy-2: "#9DA9C4"
+  on-navy-3: "#C9D1E4"
+  cobalt-edge: "#CFE0F6"
+  ink-quiet: "#767E8C"
   ok: "#0A7C4A"
   warn: "#B45F06"
   bad: "#C8102E"
@@ -51,6 +58,7 @@ typography:
     fontWeight: 400
     lineHeight: 1.6
 rounded:
+  sm: "8px"
   control: "10px"
   inner: "10px"
   panel: "14px"
