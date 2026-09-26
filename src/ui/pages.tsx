@@ -2516,29 +2516,48 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
 </Layout>;
 export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/calendar" />}>
   <style dangerouslySetInnerHTML={{ __html: `
-      .legend-dot{display:inline-block;width:10px;height:10px;border-radius:4px}
       .cal-legend{display:flex;gap:16px;align-items:center;font-size:12.5px;color:var(--ink-3);flex-wrap:wrap}
-      .cal-legend span span{margin-right:6px}
-      .cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:8px}
-      .cal-dow div{font-size:10.5px;font-weight:640;color:var(--ink-3);text-transform:uppercase;
-        letter-spacing:.075em;text-align:center}
-      .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
-      .cal-cell{background:var(--glass-2);border-radius:var(--r-inner);padding:8px;min-height:98px;
-        display:flex;flex-direction:column;gap:5px;box-shadow:inset 0 0 0 1px var(--hairline-2)}
+      .cal-legend span{display:inline-flex;align-items:center;gap:6px}
+      .cal-dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none;background:var(--accent)}
+      .published .cal-dot,.cal-dot.published{background:var(--ink)}
+      .failed .cal-dot,.cal-dot.failed{background:var(--bad)}
+      .cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
+      .cal-dow div{font-size:12.5px;font-weight:600;color:var(--ink-3);padding-left:8px}
+      .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+      .cal-cell{background:var(--glass-1);border-radius:var(--r-inner);padding:7px;min-height:104px;min-width:0;
+        display:flex;flex-direction:column;gap:4px;box-shadow:inset 0 0 0 1px var(--hairline-2)}
       .cal-cell.blank{background:transparent;box-shadow:none}
-      .cal-cell.today{box-shadow:inset 0 0 0 2px var(--accent)}
-      .cal-daynum{font-size:11px;font-weight:640;color:var(--ink-3);font-variant-numeric:tabular-nums}
-      .cal-chip{border-radius:var(--r-chip);padding:4px 7px;font-size:11px;line-height:1.25;color:#fff;
-        overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
-      .cal-chip .cp{font-weight:660;text-transform:capitalize}
-      .cal-chip.scheduled{background:#E0A03C}
-      .cal-chip.published{background:#2E9E5B}
-      .cal-chip.failed{background:#C05A2A}
-      .cal-chip.retrying{outline:2px dashed #C05A2A;outline-offset:-2px}
-      .cal-chip-link{text-decoration:none;display:block}
+      .cal-cell.past .cal-daynum{color:#767E8C;font-weight:600}
+      .cal-cell.today{background:var(--accent-wash);box-shadow:inset 0 0 0 1.5px var(--accent)}
+      .cal-daynum{font-size:12.5px;font-weight:700;color:var(--ink-3);font-variant-numeric:tabular-nums;padding:1px 2px}
+      .cal-daynum b{display:none;font-weight:600}
+      .cal-cell.today .cal-daynum{color:var(--accent-ink)}
+      .cal-chip{display:block;min-width:0;border-radius:7px;padding:5px 7px;background:var(--glass-2);
+        text-decoration:none;color:var(--ink)}
+      a.cal-chip:hover{background:var(--hover-bg)}
+      .cal-chip .top{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650;line-height:1.2}
+      .cal-chip .top .t{margin-left:auto;font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
+      .cal-chip .s{display:block;margin-top:2px;font-size:11.5px;line-height:1.3;color:var(--ink-3);
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .cal-chip.failed{background:var(--bad-wash)}
+      .cal-chip.failed .s{color:var(--bad)}
+      .cal-more{font:inherit;font-size:12px;font-weight:600;color:var(--accent-ink);background:none;border:0;
+        padding:2px;text-align:left;cursor:pointer}
+      .cal-cell:not(.open) .cal-chip:nth-of-type(n+4){display:none}
       .cal-month{margin:0;min-width:186px;text-align:center;font-variant-numeric:tabular-nums}
+      /* Phones: a seven-column month cannot hold a post. Show the days that have
+         posts as a list, in date order, and drop the rest. */
+      @media (max-width:640px){
+        .cal-dow{display:none}
+        .cal-grid{grid-template-columns:1fr}
+        .cal-cell.blank,.cal-cell.none{display:none}
+        .cal-cell{min-height:0}
+        .cal-daynum b{display:inline}
+        .cal-cell:not(.open) .cal-chip:nth-of-type(n+4){display:block}
+        .cal-more{display:none}
+      }
     ` }} />
-  <PageHead eyebrow="Calendar" title="What goes out, and when" lede="Every scheduled and published post on one month grid. A post the publisher gave up on is marked, and links straight to the fix." />
+  <PageHead title={<><span id="calLine">What goes out, and when</span><span class="quiet" id="calQuiet" hidden /></>} lede="Every scheduled and published post on one month grid. A post the publisher gave up on is marked in red and opens its fix in Studio." />
   <section class="pm-panel">
     <div class="pm-hd" style="align-items:center">
       <div class="pm-row" style="gap:8px">
@@ -2547,18 +2566,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         <button type="button" class="btn btn-sm" id="nextMonth" aria-label="Next month">{"\u203A"}</button>
       </div>
       <div class="cal-legend">
-        <span>
-          <span class="legend-dot" style="background:#E0A03C" />
-          {"scheduled"}
-        </span>
-        <span>
-          <span class="legend-dot" style="background:#2E9E5B" />
-          {"published"}
-        </span>
-        <span>
-          <span class="legend-dot" style="background:#C05A2A" />
-          {"failed"}
-        </span>
+        <span><i class="cal-dot" />{"Scheduled"}</span>
+        <span><i class="cal-dot published" />{"Live"}</span>
+        <span><i class="cal-dot failed" />{"Failed"}</span>
       </div>
     </div>
     <div class="cal-dow">
@@ -2580,45 +2590,31 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       // esc() is the shared FULL escaper (& < > " ') from the design module, injected
       // once in <head>. It has to be the full one here: \`it.snippet\` goes into a
       // title="" ATTRIBUTE below, and in an attribute it is a bare QUOTE, not a tag,
-      // that breaks out. A body of \`" onmouseover="alert(1)\` rendered as
-      // <div ... title="" onmouseover="alert(1)"> \u2014 a real handler on a real element.
-      // Post bodies are user-written AND model-generated, so quotes are the norm.
+      // that breaks out. Post bodies are user-written AND model-generated, so quotes
+      // are the norm.
       //
-      // Escaping ' is safe here because nothing on this page splices esc() output into
-      // an inline onclick/JS string (the two handlers are assigned in JS, not written
-      // into markup), which is the condition every page now satisfies.
-      // One chip. Extracted from render()'s map so its behaviour can be asserted directly.
-      //
-      // A post the publisher GAVE UP on keeps its scheduled_at, so the endpoint still
-      // returns it and it still lands on this grid \u2014 and it used to paint as a healthy
-      // amber "scheduled" chip. That is the same invisibility that let the original
-      // publish outage run, just on a different surface, so \`failed\` gets its own colour,
-      // its own marker, and a way to the fix.
-      //
-      // The chip is 11px: it says WHICH state, not WHY. The error text, the attempt
-      // budget and the Retry button all live on the studio row, which is why a failed
-      // chip is a link to it rather than an attempt to explain itself here.
+      // A post the publisher GAVE UP on keeps its scheduled_at, so it still lands on
+      // this grid. It used to look like a healthy scheduled post \u2014 the same
+      // invisibility that let the original publish outage run \u2014 so \`failed\` gets
+      // red and a link to the Studio row, where the error and Retry live.
       function chipHtml(it){
         var st = it.status==='published' ? 'published'
                : (it.status==='failed' ? 'failed' : 'scheduled');
         var n = Number(it.publish_attempts)||0;
-        // Still \`scheduled\`, but it has already failed at least once \u2014 mid-backoff.
-        // Without a marker it is indistinguishable from a post publishing normally,
-        // which is exactly the confusion that made the original bug invisible. A failed
-        // post never gets this: it has stopped trying.
+        // Still \`scheduled\`, but it has already failed at least once: mid-backoff.
+        // Said in words, not a glyph, so it cannot pass for a post publishing normally.
         var retrying = st==='scheduled' && n>0;
-        var mark = st==='failed' ? '\u26A0 ' : (retrying ? '\u21BB ' : '');
-        var title = st==='failed'
-          ? 'Publishing failed \u2014 open in Studio to see why and retry: '+it.snippet
-          : (retrying
-              ? 'Retrying \u2014 '+n+(n===1?' attempt has':' attempts have')+' failed so far: '+it.snippet
-              : it.snippet);
-        var chip = '<div class="cal-chip '+st+(retrying?' retrying':'')+'" title="'+esc(title)+'">'
-          +'<span class="cp">'+mark+esc(it.platform)+'</span> '+esc(it.snippet)+'</div>';
+        var t = new Date(it.when).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+        var sub = st==='failed' ? 'Failed. Open to retry'
+                : (retrying ? 'Retrying, '+n+(n===1?' attempt':' attempts')+' failed' : it.snippet);
+        var inner = '<span class="top"><i class="cal-dot"></i>'+esc(pmPlat(it.platform))+'<span class="t">'+esc(t)+'</span></span>'
+          +'<span class="s">'+esc(sub)+'</span>';
+        var cls = 'cal-chip '+st+(retrying?' retrying':'');
         return st==='failed'
-          ? '<a class="cal-chip-link" href="/app#post-'+esc(it.id)+'">'+chip+'</a>'
-          : chip;
+          ? '<a class="'+cls+'" href="/app#post-'+esc(it.id)+'" title="'+esc('Publishing failed. Open in Studio to see why and retry: '+it.snippet)+'">'+inner+'</a>'
+          : '<div class="'+cls+'" title="'+esc(it.snippet)+'">'+inner+'</div>';
       }
+      var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
       var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
       var view=new Date(); view.setDate(1);
       var itemsByDay={};
@@ -2637,9 +2633,11 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
           var dayItems=itemsByDay[key]||[];
           monthCount+=dayItems.length;
           var isToday=(today.getFullYear()===y&&today.getMonth()===m&&today.getDate()===d);
-          html+='<div class="cal-cell'+(isToday?' today':'')+'">'
-            +'<span class="cal-daynum">'+d+'</span>'
-            +dayItems.map(chipHtml).join('')
+          var isPast=new Date(y,m,d+1)<=today;
+          var extra=dayItems.length>3 ? '<button type="button" class="cal-more">'+(dayItems.length-3)+' more</button>' : '';
+          html+='<div class="cal-cell'+(isToday?' today':'')+(isPast&&!isToday?' past':'')+(dayItems.length?'':' none')+'">'
+            +'<span class="cal-daynum"><b>'+DOW[new Date(y,m,d).getDay()]+' </b>'+d+'</span>'
+            +dayItems.map(chipHtml).join('')+extra
             +'</div>';
         }
         grid.innerHTML=html;
@@ -2651,14 +2649,31 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
           if(!r.ok) return;
           var data=await r.json();
           itemsByDay={};
+          var now=Date.now(), week=now+7*864e5, month=new Date().getMonth(), year=new Date().getFullYear();
+          var soon=0, out=0;
           (data.items||[]).forEach(function(it){
             if(it.when==null) return;
-            var key=new Date(it.when).toDateString();
+            var w=new Date(it.when), key=w.toDateString();
             (itemsByDay[key]=itemsByDay[key]||[]).push(it);
+            if(it.status==='published'){ if(w.getMonth()===month&&w.getFullYear()===year) out++; }
+            else if(it.status!=='failed'&&it.when>=now&&it.when<week) soon++;
           });
+          Object.keys(itemsByDay).forEach(function(k){ itemsByDay[k].sort(function(a,b){ return a.when-b.when; }); });
+          // The headline says what the grid means: what is about to go out, then what did.
+          document.getElementById('calLine').textContent = soon
+            ? soon+(soon===1?' post goes':' posts go')+' out in the next 7 days.'
+            : 'Nothing goes out in the next 7 days.';
+          var q=document.getElementById('calQuiet');
+          q.textContent=out+(out===1?' post':' posts')+' went live in '+MONTHS[month]+'.';
+          q.hidden=false;
         }catch(e){}
         render();
       }
+      document.getElementById('calGrid').addEventListener('click',function(e){
+        var b=e.target.closest('.cal-more'); if(!b) return;
+        var c=b.closest('.cal-cell'); var open=c.classList.toggle('open');
+        b.textContent=open?'Show less':(c.querySelectorAll('.cal-chip').length-3)+' more';
+      });
       document.getElementById('prevMonth').onclick=function(){ view.setMonth(view.getMonth()-1); render(); };
       document.getElementById('nextMonth').onclick=function(){ view.setMonth(view.getMonth()+1); render(); };
       render(); loadItems();
