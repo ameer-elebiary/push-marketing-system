@@ -1528,7 +1528,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // listener \u2014 but a textarea keeps its own scrollbar and its drag handle, so
           // the toggle moves its HEIGHT rather than masking the overflow away.
           +'<div class="pm-clamp">'
-            +'<textarea dir="auto" data-clamp-body id="b_'+esc(p.id)+'" data-platform="'+esc(p.platform)+'" data-has-image="'+(p.image_key?'1':'')+'">'+esc(p.body)+'</textarea>'
+            +'<textarea dir="auto" data-clamp-body id="b_'+esc(p.id)+'" data-platform="'+esc(p.platform)+'" data-has-image="'+(p.image_key?'1':'')+'"'+(p.status==='published'?' readonly title="Live posts can\\'t be edited. Duplicate it to change the words."':'')+'>'+esc(p.body)+'</textarea>'
             +clampToggle('b_'+p.id,'Expand the editor','Collapse the editor')
           +'</div>'
           // The count the PLATFORM uses, next to the box where the copy is

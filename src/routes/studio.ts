@@ -566,6 +566,10 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
     const verdict = evaluateCast({ policy, post: existing, actorUserId: userId, casts, decision: "approved" });
     if (!verdict.allowed) return c.json({ error: verdict.message, reason: verdict.reason }, 403);
   }
+  // A Live post is already out on the channel; changing its text here would make
+  // the record disagree with what people saw. Duplicate it to post new words.
+  if (typeof body === "string" && body !== existing.body && existing.status === "published")
+    return c.json({ error: "this post is live; duplicate it to change the words" }, 409);
   if (typeof body === "string" && body !== existing.body) {
     await recordCorrection(c.env.DB, accountId, existing.brand_id, id, existing.body, body);
     await updateBody(c.env.DB, accountId, id, body);
