@@ -4324,10 +4324,11 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
     ` }} />
 </Layout>;
 export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/campaigns" />}>
-  <PageHead eyebrow="Campaigns" title="Money, grouped" lede={"Group posts into a campaign and watch its budget, goal and ROI in one place \u2014 including any budget change still waiting for sign-off."} />
+  <PageHead title={<><span id="cpLine">Money, grouped by campaign</span><span class="quiet" id="cpQuiet" hidden /></>} lede={"Group posts into a campaign and see its budget, goal and return in one place, including any budget change still waiting for sign-off."} />
   <div class="pm-stack">
-    <Panel title="New campaign" sub="Group posts into a campaign and track its budget, goal and ROI in one place.">
-      <form onsubmit="return createCampaign(this)">
+    <Panel title="Your campaigns" actions={<button type="button" class="btn btn-sm btn-accent" id="newCampBtn" aria-expanded="false" aria-controls="newCamp">New campaign</button>}>
+      <div id="newCamp" class="cmp-new" hidden>
+        <form onsubmit="return createCampaign(this)">
         <div class="pm-row" style="align-items:flex-end;gap:10px">
           <div style="flex:2;min-width:200px">
             <label>Name</label>
@@ -4351,14 +4352,16 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
             <label>Ends</label>
             <input name="ends" type="date" style="margin:2px 0" />
           </div>
-          <button type="submit" class="btn btn-solid" id="createBtn">Create campaign</button>
+          <button type="submit" class="btn btn-accent" id="createBtn">Create campaign</button>
         </div>
       </form>
+      </div>
+      <div id="campList"><Skeleton rows={3} /></div>
     </Panel>
-    <Panel title="Your campaigns"><div id="campList"><Skeleton rows={3} /></div></Panel>
     <Panel id="detailCard" style="display:none">
       <div class="pm-hd" style="align-items:center">
         <h2 id="d_name" style="flex:1;min-width:180px">{"\u2014"}</h2>
+        <button type="button" class="btn btn-sm btn-danger" id="d_del">Delete campaign</button>
         <button type="button" class="btn btn-sm btn-quiet" onclick="closeDetail()">Close</button>
       </div>
       <p id="d_meta" class="pm-meta" style="margin:0 0 14px" />
@@ -4383,8 +4386,9 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
       .cmp-name{font-weight:640;font-size:16px;letter-spacing:-.018em}
       .cmp-sub{font-size:12px;color:var(--ink-3);margin-top:3px}
       .cmp-stats{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
-      .cmp-stat small{display:block;font-size:10.5px;color:var(--ink-3);text-transform:uppercase;
-        letter-spacing:.075em;font-weight:640}
+      .cmp-stat small{display:block;font-size:12.5px;color:var(--ink-3);font-weight:600}
+      .cmp-new{padding:4px 0 18px;margin-bottom:4px;border-bottom:1px solid var(--hairline-2)}
+      .cmp-pending{font-size:12.5px;color:var(--warn);font-weight:600;margin-top:6px}
       .cmp-stat strong{font-size:16px;font-variant-numeric:tabular-nums}
       .cmp-stat strong.loss{color:var(--bad)}
       /* Budget bar. Rounded ends, never a capsule \u2014 the house rule is no circles. */
@@ -4398,7 +4402,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
   <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper. Campaign names land in a quoted ATTRIBUTE
       // (the budget bar's title) as well as in text, where '<'-only is not escaping.
-      var money=c=>'$'+((Number(c)||0)/100).toFixed(2);
+      var money=c=>pmMoney(c);
       var toCents=v=>{var n=Number(v);return Number.isFinite(n)?Math.max(0,Math.round(n*100)):0;};
       var toMs=v=>{if(!v)return null;var t=Date.parse(v);return Number.isFinite(t)?t:null;};
       var openId=null;
@@ -4414,7 +4418,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
           var jd=await r.json();
           if(!r.ok){ alert(jd.error||'Could not create'); return false; }
           if(jd.budget_pending) alert('Campaign created. The budget you entered needs approval before it takes effect \u2014 it is waiting in the review queue.');
-          f.reset(); await loadCampaigns();
+          f.reset(); toggleNew(false); await loadCampaigns();
         } finally { btn.disabled=false; btn.textContent=label; }
         return false;
       }
@@ -4424,8 +4428,9 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
       // edit looks like it silently failed.
       function pendingBudgetHtml(cp){
         if(cp.budget_status!=='pending_review'||cp.pending_budget_cents==null) return '';
-        return '<div style="font-size:12px;color:var(--accent-ink);font-weight:600;margin-top:6px">'
-          +esc('\u23F3 '+money(cp.pending_budget_cents)+' awaiting approval \u2014 the budget is still '+money(cp.budget_cents))
+        // Amber: this is waiting on a person.
+        return '<div class="cmp-pending">'
+          +esc(money(cp.pending_budget_cents)+' waiting for approval. The budget is still '+money(cp.budget_cents)+'.')
           +'</div>';
       }
       function budgetBar(roi){
@@ -4441,10 +4446,11 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
         var r=await fetch('/api/campaigns'); if(!r.ok){ document.getElementById('campList').innerHTML='<p style="color:var(--accent-ink)">Could not load.</p>'; return; }
         var d=await r.json();
         var list=d.campaigns||[];
-        if(!list.length){ document.getElementById('campList').innerHTML='<div class="pm-empty"><strong>No campaigns yet</strong>Create your first one above.</div>'; return; }
+        summarise(list);
+        if(!list.length){ document.getElementById('campList').innerHTML='<div class="pm-empty"><strong>No campaigns yet</strong>Group a launch or a season, give it a budget, and its return shows here.</div>'; toggleNew(true); return; }
         document.getElementById('campList').innerHTML=list.map(function(cp){
           var roi=cp.roi;
-          var roiTxt=roi.roi_pct==null?'\u2014':roi.roi_pct.toFixed(0)+'%';
+          var roiTxt=roi.roi_pct==null?'\u2014':Math.round(roi.roi_pct).toLocaleString('en-US')+'%';
           var roiCls=(roi.profit_cents<0)?' loss':'';
           return '<div class="cmp-card">'
             +'<div style="flex:1;min-width:200px"><div class="cmp-name">'+esc(cp.name)+'</div>'
@@ -4456,7 +4462,6 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
               +'<div class="cmp-stat"><small>Spend</small><strong>'+money(roi.spend_cents)+'</strong></div>'
               +'<div class="cmp-stat"><small>ROI</small><strong class="'+(roiCls.trim())+'">'+roiTxt+'</strong></div>'
               +'<button type="button" class="btn btn-sm" data-cmp-act="open" data-cmp-id="'+esc(cp.id)+'">View</button>'
-              +'<button type="button" class="btn btn-sm btn-danger" data-cmp-act="del" data-cmp-id="'+esc(cp.id)+'">Delete</button>'
             +'</div></div>';
         }).join('');
         if(openId) openDetail(openId);
@@ -4472,6 +4477,30 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
         if(b) unassignPost(b.dataset.unassignId);
       });
 
+      function toggleNew(open){
+        var box=document.getElementById('newCamp'), btn=document.getElementById('newCampBtn');
+        if(open==null) open=box.hidden;
+        box.hidden=!open; btn.setAttribute('aria-expanded',String(open));
+        if(open){ var n=box.querySelector('input[name=name]'); if(n) n.focus(); }
+      }
+      document.getElementById('newCampBtn').addEventListener('click',function(){ toggleNew(); });
+      document.getElementById('d_del').addEventListener('click',function(){ if(openId) delCampaign(openId); });
+      // The headline says what the campaigns are doing, from the same numbers as the rows.
+      function summarise(list){
+        var line=document.getElementById('cpLine'), q=document.getElementById('cpQuiet');
+        if(!list.length){ line.textContent='Money, grouped by campaign'; q.hidden=true; return; }
+        var rev=0, spend=0, over=0;
+        list.forEach(function(cp){
+          rev+=Number(cp.roi.revenue_cents)||0; spend+=Number(cp.roi.spend_cents)||0;
+          if(cp.roi.budget_used_pct!=null&&cp.roi.budget_used_pct>100) over++;
+        });
+        line.textContent=rev ? 'Campaigns made '+money(rev)+'.' : 'Nothing earned by a campaign yet.';
+        var parts=[];
+        if(spend) parts.push('On '+money(spend)+' of spend');
+        if(over) parts.push(over+(over===1?' is':' are')+' over budget');
+        q.textContent=parts.length ? parts.join(', and ')+'.' : 'No spend recorded yet.';
+        q.hidden=false;
+      }
       async function delCampaign(id){
         if(!confirm('Delete this campaign? Its posts are kept and simply unassigned.')) return;
         var r=await fetch('/api/campaigns/'+id,{method:'DELETE'});
@@ -4495,16 +4524,14 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
         if(cp.starts_at) meta.push('From '+new Date(cp.starts_at).toLocaleDateString());
         if(cp.ends_at) meta.push('to '+new Date(cp.ends_at).toLocaleDateString());
         document.getElementById('d_meta').textContent=meta.join(' \xB7 ');
-        var roiTxt=roi.roi_pct==null?'\u2014':roi.roi_pct.toFixed(1)+'%';
-        var roasTxt=roi.roas==null?'\u2014':roi.roas.toFixed(2)+'x';
+        var roiTxt=roi.roi_pct==null?'\u2014':Math.round(roi.roi_pct).toLocaleString('en-US')+'%';
         document.getElementById('d_kpis').innerHTML=
            '<div class="pm-stat lead"><span class="k">ROI</span><strong class="v">'+roiTxt+'</strong></div>'
           +'<div class="pm-stat"><span class="k">Revenue</span><strong class="v">'+money(roi.revenue_cents)+'</strong></div>'
           +'<div class="pm-stat"><span class="k">Spend</span><strong class="v">'+money(roi.spend_cents)+'</strong></div>'
           +'<div class="pm-stat"><span class="k">Profit</span><strong class="v"'+(roi.profit_cents<0?' style="color:var(--bad)"':'')+'>'+money(roi.profit_cents)+'</strong></div>'
-          +'<div class="pm-stat"><span class="k">ROAS</span><strong class="v">'+roasTxt+'</strong></div>'
           +'<div class="pm-stat"><span class="k">Posts</span><strong class="v">'+esc(String(roi.postCount))+'</strong></div>';
-        document.getElementById('d_budgetwrap').innerHTML='<label style="font-size:12px">Budget utilization</label>'+budgetBar(roi)+pendingBudgetHtml(cp);
+        document.getElementById('d_budgetwrap').innerHTML='<label style="font-size:12.5px">Budget used</label>'+budgetBar(roi)+pendingBudgetHtml(cp);
         // posts in campaign
         var posts=d.posts||[];
         // The body used to be chopped at 80 characters with nothing to say it had been
