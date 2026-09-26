@@ -82,7 +82,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGL
         .lp-cmp .row{display:grid;grid-template-columns:1.05fr 1fr 1fr;border-top:1px solid var(--hairline-2)}
         .lp-cmp .row:first-child{border-top:0}
         .lp-cmp .cell{padding:15px 20px;font-size:14.5px;color:var(--ink-2)}
-        .lp-cmp .head{font-size:10.5px;font-weight:640;letter-spacing:.075em;text-transform:uppercase;color:var(--ink-3)}
+        .lp-cmp .head{font-size:12.5px;font-weight:600;color:var(--ink-3)}
         .lp-cmp .lbl{font-weight:600;color:var(--ink)}
         .lp-cmp .ps{background:var(--accent-wash);color:var(--ink);font-weight:560}
         .lp-cmp .head.ps{color:var(--accent-ink)}
@@ -124,7 +124,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGL
           <p class="lp-kick">Set up each brand once. Manage every brand from one login.</p>
         </div>
         <div class="lp-visual" aria-hidden="true">
-          <span class="pm-eyebrow" style="margin-bottom:4px">Live ROI</span>
+          <span class="pm-eyebrow" style="margin-bottom:4px">Example</span>
           <h3>Return on this month's spend</h3>
           <div class="lp-bars">
             <i style="height:38%" />
@@ -135,7 +135,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGL
             <i style="height:64%" />
           </div>
           <div class="pm-inset">
-            <div class="pm-meta" style="margin-bottom:8px">EXAMPLE CAMPAIGN</div>
+            <div class="pm-meta" style="margin-bottom:8px">Example campaign</div>
             <div class="lp-flow">
               {"Spent $40 "}
               <span class="arw">{"\u2192"}</span>
@@ -239,7 +239,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGL
           </p>
         </div>
         <div style="min-width:250px;background:rgba(255,255,255,.06);border-radius:var(--r-inner);padding:20px 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)">
-          <div class="pm-meta" style="margin-bottom:8px;color:#8F9CB3">EXAMPLE CAMPAIGN</div>
+          <div class="pm-meta" style="margin-bottom:8px;color:#8F9CB3">Example campaign</div>
           <div class="lp-flow" style="color:#fff">
             {"Spent $40 "}
             <span class="arw" style="color:var(--accent)">{"\u2192"}</span>
@@ -389,11 +389,10 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
         .lp-plan.pop{border-top:2px solid var(--accent);
             box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-2)}
         .lp-plan .pop-tag{position:absolute;top:14px;right:16px;background:var(--accent);color:var(--accent-on);
-            font-weight:620;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+            font-weight:620;font-size:12px;
             padding:4px 9px;border-radius:var(--r-chip);white-space:nowrap;
             box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
-        .lp-plan .pname{font-size:13px;font-weight:640;color:var(--ink-3);letter-spacing:.06em;
-            text-transform:uppercase;margin:0}
+        .lp-plan .pname{font-size:14px;font-weight:650;color:var(--ink-3);margin:0}
         .lp-plan .pprice{font-size:clamp(30px,3.4vw,38px);font-weight:700;letter-spacing:-.035em;
             margin:12px 0 22px;line-height:1;font-variant-numeric:tabular-nums}
         .lp-plan ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px;flex:1}
