@@ -3927,93 +3927,82 @@ export var Reset = () => <Layout title={`Set a new password \u2014 ${PRODUCT_NAM
     ` }} />
 </Layout>;
 export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/research" />}>
-  <PageHead eyebrow="Research" title="Know before you write" lede={"Market reports, competitor teardowns, personas, benchmarks and a content strategy \u2014 every one grounded in a real source or in your own numbers."}>
-    <SecNav items={[
-        { href: "#r-market", label: "The market" },
-        { href: "#r-buyer", label: "The buyer" },
-        { href: "#r-plan", label: "The plan" },
-        { href: "#r-library", label: "Saved reports" }
-      ]} />
-  </PageHead>
-  <Section id="r-market" title="Understand the market" sub="Where you are playing, who else is on the pitch, and how your own numbers compare. Every figure here is traced to a source you gave it.">
-    <div class="card">
-      <h2>Market Report</h2>
-      <p style="margin-top:0;color:var(--ink-3)">
-        {"Give it a topic plus your own source links, and it writes a cited market report. Every figure is pulled from a real source and cited \u2014 nothing is invented."}
-      </p>
-      <input id="mktTopic" placeholder={"Topic \u2014 e.g. Cooking sprays in Saudi Arabia"} style="width:100%;margin:0 0 8px" />
-      <textarea id="mktUrls" placeholder={"Source URLs \u2014 one per line (reports, articles, data pages)"} rows={4} style="width:100%;margin:0 0 8px" />
-      <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2);margin:0 0 8px">
-        <input type="checkbox" id="mktSearch" style="margin:0;width:auto" />
-        {" No links handy? Search the web instead"}
-      </label>
-      <button type="button" id="mktBtn" onclick="buildMarket()">Build market report</button>
-      <p id="mktNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
-      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">
-        {"Grounded & cited: every number links back to the source it came from. That's the credibility."}
-      </p>
-      <div id="marketReport" />
-    </div>
-    <div class="card">
-      <h2>Competitor Insights</h2>
-      <p style="margin-top:0;color:var(--ink-3)">Point it at a competitor's website. It reads the real page and produces a grounded teardown.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <input id="compUrl" placeholder="https://competitor.com" style="flex:1;min-width:220px;margin:0" />
-        <button type="button" id="compBtn" onclick="analyze()">Analyze competitor</button>
+  <style dangerouslySetInnerHTML={{ __html: `
+      .rs-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:18px}
+      .rs-tab{display:block;width:100%;min-height:0;font:inherit;text-align:left;background:var(--glass-2);border:0;border-radius:var(--r-inner);
+        padding:12px 13px;cursor:pointer;color:var(--ink);box-shadow:inset 0 0 0 1px transparent}
+      .rs-tab:hover{background:var(--hover-bg)}
+      .rs-tab b{display:block;font-size:14px;font-weight:700;letter-spacing:-.01em}
+      .rs-tab span{display:block;margin-top:3px;font-size:12.5px;line-height:1.35;color:var(--ink-3)}
+      .rs-tab[aria-selected="true"]{background:var(--accent-wash);box-shadow:inset 0 0 0 1.5px var(--accent)}
+      .rs-tab[aria-selected="true"] b{color:var(--accent-ink)}
+      .rs-tool h2{margin:0 0 4px}
+      .rs-tool > p.rs-what{margin:0 0 14px;color:var(--ink-3);max-width:62ch}
+      .rs-tool input:not([type=checkbox]),.rs-tool textarea{width:100%;margin:0 0 8px}
+      .rs-go{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px}
+      .rs-note{font-size:12.5px;color:var(--ink-3);margin:0}
+      .rs-fine{font-size:12.5px;color:var(--ink-3);margin:12px 0 0}
+      @media (max-width:900px){.rs-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    ` }} />
+  <PageHead title={<><span id="rsLine">Know before you write</span><span class="quiet" id="rsQuiet" hidden /></>} lede={"Market, competitors, benchmarks, buyers and a plan. Every figure comes from a source you gave it or from your own numbers."} />
+  <div class="pm-stack">
+    <section class="pm-panel">
+      <div class="rs-tabs" role="tablist" aria-label="Research tools">
+        <button type="button" class="rs-tab" role="tab" id="tab-market" data-tool="market" aria-controls="tool-market"><b>Market</b><span>Size, trends and segments, cited</span></button>
+        <button type="button" class="rs-tab" role="tab" id="tab-competitor" data-tool="competitor" aria-controls="tool-competitor"><b>Competitor</b><span>A teardown of their live site</span></button>
+        <button type="button" class="rs-tab" role="tab" id="tab-benchmark" data-tool="benchmark" aria-controls="tool-benchmark"><b>Benchmarks</b><span>Your numbers against the industry</span></button>
+        <button type="button" class="rs-tab" role="tab" id="tab-personas" data-tool="personas" aria-controls="tool-personas"><b>Buyers</b><span>Personas from your brand brain</span></button>
+        <button type="button" class="rs-tab" role="tab" id="tab-strategy" data-tool="strategy" aria-controls="tool-strategy"><b>Strategy</b><span>Pillars, cadence and a calendar</span></button>
       </div>
-      <p id="compNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
-      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">{"Analysis is based on the competitor's public website \u2014 grounded, not guessed."}</p>
-      <div id="compReport" />
-    </div>
-    <div class="card">
-      <h2>Benchmarks</h2>
-      <p style="margin-top:0;color:var(--ink-3)">Your REAL numbers (followers, ROI, ROAS, CTR from your own data) against industry norms.</p>
-      <input id="bmTopic" placeholder={"Industry / topic \u2014 e.g. Cooking sprays in Saudi Arabia"} style="width:100%;margin:0 0 8px" />
-      <textarea id="bmUrls" placeholder={"Industry source URLs \u2014 one per line (benchmark reports, articles with real figures)"} rows={3} style="width:100%;margin:0 0 8px" />
-      <button type="button" id="bmBtn" onclick="buildBenchmark()">Benchmark me</button>
-      <p id="bmNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
-      <p style="font-size:12px;color:var(--bad);margin:10px 0 0">
-        <strong>Add industry source URLs for grounded benchmarks;</strong>
-        {' without sources, "typical" values are rough estimates, clearly flagged.'}
-      </p>
-      <div id="benchmarkReport" />
-    </div>
-  </Section>
-  <Section id="r-buyer" title="Understand the buyer" sub="Who you are writing for. Built from this brand's own Brain rather than from a generic template.">
-    <div class="card">
-      <h2>Audience Personas</h2>
-      <p style="margin-top:0;color:var(--ink-3)">
-        {"Turns your brand's own Brain (audience, voice, offers) into 2-4 realistic buyer personas. Grounded in what you've told us about this brand \u2014 not generic guesses."}
-      </p>
-      <textarea id="perNotes" placeholder={"Optional notes \u2014 anything to steer the personas (e.g. focus on B2B caf\xE9 owners, or a new product line)"} rows={3} style="width:100%;margin:0 0 8px" />
-      <button type="button" id="perBtn" onclick="buildPersonas()">Generate personas</button>
-      <p id="perNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
-      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">{"Uses your active brand's Brain \u2014 set it up under Brand for sharper personas."}</p>
-      <div id="personasReport" />
-    </div>
-  </Section>
-  <Section id="r-plan" title="Turn it into a plan" sub="The strategist above the generator: everything above, resolved into pillars, cadence and a calendar you can generate straight from.">
-    <div class="card">
-      <h2>Content Strategy</h2>
-      <p style="margin-top:0;color:var(--ink-3)">
-        {"The strategist above the generator. Turns your brand's Brain and its top ROI performers into a plan \u2014 positioning, content pillars, cadence, angles, and a starter calendar you can generate from."}
-      </p>
-      <textarea id="stratNotes" placeholder={"Optional notes / goals \u2014 anything to steer the strategy (e.g. push weekend brunch, launch a new product line)"} rows={3} style="width:100%;margin:0 0 8px" />
-      <button type="button" id="stratBtn" onclick="buildStrategy()">Build my strategy</button>
-      <p id="stratNote" style="font-size:12px;color:var(--ink-3);margin:8px 0 0;min-height:1em" />
-      <p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">
-        {"Grounded in your active brand's Brain and its real ROI winners \u2014 every calendar idea feeds straight into the post generator."}
-      </p>
-      <div id="strategyReport" />
-    </div>
-  </Section>
-  <Section id="r-library" title="Saved reports" sub="Everything this account has already run. Open one, share it as a read-only link, or delete it.">
-    <div class="card">
-      <h2>Saved reports</h2>
-      <p style="margin-top:0;color:var(--ink-3)">Every teardown you've run.</p>
+      <div class="rs-tool" id="tool-market" role="tabpanel" aria-labelledby="tab-market" hidden>
+        <h2>Market report</h2>
+        <p class="rs-what">Give it a topic and the sources to read. Every figure in the report links to the page it came from.</p>
+        <input id="mktTopic" aria-label="Topic" placeholder={"Topic, e.g. cooking sprays in Saudi Arabia"} />
+        <textarea id="mktUrls" aria-label="Source URLs" placeholder={"Source URLs, one per line"} rows={4} />
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2);margin:0 0 10px">
+          <input type="checkbox" id="mktSearch" style="margin:0;width:auto" />
+          {" No links? Search the web instead"}
+        </label>
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="mktBtn" onclick="buildMarket()">Build market report</button><p id="mktNote" class="rs-note" /></div>
+        <div id="marketReport" />
+      </div>
+      <div class="rs-tool" id="tool-competitor" role="tabpanel" aria-labelledby="tab-competitor" hidden>
+        <h2>Competitor teardown</h2>
+        <p class="rs-what">Point it at a competitor's website. It reads the public page and says what they offer, where they are strong, and where you can win.</p>
+        <div class="rs-go">
+          <input id="compUrl" aria-label="Competitor URL" placeholder="https://competitor.com" style="flex:1;min-width:220px;margin:0" />
+          <button type="button" class="btn btn-accent" id="compBtn" onclick="analyze()">Read their site</button>
+        </div>
+        <p id="compNote" class="rs-note" style="margin-top:8px" />
+        <div id="compReport" />
+      </div>
+      <div class="rs-tool" id="tool-benchmark" role="tabpanel" aria-labelledby="tab-benchmark" hidden>
+        <h2>Benchmarks</h2>
+        <p class="rs-what">Your recorded numbers (followers, return, click rate) next to industry figures. Add sources to ground them; without sources, industry figures are marked as estimates.</p>
+        <input id="bmTopic" aria-label="Industry" placeholder={"Industry, e.g. specialty coffee in Riyadh"} />
+        <textarea id="bmUrls" aria-label="Industry source URLs" placeholder={"Industry source URLs, one per line"} rows={3} />
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="bmBtn" onclick="buildBenchmark()">Compare my numbers</button><p id="bmNote" class="rs-note" /></div>
+        <div id="benchmarkReport" />
+      </div>
+      <div class="rs-tool" id="tool-personas" role="tabpanel" aria-labelledby="tab-personas" hidden>
+        <h2>Buyer personas</h2>
+        <p class="rs-what">Two to four buyers, built from what this brand's brain knows about its audience, voice and offers.</p>
+        <textarea id="perNotes" aria-label="Notes" placeholder={"Optional: anything to steer them, e.g. focus on B2B caf\xE9 owners"} rows={3} />
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="perBtn" onclick="buildPersonas()">Build personas</button><p id="perNote" class="rs-note" /></div>
+        <div id="personasReport" />
+      </div>
+      <div class="rs-tool" id="tool-strategy" role="tabpanel" aria-labelledby="tab-strategy" hidden>
+        <h2>Content strategy</h2>
+        <p class="rs-what">Positioning, content pillars, cadence and a starter calendar, from the brand brain and the posts that earned the most. Each calendar idea opens in Studio.</p>
+        <textarea id="stratNotes" aria-label="Goals" placeholder={"Optional: goals to steer it, e.g. push weekend brunch"} rows={3} />
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="stratBtn" onclick="buildStrategy()">Build strategy</button><p id="stratNote" class="rs-note" /></div>
+        <div id="strategyReport" />
+      </div>
+    </section>
+    <Panel title="Saved reports" sub="Open one, share it as a read-only link, or delete it.">
       <div id="reportList"><Skeleton rows={3} /></div>
-    </div>
-  </Section>
+    </Panel>
+  </div>
   <script dangerouslySetInnerHTML={{ __html: `
       // THE ESCAPER TRAP, AND HOW IT WAS CLOSED \u2014 the same story as Settings.
       //
@@ -4023,6 +4012,26 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
       // into a real quote before the JS parser ever sees it. Every one of those is now
       // a data-* attribute read by a delegated listener, so this page can and does use
       // the shared FULL escaper (& < > " ') from the design module.
+      var TOOLS=['market','competitor','benchmark','personas','strategy'];
+      function showTool(t, focus){
+        if(TOOLS.indexOf(t)<0) t='market';
+        TOOLS.forEach(function(x){
+          document.getElementById('tool-'+x).hidden = x!==t;
+          var tab=document.getElementById('tab-'+x);
+          tab.setAttribute('aria-selected', String(x===t)); tab.tabIndex = x===t?0:-1;
+        });
+        if(focus) document.getElementById('tab-'+t).focus();
+        try{ history.replaceState(null,'','#'+t); }catch(e){}
+      }
+      document.querySelector('.rs-tabs').addEventListener('click',function(e){
+        var b=e.target.closest('.rs-tab'); if(b) showTool(b.dataset.tool);
+      });
+      document.querySelector('.rs-tabs').addEventListener('keydown',function(e){
+        if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft') return;
+        var cur=TOOLS.indexOf(document.activeElement&&document.activeElement.dataset.tool); if(cur<0) return;
+        e.preventDefault(); showTool(TOOLS[(cur+(e.key==='ArrowRight'?1:TOOLS.length-1))%TOOLS.length], true);
+      });
+      showTool((location.hash||'').slice(1));
       function list(title,items){
         if(!items||!items.length) return '';
         return '<div style="flex:1;min-width:200px"><h3 style="margin:0 0 7px;font-size:14px">'+esc(title)+'</h3>'
@@ -4060,7 +4069,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
           +'<h3 style="margin:0 0 4px;font-size:18px">'+esc(rep.topic||'Market report')+'</h3>'
           +(rep.overview?'<p style="margin:0 0 12px;color:var(--ink-2)">'+esc(rep.overview)+'</p>':'')
           +'<div style="background:var(--glass-2);border-radius:var(--r-inner);padding:12px 14px;margin:0 0 14px">'
-          +'<div style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3)">Size &amp; growth</div>'
+          +'<div style="font-size:12.5px;font-weight:600;color:var(--ink-3)">Size and growth</div>'
           +'<div style="font-size:16px;color:var(--ink);font-weight:600;margin-top:2px">'+esc(rep.size_and_growth||'not stated in sources')+'</div></div>'
           +'<div style="display:flex;gap:18px;flex-wrap:wrap">'
           +list('Trends',rep.trends)
@@ -4099,7 +4108,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         return '<div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">'
           +(rep.summary?'<p style="margin:0 0 12px;color:var(--ink-2)">'+esc(rep.summary)+'</p>':'')
           +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">'
-          +'<thead><tr style="text-align:left;color:var(--ink-3);font-size:12px;text-transform:uppercase;letter-spacing:.04em">'
+          +'<thead><tr style="text-align:left;color:var(--ink-3);font-size:12.5px;font-weight:600">'
           +'<th style="padding:6px 10px">Metric</th><th style="padding:6px 10px">You</th><th style="padding:6px 10px">Typical</th><th style="padding:6px 10px">Verdict</th></tr></thead>'
           +'<tbody>'+(rows||'<tr><td colspan="4" style="padding:8px 10px;color:var(--ink-3)">No rows.</td></tr>')+'</tbody></table></div>'
           +'<p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">"Typical" figures are only marked grounded when they come from a source you provided; everything else is flagged as an estimate.</p></div>';
@@ -4113,7 +4122,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         }).join('');
         var cadence=(rep.cadence||[]).map(function(c){
           return '<div style="border-top:1px solid var(--hairline-2);padding:8px 0">'
-            +'<strong style="color:var(--ink)">'+esc(c.platform)+'</strong> \xB7 '+esc(c.frequency)
+            +'<strong style="color:var(--ink)">'+esc(pmPlat(c.platform))+'</strong> \xB7 '+esc(c.frequency)
             +((c.formats&&c.formats.length)?'<div style="color:var(--ink-3);font-size:13px;margin-top:2px">'+c.formats.map(esc).join(' \xB7 ')+'</div>':'')+'</div>';
         }).join('');
         var angles=(rep.angles_by_persona||[]).map(function(a){
@@ -4123,22 +4132,22 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
           var href='/app?goal='+encodeURIComponent(it.goal||it.idea||'')+'&platform='+encodeURIComponent(it.platform||'');
           return '<tr style="border-top:1px solid var(--hairline-2)">'
             +'<td style="padding:8px 10px;color:var(--ink);font-weight:600">'+esc(it.week)+'</td>'
-            +'<td style="padding:8px 10px;color:var(--ink-2)">'+esc(it.platform)+'</td>'
+            +'<td style="padding:8px 10px;color:var(--ink-2)">'+esc(pmPlat(it.platform))+'</td>'
             +'<td style="padding:8px 10px;color:var(--ink-2)">'+esc(it.pillar)+'</td>'
             +'<td style="padding:8px 10px;color:var(--ink-2)">'+esc(it.idea)+'</td>'
-            +'<td style="padding:8px 10px"><a href="'+encodeURI(href)+'" style="color:var(--bad);font-weight:600;white-space:nowrap">\u2192 Generate</a></td></tr>';
+            +'<td style="padding:8px 10px"><a href="'+encodeURI(href)+'" style="font-weight:600;white-space:nowrap">Draft it</a></td></tr>';
         }).join('');
         return '<div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">'
-          +(rep.positioning_summary?'<div style="background:var(--ink);color:#fff;border-radius:12px;padding:14px 16px;margin:0 0 14px"><div style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.7">Positioning</div><div style="font-size:15px;margin-top:4px">'+esc(rep.positioning_summary)+'</div></div>':'')
+          +(rep.positioning_summary?'<div style="background:var(--navy);color:#fff;border-radius:var(--r-panel);padding:16px 18px;margin:0 0 14px"><div style="font-size:12.5px;font-weight:600;color:#9DA9C4">Positioning</div><div style="font-size:15px;margin-top:4px">'+esc(rep.positioning_summary)+'</div></div>':'')
           +(pillars?'<h3 style="margin:0 0 8px;font-size:15px">Content pillars</h3>'+pillars:'')
           +(cadence?'<h3 style="margin:14px 0 4px;font-size:15px">Cadence</h3>'+cadence:'')
           +(angles?'<h3 style="margin:14px 0 8px;font-size:15px">Angles by persona</h3><div style="display:flex;gap:18px;flex-wrap:wrap">'+angles+'</div>':'')
           +(calRows?'<h3 style="margin:16px 0 8px;font-size:15px">Starter calendar</h3>'
             +'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">'
-            +'<thead><tr style="text-align:left;color:var(--ink-3);font-size:12px;text-transform:uppercase;letter-spacing:.04em">'
-            +'<th style="padding:6px 10px">Week</th><th style="padding:6px 10px">Platform</th><th style="padding:6px 10px">Pillar</th><th style="padding:6px 10px">Idea</th><th style="padding:6px 10px"></th></tr></thead>'
+            +'<thead><tr style="text-align:left;color:var(--ink-3);font-size:12.5px;font-weight:600">'
+            +'<th style="padding:6px 10px">Week</th><th style="padding:6px 10px">Channel</th><th style="padding:6px 10px">Pillar</th><th style="padding:6px 10px">Idea</th><th style="padding:6px 10px"></th></tr></thead>'
             +'<tbody>'+calRows+'</tbody></table></div>'
-            +'<p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">Each "\u2192 Generate" opens the Studio with the goal and platform prefilled \u2014 review, then hit Generate.</p>':'')
+            +'<p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">Draft it opens Studio with the goal and channel filled in.</p>':'')
           +'</div>';
       }
       async function buildStrategy(){
@@ -4231,6 +4240,11 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         var r=await fetch('/api/research');
         if(!r.ok){ document.getElementById('reportList').innerHTML='<p class="pm-note">Could not load your reports \u2014 refresh to try again.</p>'; return; }
         var d=await r.json(); var reports=d.reports||[];
+        var line=document.getElementById('rsLine'), q=document.getElementById('rsQuiet');
+        if(reports.length){
+          line.textContent=reports.length+(reports.length===1?' report on file.':' reports on file.');
+          q.textContent='Latest: '+reports[0].title+'.'; q.hidden=false;
+        } else { line.textContent='Know before you write'; q.hidden=true; }
         document.getElementById('reportList').innerHTML=reports.length? reports.map(function(x){
           var when=new Date(x.created_at).toLocaleDateString();
           var KINDS={market:'Market',personas:'Personas',benchmark:'Benchmark',strategy:'Strategy',competitor:'Competitor'};
@@ -4248,7 +4262,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
             +'</div>'
             +'<div id="share_'+esc(x.id)+'" class="pm-inset" style="display:none;margin-top:10px"></div>'
             +'</div>';
-        }).join('') : '<div class="pm-empty"><strong>No reports yet</strong>Build a market report or analyze a competitor above.</div>';
+        }).join('') : '<div class="pm-empty"><strong>No reports yet</strong>Run one above and it is kept here.</div>';
       }
       // ONE delegated listener for the whole list. See the escaper note at the top:
       // an id inside an inline onclick is decoded twice, which is what kept this page
@@ -4297,6 +4311,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
       async function viewReport(id){
         var r=await fetch('/api/research/'+id); if(!r.ok){ alert('Could not load report'); return; }
         var d=await r.json();
+        showTool(Object.prototype.hasOwnProperty.call({market:1,personas:1,benchmark:1,strategy:1},d.kind)?d.kind:'competitor');
         if(d.kind==='market'){
           var m=document.getElementById('marketReport');
           m.innerHTML=renderMarket(d.content); m.scrollIntoView({behavior:'smooth'});
