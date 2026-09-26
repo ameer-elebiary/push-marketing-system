@@ -708,7 +708,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       <p id="heroImportNote" aria-live="polite" style="font-size:12.5px;color:var(--ink-3);margin:10px 0 0;min-height:1em" />
       <p class="pm-row" style="margin:16px 0 0;gap:20px">
         <a onclick="scrollToTeach()">{"or set it up manually"}</a>
-        <a id="heroDemoBtn" onclick="seedDemo(this)" style="color:var(--ink-3)">{"or load demo data"}</a>
+        <a id="heroDemoBtn" onclick="pmOpenSample(null)" style="color:var(--ink-3)">{"or look around a sample brand first"}</a>
       </p>
     </div>
     <section id="activationChecklist" class="pm-panel pm-panel-tight" style="display:none">
@@ -1043,14 +1043,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         alert(r.ok?'Brand saved':'error'); return false; }
       function openSetup(el){ var d=el&&el.closest&&el.closest('details.st-setup'); if(d) d.open=true; }
       function scrollToTeach(){ var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
-      async function seedDemo(el){
-        if(el){ el.style.pointerEvents='none'; el.textContent='Loading demo\u2026'; }
-        try{
-          const r=await fetch('/api/account/seed-demo',{method:'POST'});
-          if(!r.ok){ const j=await r.json().catch(function(){return {};}); alert(j.error||'Could not load demo data'); if(el){ el.style.pointerEvents=''; el.textContent='or load demo data'; } return; }
-          location.reload();
-        }catch(e){ alert('Could not load demo data'); if(el){ el.style.pointerEvents=''; el.textContent='or load demo data'; } }
-      }
       async function importSite(fromHero){
         var urlEl=fromHero?document.getElementById('heroImportUrl'):document.getElementById('importUrl');
         var btn=fromHero?document.getElementById('heroImportBtn'):document.getElementById('importBtn');
@@ -1205,6 +1197,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // the same way every other role-gated control on this page is.
           var pb=document.getElementById('policyBox');
           if(pb) pb.style.display=__isAdmin?'block':'none';
+          // A viewer (and everyone in the sample workspace) reads; the composer says so
+          // instead of offering a Generate that the API would refuse.
+          if(!__canEdit){
+            var gb=document.getElementById('genBtn'); if(gb){ gb.disabled=true; gb.title='Viewers can read, not create'; }
+            var gt=document.querySelector('#genCard textarea[name=goal]'); if(gt){ gt.disabled=true; gt.placeholder=a.sample?'This is a sample. Open your own account to create posts.':'Your role can read posts, not create them.'; }
+            var sw=document.getElementById('deskBrandSwitch'); if(sw) sw.style.display='none';
+          }
           render();
         }catch(e){}
       }
@@ -3066,13 +3065,6 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p style="margin-top:0;color:var(--ink-3)">Deleting a brand also removes its posts and their recorded results. This cannot be undone.</p>
       <div id="brandList"><Skeleton rows={2} /></div>
     </div>
-    <div id="demoCard" class="card" style="display:none">
-      <h2>Explore with demo data</h2>
-      <p style="margin-top:0;color:var(--ink-3)">
-        {"Adds a sample brand + posts + results so you can explore the product. Great for a quick tour or a demo."}
-      </p>
-      <button type="button" id="demoBtn" onclick="seedDemo(this)">Load demo data</button>
-    </div>
   </Section>
   <Section id="s-billing" title="Plan & billing" sub="What you are on, what you have used this month, and what the next tier lifts.">
     <div class="card">
@@ -3153,7 +3145,6 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           dzGate();
         }
         if(a.role==='admin'||a.role==='owner'){
-          document.getElementById('demoCard').style.display='block';
           document.getElementById('dashShareCard').style.display='block';
           document.getElementById('calFeedCard').style.display='block';
           loadCalFeed();
@@ -3334,14 +3325,6 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         document.getElementById('dashHasLink').style.display='none';
         document.getElementById('dashNoLink').style.display='block';
         document.getElementById('dashUrl').value='';
-      }
-      async function seedDemo(btn){
-        if(btn){ btn.disabled=true; btn.textContent='Loading demo\u2026'; }
-        try{
-          const r=await fetch('/api/account/seed-demo',{method:'POST'});
-          if(!r.ok){ const j=await r.json().catch(function(){return {};}); alert(j.error||'Could not load demo data'); if(btn){ btn.disabled=false; btn.textContent='Load demo data'; } return; }
-          location.href='/app';
-        }catch(e){ alert('Could not load demo data'); if(btn){ btn.disabled=false; btn.textContent='Load demo data'; } }
       }
       // -1 means unlimited on every limit. A named declaration (not an arrow) so the UI
       // test can extract and execute the SHIPPED renderer.

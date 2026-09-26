@@ -8,7 +8,6 @@ import { recordAudit } from "../db/audit";
 import { auditAsUser, resolveActor } from "../db/audit-actor";
 import { deleteMediaKeys, sweepAccountMedia } from "../db/media";
 import { getCalendarToken, getDashboardToken, getSettings, getWhiteLabelLogoKey, setCalendarToken, setDashboardToken, setWhiteLabel } from "../db/settings";
-import { seedDemo } from "../demo/seed";
 import { sendEmail } from "../email/send";
 import { assembleAccountExport } from "../export/account-export";
 import { rateLimit } from "../mw/ratelimit";
@@ -19,11 +18,11 @@ export var accountRoutes = new Hono<AppEnv>();
 accountRoutes.use("*", requireAuth);
 accountRoutes.get("/", async (c) => {
   const user = await findUserById(c.env.DB, c.get("userId"));
-  const acct = await c.env.DB.prepare("SELECT id,name FROM accounts WHERE id = ?").bind(c.get("accountId")).first();
+  const acct = await c.env.DB.prepare("SELECT id,name,is_sample FROM accounts WHERE id = ?").bind(c.get("accountId")).first();
   // role is the one in THIS account (from the session's membership). accounts
   // feeds the switcher: every account this person can move to.
   const accounts = await listUserAccounts(c.env.DB, c.get("userId"));
-  return c.json({ account: acct, accountId: c.get("accountId"), email: user?.email, role: c.get("role"), accounts });
+  return c.json({ account: acct, accountId: c.get("accountId"), email: user?.email, role: c.get("role"), sample: !!acct?.is_sample, accounts });
 });
 accountRoutes.get("/export", requireRole("owner"), async (c) => {
   const accountId = c.get("accountId");
@@ -68,10 +67,6 @@ accountRoutes.post("/test-email", requireRole("admin"), async (c) => {
   if (!user) return c.json({ error: "no user" }, 400);
   const res = await sendEmail(c.env, { to: user.email, subject: `${PRODUCT_NAME} \u2014 test email`, html: "<p>It works. Your email is configured correctly.</p>", text: "It works." });
   return c.json(res);
-});
-accountRoutes.post("/seed-demo", requireRole("admin"), async (c) => {
-  const { brandId } = await seedDemo(c.env, c.get("accountId"), c.get("userId"));
-  return c.json({ ok: true, brandId });
 });
 accountRoutes.post("/dashboard-share", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");

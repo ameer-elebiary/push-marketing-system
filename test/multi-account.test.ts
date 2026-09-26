@@ -549,7 +549,7 @@ describe("single-account people see no change", () => {
     const a = await w.signup("acme");
     const me = await a.b.req("GET", "/api/account");
     expect(me.json).toMatchObject({ account: { id: a.accountId, name: "acme" }, email: a.email, role: "owner" });
-    expect(me.json.accounts).toEqual([{ id: a.accountId, name: "acme", role: "owner" }]);
+    expect(me.json.accounts).toEqual([{ id: a.accountId, name: "acme", role: "owner", is_sample: 0 }]);
     expect((await w.browser().req("POST", "/auth/signup", { accountName: "dup", email: a.email, password: "whatever-1" })).status).toBe(409);
 
     // Free plan allows one member; raise it so the invite fits.

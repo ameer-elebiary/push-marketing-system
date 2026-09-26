@@ -60,7 +60,7 @@ export async function listMemberEmails(db, accountId) {
 /** Every account this person can switch into, for the switcher. */
 export async function listUserAccounts(db, userId) {
   const { results } = await db.prepare(
-    "SELECT a.id AS id, a.name AS name, m.role AS role FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? ORDER BY a.name, a.id"
+    "SELECT a.id AS id, a.name AS name, m.role AS role, a.is_sample AS is_sample FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? ORDER BY a.name, a.id"
   ).bind(userId).all();
   return results;
 }
@@ -71,7 +71,7 @@ export async function listUserAccounts(db, userId) {
  */
 export async function landingAccountId(db, userId) {
   const r = await db.prepare(
-    "SELECT m.account_id AS account_id FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.user_id = ? ORDER BY (m.account_id = u.default_account_id) DESC, m.created_at, m.account_id LIMIT 1"
+    "SELECT m.account_id AS account_id FROM memberships m JOIN users u ON u.id = m.user_id JOIN accounts a ON a.id = m.account_id WHERE m.user_id = ? ORDER BY a.is_sample, (m.account_id = u.default_account_id) DESC, m.created_at, m.account_id LIMIT 1"
   ).bind(userId).first();
   return r?.account_id ?? null;
 }

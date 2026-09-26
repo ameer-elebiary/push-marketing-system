@@ -13,6 +13,7 @@ import { auditAsUser } from "../db/audit-actor";
 import { RESET_TTL_MINUTES, RESET_TTL_MS, consumeReset, createResetForEmail, deleteUserResetsStmt, getReset } from "../db/password-reset";
 import { createSession, deleteUserSessionsStmt, destroySession, getSession, switchSessionAccount } from "../db/sessions";
 import { sendEmail } from "../email/send";
+import { sampleAccountFor } from "../demo/sample";
 import { passwordResetEmail, welcomeEmail } from "../email/templates";
 import { checkRate, clientIp, rateLimit, rateLimited } from "../mw/ratelimit";
 
@@ -289,6 +290,18 @@ authRoutes.post(
       // accounts the person belongs to is none of their business.
       summary: "Switched into this account"
     });
+    return c.json({ ok: true, accountId });
+  }
+);
+// Into this person's sample workspace, built on first use. Same POST-only rule as
+// /switch. The session moves; where the next login lands does not.
+authRoutes.post(
+  "/sample",
+  requireAuth,
+  rateLimit({ limit: 20, windowSec: 900, keyFn: (c) => `sample:${c.get("userId")}` }),
+  async (c) => {
+    const accountId = await sampleAccountFor(c.env, c.get("userId"));
+    if (!await switchSessionAccount(c.env.DB, getCookie(c, "sid"), accountId, Date.now(), false)) return c.json({ error: "not found" }, 404);
     return c.json({ ok: true, accountId });
   }
 );

@@ -140,6 +140,20 @@ color:#fff;background:var(--accent);border-radius:5px;padding:1px 6px;min-width:
 border-top:1px solid var(--hairline-2)}
 .pm-nav-end select{margin:0;padding:7px 10px;font-size:13px}
 .pm-nav-end .btn{justify-content:flex-start}
+.pm-help{position:relative}
+.pm-help>summary{list-style:none;cursor:pointer;width:100%}
+.pm-help>summary::-webkit-details-marker{display:none}
+.pm-help[open]>summary{background:var(--glass-2)}
+.pm-help-list{position:absolute;left:0;bottom:calc(100% + 6px);z-index:30;width:236px;display:grid;padding:6px;
+background:var(--glass-1);border-radius:var(--r-inner);box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2)}
+.pm-help-list a,.pm-help-list button{display:block;width:100%;text-align:left;font:inherit;font-size:13px;font-weight:600;
+color:var(--ink);text-decoration:none;background:transparent;border:0;box-shadow:none;border-radius:8px;padding:8px 10px;cursor:pointer;min-height:0}
+.pm-help-list a:hover,.pm-help-list button:hover{background:var(--glass-2)}
+.pm-help-list small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--ink-3)}
+.pm-sample{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:10px 14px;
+border-radius:var(--r-inner);background:var(--accent-wash);box-shadow:inset 0 0 0 1px var(--accent-soft);font-size:13.5px;color:var(--ink-2)}
+.pm-sample b{color:var(--accent-ink)}
+.pm-sample button{margin-left:auto}
 @media (max-width:900px){
 body.app{padding-left:0}
 .pm-nav{position:sticky;inset:auto;top:0;width:auto;height:auto;flex-direction:row;overflow:visible;
@@ -154,6 +168,7 @@ flex:1 1 auto;min-width:0;max-width:100%}
 .pm-nav-end{flex-direction:row;margin:0 0 0 auto;padding:0;border:0}
 .pm-nav-end .lbl{display:none}
 .pm-nav-end select{max-width:128px}
+.pm-help-list{bottom:auto;top:calc(100% + 6px);left:auto;right:0}
 }`;
 var CSS_PAGE_HEADER = `.pm-head{padding:clamp(10px,2vw,22px) 0 clamp(14px,2vw,24px);max-width:64ch}
 .pm-eyebrow{display:block;font-size:13.5px;font-weight:600;color:var(--ink-3);margin:0 0 10px}
@@ -709,7 +724,42 @@ async function loadNavRole(){
     var a=await r.json();
     if(!pmAccountId) pmAccountId=a.accountId||null;
     el.style.display=(['admin','owner'].indexOf(a.role)>=0)?'':'none';
-    fillAccountSwitcher(a); }catch(e){}
+    fillAccountSwitcher(a); pmSampleBar(a); }catch(e){}
+}
+// --- Sample workspace -------------------------------------------------------
+// A separate, read-only account per person (src/demo/sample.ts). Inside it, one
+// bar on every page says so and leads back; nothing in it passes for a result.
+async function pmOpenSample(el){
+  if(el) el.disabled=true;
+  try{
+    var r=await fetch('/auth/sample',{method:'POST'});
+    if(r.ok){ location.assign('/app'); return; }
+    alert('Could not open the sample workspace.');
+  }catch(e){ alert('Could not open the sample workspace.'); }
+  if(el) el.disabled=false;
+}
+// The Help menu closes like any menu: outside click, or Escape back to its button.
+document.addEventListener('click',function(e){
+  document.querySelectorAll('details.pm-help[open]').forEach(function(d){ if(!d.contains(e.target)) d.open=false; });
+});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Escape') return;
+  document.querySelectorAll('details.pm-help[open]').forEach(function(d){ d.open=false; var s=d.querySelector('summary'); if(s) s.focus(); });
+});
+function pmSampleBar(a){
+  if(!a||!a.sample) return;
+  var main=document.getElementById('main'); if(!main||document.getElementById('pmSample')) return;
+  var home=((a.accounts)||[]).filter(function(x){ return !x.is_sample; })[0];
+  var bar=document.createElement('div'); bar.id='pmSample'; bar.className='pm-sample'; bar.setAttribute('role','note');
+  bar.innerHTML='<span><b>Sample workspace.</b> The brand, posts and numbers here are made up, to show how mrkd works. Nothing can be changed.</span>'
+    +(home?'<button type="button" class="btn btn-sm">Back to my account</button>':'');
+  main.insertBefore(bar, main.firstChild);
+  var b=bar.querySelector('button');
+  if(b) b.addEventListener('click',async function(){
+    b.disabled=true;
+    var r=await fetch('/auth/switch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accountId:home.id})});
+    if(r.ok) location.assign('/app'); else { b.disabled=false; alert('Could not switch back.'); }
+  });
 }
 // --- Several accounts, one login --------------------------------------------
 // This tab remembers the account it was showing when it loaded, and every
@@ -743,7 +793,7 @@ try{ var pmSeed=document.querySelector('meta[name="pm-account"]'); if(pmSeed&&pm
 })();
 function fillAccountSwitcher(a){
   var sel=document.getElementById('navAccount'); if(!sel) return;
-  var list=(a&&a.accounts)||[]; if(list.length<2) return;
+  var list=((a&&a.accounts)||[]).filter(function(x){ return !x.is_sample; }); if(list.length<2) return;
   sel.textContent='';
   list.forEach(function(x){ var o=document.createElement('option'); o.value=x.id; o.textContent=x.name; if(x.id===a.accountId) o.selected=true; sel.appendChild(o); });
   sel.style.display='';
@@ -978,6 +1028,20 @@ export var TopNav = ({ current }: TopNavProps) => {
       <div class="pm-nav-end">
         {/* Filled and shown by loadNavRole() only for someone in two or more accounts. */}
         <select id="navAccount" aria-label="Switch account" style="display:none" onchange="switchAccount(this)" />
+        {/* One click in, never in the way: the sample workspace and how the product works. */}
+        <details class="pm-help">
+          <summary class="btn btn-sm btn-quiet" aria-label="Help">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01" />
+            </svg>
+            <span class="lbl">Help</span>
+          </summary>
+          <div class="pm-help-list">
+            <button type="button" onclick="pmOpenSample(this)">Sample workspace<small>A finished brand to look around. Read-only.</small></button>
+            <a href="/#how">How mrkd works<small>The loop from brief to revenue.</small></a>
+          </div>
+        </details>
         <a class="btn btn-sm btn-quiet" href="/notifications" aria-label="Notifications">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 8-3 8h18s-3-1-3-8" />
