@@ -471,12 +471,11 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
 </Layout>;
 export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/app" />}>
   <style dangerouslySetInnerHTML={{ __html: `
-      /* Studio composition. Two columns on a real screen: the WORK on the left,
-         the brand CONTEXT on a rail to the right. The review list spans both,
-         because it is the thing this page is actually for. */
+      /* Setup, inside the "Brand and automation" disclosure: the brand work on the
+         left, the brand context on a rail to the right. */
       .st-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(272px,.85fr);
         gap:clamp(14px,1.8vw,20px);align-items:start}
-      .st-rail{display:grid;gap:clamp(14px,1.8vw,20px);position:sticky;top:76px}
+      .st-rail{display:grid;gap:clamp(14px,1.8vw,20px);position:sticky;top:16px}
       @media (max-width:960px){.st-grid{grid-template-columns:1fr}.st-rail{position:static}}
       /* First-run welcome: a solid raised feature surface, not a gradient. The accent
          top rule and the accent primary button are the only colour \u2014 a designed first
@@ -519,6 +518,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         background:var(--glass-1);border-radius:10px;box-shadow:inset 0 0 0 1px var(--hairline);
         font-size:13px;color:var(--ink-2)}
       .st-next[hidden]{display:none}
+      .st-heads{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:16px}
+      .st-heads .st-next{margin:0}
+      .st-brandline{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink-3)}
+      .st-brandline b{color:var(--ink);font-weight:700}
       .st-next .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
       .st-next b{color:var(--ink);font-weight:700}
 
@@ -638,6 +641,28 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         background:transparent;box-shadow:inset 0 0 0 1px var(--hairline-strong);border-radius:8px;opacity:.9}
       .st-fill:hover{color:var(--accent-ink);background:var(--accent-wash);box-shadow:inset 0 0 0 1px var(--accent)}
 
+      /* The row's overflow menu. */
+      .st-menu{position:relative}
+      .st-menu>summary{list-style:none;cursor:pointer}
+      .st-menu>summary::-webkit-details-marker{display:none}
+      .st-menu[open]>summary{background:var(--glass-2)}
+      .st-menu-list{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:210px;display:grid;padding:6px;
+        background:var(--glass-1);border-radius:var(--r-inner);box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2)}
+      .st-menu-list button{justify-content:flex-start;width:100%;min-height:34px;padding:7px 10px;border-radius:8px;
+        background:transparent;box-shadow:none;font-size:13px;font-weight:500;color:var(--ink)}
+      .st-menu-list button:hover{background:var(--glass-2);box-shadow:none}
+      @media (max-width:760px){.st-acts{position:relative}.st-menu{position:static}.st-menu-list{left:0;right:0;min-width:0}}
+      .st-menu-list button.danger{color:var(--bad);margin-top:4px;border-top:1px solid var(--hairline-2);border-radius:0 0 8px 8px}
+      /* Setup folds away under the desk. */
+      .st-setup{border-radius:var(--r-panel);background:var(--glass-1);box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-1)}
+      .st-setup>summary{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:16px 20px;cursor:pointer;list-style:none}
+      .st-setup>summary::-webkit-details-marker{display:none}
+      .st-setup>summary::before{content:"";width:9px;height:9px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);
+        transform:rotate(-45deg);transition:transform var(--dur-fast) var(--ease);align-self:center}
+      .st-setup[open]>summary::before{transform:rotate(45deg)}
+      .st-setup>summary .t{font-size:15px;font-weight:700;color:var(--ink)}
+      .st-setup>summary .d{font-size:13px;color:var(--ink-3)}
+      .st-setup>.st-grid{padding:4px 16px 16px}
       @media (max-width:760px){
         .st-cf{padding:12px 14px}
         .st-gen{width:100%;margin-left:0}
@@ -667,7 +692,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       })();
     ` }} />
     {/* Filled from the calendar by the overview script: the next post that will go out. */}
-    <p id="nextPost" class="st-next" hidden><span class="dot" /><span id="nextPostText" /></p>
+    <div class="st-heads">
+      <p class="st-brandline">Brand <b id="deskBrand">{"\u2014"}</b><button type="button" class="btn btn-sm btn-quiet" id="deskBrandSwitch">Switch</button></p>
+      <p id="nextPost" class="st-next" hidden><span class="dot" /><span id="nextPostText" /></p>
+    </div>
   </PageHead>
   <div class="pm-stack">
     <div id="firstRunHero" class="st-hero" style="display:none">
@@ -747,6 +775,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         )}</div></div>
       <div class="st-days" id="weekDays" />
     </section>
+    {/* SETUP. Brand, voice, Brain, approvals, repurpose and recurring posts: set once,
+        visited rarely, so they fold away under the desk. Open for a new account. */}
+    <details id="setupBox" class="st-setup">
+      <summary><span class="t">Brand and automation</span><span class="d">Brand, voice, Brain, approvals, repurposing and recurring posts</span></summary>
     <div class="st-grid">
       <div class="pm-stack">
         <Panel id="teachCard" title="Teach your brand" sub="Import it from your site, or write it yourself. Everything the generator says starts here.">
@@ -874,6 +906,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         </Panel>
       </div>
     </div>
+    </details>
     <Panel title="Review & export" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<>
       <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none" onchange="importCsv(this)" />
       <button type="button" class="btn btn-sm" onclick="document.getElementById('csvFile').click()" title="Columns: platform, body, goal. Everything imports as a draft.">Import CSV</button>
@@ -937,6 +970,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!lr.ok||!ar.ok) return;
         const {brands}=await lr.json(); const {brand}=await ar.json();
         activeBrandId=brand?brand.id:null;
+        var sb=document.getElementById('setupBox'); if(sb&&!brand) sb.open=true;
         var langSel=document.getElementById('brandLanguage');
         if(langSel){ langSel.value=(brand&&brand.language)||'en'; langSel.disabled=!brand; }
         document.getElementById('activeBrandName').textContent=brand?brand.name:'No brand yet';
@@ -1007,7 +1041,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         d.donts=d.dont?[d.dont]:[]; delete d.dont;
         const r=await fetch('/api/brand',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
         alert(r.ok?'Brand saved':'error'); return false; }
-      function scrollToTeach(){ var el=document.getElementById('teachCard'); if(el) el.scrollIntoView({behavior:'smooth'}); }
+      function openSetup(el){ var d=el&&el.closest&&el.closest('details.st-setup'); if(d) d.open=true; }
+      function scrollToTeach(){ var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
       async function seedDemo(el){
         if(el){ el.style.pointerEvents='none'; el.textContent='Loading demo\u2026'; }
         try{
@@ -1095,7 +1130,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           return;
         }
         var go=t.getAttribute('data-act-go'); if(!go) return;
-        if(go.charAt(0)==='#'){ var el=document.querySelector(go); if(el) el.scrollIntoView({behavior:'smooth'}); }
+        if(go.charAt(0)==='#'){ var el=document.querySelector(go); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
         else location.href=go;
       });
       async function prefillBrand(){ const r=await fetch('/api/brand'); if(!r.ok) return;
@@ -1486,7 +1521,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           '<article id="post-'+esc(p.id)+'" class="st-post">'
           +'<div class="st-post-hd">'
             +'<input type="checkbox" class="selbox" value="'+esc(p.id)+'" onchange="updateSel()" aria-label="select post">'
-            +'<span class="pill">'+esc(p.platform)+'</span>'+statusLabel(p)
+            +'<span class="pill">'+esc(pmPlat(p.platform))+'</span>'+statusLabel(p)
           +'</div>'+provenance(p)
           // The editor is clipped to ~3 lines too, and a writer editing a long post
           // was scrolling inside a 74px box. Same disclosure, same button, same
@@ -1512,10 +1547,15 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<div class="st-acts">'
           // Approve AND Reject are both review decisions the API gates at approver+.
           // Showing either to an editor would only hand them a 403.
-          +(__canReview
-            ? '<button type="button" class="btn btn-sm" data-act="approve" data-id="'+esc(p.id)+'">Approve</button>'
-              +'<button type="button" class="btn btn-sm btn-danger" data-act="reject" data-id="'+esc(p.id)+'">Reject</button>'
-            : '')
+          // Approve while a decision is open; Reject also pulls back an approved or
+          // ready post (the API allows it). Neither is offered on a live post.
+          +(__canReview && (p.status==='draft'||p.status==='pending_review'||p.status==='rejected')
+            ? '<button type="button" class="btn btn-sm btn-accent" data-act="approve" data-id="'+esc(p.id)+'">Approve</button>' : '')
+          +(__canReview && (p.status==='draft'||p.status==='pending_review'||p.status==='approved'||p.status==='ready')
+            ? '<button type="button" class="btn btn-sm btn-danger" data-act="reject" data-id="'+esc(p.id)+'">Reject</button>' : '')
+          // Edits to the text are saved on their own, whatever the post's step.
+          +(__canEdit && p.status!=='published'
+            ? '<button type="button" class="btn btn-sm" data-act="saveedit" data-id="'+esc(p.id)+'">Save edits</button>' : '')
           // Only a draft or a rejected post can legally be submitted (the API
           // 409s on anything else), so the control appears only where it works.
           +(__canEdit && (p.status==='draft'||p.status==='rejected')
@@ -1524,22 +1564,28 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // The way back out of the terminal state, for the person who just read the
           // error above and fixed its cause. Approver+, failed posts only.
           +retryButton(p)
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="vary3" data-id="'+esc(p.id)+'">3 variations</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="repurpose" data-id="'+esc(p.id)+'">Repurpose</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
-          +(p.image_key?'<button type="button" class="btn btn-sm btn-quiet" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="syncscroll" data-id="'+esc(p.id)+'">\u21BA Sync Scroll sales</button>'
           // Review rounds. Collapsed by default so the list stays skimmable.
           +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(p.id)+'">Comments</button>'
           +'<span class="pm-spacer"></span>'
-          +'<input type="datetime-local" id="sch_'+esc(p.id)+'" style="width:auto;margin:0">'
-          +'<button type="button" class="btn btn-sm" data-act="schedule" data-id="'+esc(p.id)+'">Schedule</button>'
-          +'<button type="button" class="btn btn-sm btn-quiet" data-act="duplicate" data-id="'+esc(p.id)+'" title="Copy this post, with its image and video, as a new draft">Duplicate</button>'
-          +'<button type="button" class="btn btn-sm btn-danger" data-act="delete" data-id="'+esc(p.id)+'">Delete</button>'
+          +(p.status==='published'?''
+            :'<input type="datetime-local" id="sch_'+esc(p.id)+'" aria-label="When to publish" style="width:auto;margin:0">'
+            +'<button type="button" class="btn btn-sm" data-act="schedule" data-id="'+esc(p.id)+'">Schedule</button>')
+          // Everything else, one tap away rather than eleven buttons wide. A native
+          // <details>: keyboard and screen-reader behaviour come with it, and the
+          // list's one delegated [data-act] listener still handles every item.
+          +'<details class="st-menu"><summary class="btn btn-sm" aria-label="More actions for this '+esc(pmPlat(p.platform))+' post">More</summary><div class="st-menu-list">'
+          +'<button type="button" data-act="vary3" data-id="'+esc(p.id)+'">3 variations</button>'
+          +'<button type="button" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
+          +'<button type="button" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>'
+          +'<button type="button" data-act="repurpose" data-id="'+esc(p.id)+'">Repurpose</button>'
+          +'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>'
+          +'<button type="button" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
+          +(p.image_key?'<button type="button" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
+          +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
+          +'<button type="button" data-act="syncscroll" data-id="'+esc(p.id)+'">Sync Scroll sales</button>'
+          +'<button type="button" data-act="duplicate" data-id="'+esc(p.id)+'" title="Copy this post, with its image and video, as a new draft">Duplicate</button>'
+          +'<button type="button" class="danger" data-act="delete" data-id="'+esc(p.id)+'">Delete</button>'
+          +'</div></details>'
           +'</div>'
           // Re-render keeps an already-open thread open (and its loaded rows), so a
           // reply does not collapse the conversation you are having.
@@ -1563,6 +1609,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // inline handler. dataset hands the value back already decoded \u2014 a single context.
       var __ACTS={
         approve:function(id){ save(id,'approved'); },
+        saveedit:function(id){ save(id); },
         reject:function(id){ save(id,'rejected'); },
         submit:submitForReview,
         vary3:function(id){ variations(id,3); },
@@ -1806,7 +1853,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             var paused=!j.active;
             return '<div class="pm-item" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
               +'<span style="flex:1;min-width:200px">'
-              +'<strong>'+esc(j.platform)+'</strong> \xB7 '+esc(j.goal)
+              +'<strong>'+esc(pmPlat(j.platform))+'</strong> \xB7 '+esc(j.goal)
               +' \xB7 <span class="muted">'+esc(String(j.count))+' every '+esc(j.cadence)+'</span>'
               +'<br><span class="pm-meta">'+(paused?'Paused':'Next run: '+esc(when))+'</span>'
               +'</span>'
@@ -1871,13 +1918,12 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     (function(){
       var RISE=0.776; /* tan(37.8deg), the m's rising edge */
       var LANG=${JSON.stringify(Object.fromEntries(Object.entries(CONTENT_LANGUAGES).map(([k, v]) => [k, v.label]))).replace(/</g, "\\u003c")};
-      var PLAT={telegram:'Telegram',bluesky:'Bluesky',mastodon:'Mastodon',discord:'Discord',instagram:'Instagram',linkedin:'LinkedIn',facebook:'Facebook',tiktok:'TikTok',x:'X'};
       var ABBR={telegram:'TG',bluesky:'BS',mastodon:'MA',discord:'DC'};
       var LIVE=${JSON.stringify(IMPLEMENTED_PLATFORMS).replace(/</g, "\\u003c")};
       var BLOCKED={self_approval:'Needs another approver',already_approved:'You approved; waiting on another',role:'Needs an approver'};
-      function plat(p){ return PLAT[p]||String(p==null?'':p); }
+      function plat(p){ return pmPlat(p); }
       function abbr(p){ return ABBR[p]||plat(p).slice(0,2).toUpperCase(); }
-      function money(c){ return '$'+Math.round((Number(c)||0)/100).toLocaleString('en-US'); }
+      function money(c){ return pmMoney(c); }
       function isAr(s){ s=String(s||''); for(var i=0;i<s.length;i++){ var c=s.charCodeAt(i); if(c>=1536&&c<=1791) return true; } return false; }
       function clip(s,n){ s=String(s==null?'':s); return s.length>n?s.slice(0,n-1)+'…':s; }
       function waited(ms){ var m=Math.round((Number(ms)||0)/60000); if(m<2) return 'just in'; if(m<60) return m+' min waiting';
@@ -2056,14 +2102,34 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // --- Output language: the brand's own setting, shown in the composer --------
       function showLang(l){ var g=document.getElementById('genLang'); if(g) g.textContent=LANG[l]||l||'English'; }
       async function loadLang(){
-        try{ var r=await fetch('/api/brand'); if(!r.ok) return; var b=(await r.json()).brand; showLang((b&&b.language)||'en'); }catch(e){}
+        try{ var r=await fetch('/api/brand'); if(!r.ok) return; var b=(await r.json()).brand; showLang((b&&b.language)||'en');
+          var db=document.getElementById('deskBrand'); if(db) db.textContent=b?b.name:'No brand yet'; }catch(e){}
       }
+      document.getElementById('deskBrandSwitch').addEventListener('click',function(){
+        var s=document.getElementById('brandSwitcher'); if(!s) return;
+        if(typeof openSetup==='function') openSetup(s); s.scrollIntoView({block:'center'}); s.focus();
+      });
       document.getElementById('genLangBtn').addEventListener('click',function(){
-        var s=document.getElementById('brandLanguage'); if(s){ s.scrollIntoView({block:'center'}); if(!s.disabled) s.focus(); }
+        var s=document.getElementById('brandLanguage'); if(s){ if(typeof openSetup==='function') openSetup(s); s.scrollIntoView({block:'center'}); if(!s.disabled) s.focus(); }
       });
       // Re-read after the Brand panel's own save, so the label shows what was stored.
       var bl=document.getElementById('brandLanguage'); if(bl) bl.addEventListener('change',function(){ setTimeout(loadLang,800); });
 
+      document.addEventListener('click',function(ev){
+        document.querySelectorAll('details.st-menu[open]').forEach(function(d){
+          var act=d.contains(ev.target)&&ev.target.closest('[data-act]');
+          if(!d.contains(ev.target)||act){ d.open=false; if(act){ var s=d.querySelector('summary'); if(s) s.focus(); } }
+        });
+      });
+      document.addEventListener('focusin',function(ev){
+        document.querySelectorAll('details.st-menu[open]').forEach(function(d){ if(!d.contains(ev.target)) d.open=false; });
+      });
+      // Escape closes an open menu and hands focus back to its More button.
+      document.addEventListener('keydown',function(ev){
+        if(ev.key!=='Escape') return;
+        var d=document.querySelector('details.st-menu[open]'); if(!d) return;
+        d.open=false; var s=d.querySelector('summary'); if(s) s.focus();
+      });
       var goal=document.querySelector('#genCard [name=goal]');
       if(goal) goal.addEventListener('keydown',function(ev){
         if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ ev.preventDefault(); var f=goal.form; if(f&&f.requestSubmit) f.requestSubmit(); }
@@ -2074,76 +2140,54 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
 </Layout>;
 export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
   <style dangerouslySetInnerHTML={{ __html: `
-      /* The bottom line is the screen: one figure \u2014 ROI \u2014 dominates, on a solid raised
-         feature surface (no gradient), with a proportional bar that proves money-in beat
-         money-out and a considered grid of supporting figures deferring to it. This is
-         the screen that has to make a buyer believe the number. */
-      .db-hero .db-lead{padding-right:clamp(0px,2vw,24px)}
-      .db-hero .db-support{border-left:1px solid var(--hairline)}
-      @media (max-width:720px){.db-hero .db-support{border-left:0;border-top:1px solid var(--hairline);padding-top:20px}}
-      .db-support .pm-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+      /* The bottom line is said as a sentence in the heading; this panel proves it: the
+         spend/revenue bar (cut on the m's angle) and one quiet row of the figures. */
+      .db-sum .pm-bar{height:10px;border-radius:0;clip-path:polygon(0 0,100% 0,calc(100% - 12.9px) 100%,0 100%)}
+      .db-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0;margin:20px 0 0;
+        border-top:1px solid var(--hairline-2)}
+      .db-strip>div{padding:14px 16px 4px 0}
+      .db-strip dt{font-size:12.5px;font-weight:600;color:var(--ink-3)}
+      .db-strip dd{margin:4px 0 0;font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+      .db-strip>div:first-child dd{color:var(--accent-ink)}
+      .db-sum .k-total{color:var(--ink-3)}
+      @media (max-width:640px){
+        .db-strip{grid-template-columns:1fr;margin-top:14px}
+        .db-strip>div{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--hairline-2)}
+        .db-strip dd{margin:0;font-size:15px;font-weight:700}
+      }
       .rrow{padding:14px 0;border-top:1px solid var(--hairline-2)}
       .rrow:first-child{border-top:0}
       .rrow .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;align-items:end;margin-top:8px}
       .rrow input{margin:2px 0}
     ` }} />
-  <PageHead eyebrow="Measurement" title="What the marketing made" lede={"Money in, money out, per post and per channel. Everything here is a number you recorded or a number a channel reported \u2014 nothing is modelled."} />
+  {/* The money, said as a sentence first; the figures sit in one quiet row under it.
+      Filled by loadSummary(); until then the heading just names the page. */}
+  <PageHead title={<><span id="dbLine">What the marketing made</span><span class="quiet" id="dbQuiet" hidden /></>} lede={"Every number here was recorded by you or reported by a channel. Nothing is modelled."} />
   <div class="pm-stack">
     <div id="roiNudge" class="pm-panel" style="display:none">
       <p style="margin:0">
         {"No results recorded yet \u2014 publish a post, then record how it did. That's how the system proves ROI."}
       </p>
     </div>
-    <section class="pm-feature accent-top db-hero">
-      <div class="pm-feature-grid">
-        <div class="db-lead">
-          <div class="pm-figure">
-            <span class="lbl">Return on spend</span>
-            <span class="val" id="k_roi">{"\u2014"}</span>
-            <span class="sub" id="roiSub">What every dollar of marketing spend brought back.</span>
-          </div>
-          <div class="pm-bar" style="margin-top:20px" aria-hidden="true">
-            <i class="base" id="barSpend" style="width:0" />
-            <i class="gain" id="barGain" style="width:0" />
-          </div>
-          <div class="pm-bar-key">
-            <span class="k-spend">
-              <span class="dot base" />
-              {"Spend "}
-              <b id="k_spend">{"\u2014"}</b>
-            </span>
-            <span class="k-gain">
-              <span class="dot gain" />
-              {"Revenue "}
-              <b id="k_revenue">{"\u2014"}</b>
-            </span>
-          </div>
-        </div>
-        <div class="db-support">
-          <div class="pm-stats">
-            <div class="pm-stat">
-              <span class="k">Profit</span>
-              <strong class="v" id="k_profit">{"\u2014"}</strong>
-            </div>
-            <div class="pm-stat">
-              <span class="k">ROAS</span>
-              <strong class="v" id="k_roas">{"\u2014"}</strong>
-            </div>
-            <div class="pm-stat">
-              <span class="k">Interactions</span>
-              <strong class="v" id="k_interactions">{"\u2014"}</strong>
-            </div>
-            <div class="pm-stat">
-              <span class="k">Engagement</span>
-              <strong class="v" id="k_engagement">{"\u2014"}</strong>
-            </div>
-            <div class="pm-stat">
-              <span class="k">Published</span>
-              <strong class="v" id="k_published">{"\u2014"}</strong>
-            </div>
-          </div>
-        </div>
+    <section class="pm-panel db-sum" aria-label="Summary">
+      <div class="pm-bar" aria-hidden="true">
+        <i class="base" id="barSpend" style="width:0" />
+        <i class="gain" id="barGain" style="width:0" />
       </div>
+      <div class="pm-bar-key">
+        <span class="k-spend"><span class="dot base" />{"Spend "}<b id="k_spend">{"\u2014"}</b></span>
+        <span class="k-gain"><span class="dot gain" />{"Profit "}<b id="k_gain">{"\u2014"}</b></span>
+        <span class="k-total"><span id="k_totalLbl">{"Whole bar: revenue "}</span><b id="k_revenue">{"\u2014"}</b></span>
+      </div>
+      <dl class="db-strip">
+        <div><dt>Return on spend</dt><dd id="k_roi">{"\u2014"}</dd></div>
+        <div><dt>Profit</dt><dd id="k_profit">{"\u2014"}</dd></div>
+        <div><dt>ROAS</dt><dd id="k_roas">{"\u2014"}</dd></div>
+        <div><dt>Interactions</dt><dd id="k_interactions">{"\u2014"}</dd></div>
+        <div><dt>Engagement</dt><dd id="k_engagement">{"\u2014"}</dd></div>
+        <div><dt>Published</dt><dd id="k_published">{"\u2014"}</dd></div>
+      </dl>
+      <p class="pm-note" id="roiSub">What every dollar of marketing spend brought back.</p>
     </section>
     <Panel title="Revenue vs spend over time" sub={"Every day in the last 30, money in against money out. The solid line is revenue; the dotted line is spend. A widening gap is widening profit \u2014 and it is drawn only from what you recorded."}><div id="trendBox" class="pm-spark"><Skeleton rows={2} /></div></Panel>
     <Panel title="Per-post performance" sub={"Which posts actually made money. Sorted by revenue \u2014 the best is marked, and anything that lost money is called out."}>
@@ -2180,7 +2224,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         </table>
       </div>
     </Panel>
-    <Panel title="By campaign" sub="How each campaign is doing against what you recorded for its posts \\u2014 spend, revenue, and ROI. Campaigns with no recorded posts yet sit at the bottom.">
+    <Panel title="By campaign" sub="How each campaign is doing against what you recorded for its posts — spend, revenue, and ROI. Campaigns with no recorded posts yet sit at the bottom.">
       <div class="pm-scroll">
         <table class="pm-tbl">
           <thead>
@@ -2229,14 +2273,14 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
     <Panel title="Record results per post" sub="Enter the numbers each post brought in. (Auto-pulled from platform insights later.)"><div id="postList"><Skeleton rows={3} /></div></Panel>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `
-      const money = c => '$'+(c/100).toFixed(2);
+      const money = c => pmMoney(c);
       const numOr0 = v => { const n=Number(v); return Number.isFinite(n)?n:0; };
       async function loadSummary(){
         const r=await fetch('/api/metrics/summary'); if(!r.ok) return; const s=await r.json();
         document.getElementById('k_revenue').textContent=money(s.revenue_cents);
         document.getElementById('k_spend').textContent=money(s.spend_cents);
         document.getElementById('k_profit').textContent=money(s.profit_cents);
-        document.getElementById('k_roi').textContent=s.roi_pct==null?'\u2014':s.roi_pct.toFixed(2)+'%';
+        document.getElementById('k_roi').textContent=s.roi_pct==null?'\u2014':Math.round(s.roi_pct).toLocaleString('en-US')+'%';
         document.getElementById('k_roas').textContent=s.roas==null?'\u2014':s.roas.toFixed(2)+'x';
         document.getElementById('k_interactions').textContent=((s.likes||0)+(s.comments||0)+(s.shares||0)).toLocaleString();
         document.getElementById('k_engagement').textContent=s.engagement_rate_pct==null?'\u2014':s.engagement_rate_pct.toFixed(2)+'%';
@@ -2249,10 +2293,24 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         var gainW=rev>spd?Math.max(0,Math.min(100,(rev-spd)/denom*100)):0;
         document.getElementById('barSpend').style.width=spendW+'%';
         document.getElementById('barGain').style.width=gainW+'%';
+        // The key names what the bar shows: the cobalt part is profit, and the
+        // whole bar is revenue -- unless spend beat revenue, when it is spend.
+        var kg=document.getElementById('k_gain'); kg.textContent=money(rev-spd); kg.style.color=rev<spd?'var(--bad)':'';
+        document.getElementById('k_totalLbl').textContent=rev>=spd?'Whole bar: revenue ':'Revenue ';
         var sub=document.getElementById('roiSub');
         if(sub) sub.textContent=spd>0
           ? 'Measured on '+money(s.spend_cents)+' of tracked spend.'
           : 'What every dollar of marketing spend brought back.';
+        // The sentence: what the posts made, then what each dollar returned.
+        if(rev>0){
+          document.getElementById('dbLine').textContent='Your posts made '+money(rev)+'.';
+          var q=document.getElementById('dbQuiet');
+          q.textContent=spd>0?('On '+money(spd)+' of spend, $'+(rev/spd).toFixed(2)+' came back for every $1.'):'With no spend recorded.';
+          q.hidden=false;
+        } else {
+          document.getElementById('dbLine').textContent='What the marketing made';
+          document.getElementById('dbQuiet').hidden=true;
+        }
       }
       async function loadPosts(){
         // A placeholder that never resolves is its own kind of lie: replace it.
@@ -2265,7 +2323,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         // spliced into an inline onclick, where a value is decoded twice.
         document.getElementById('postList').innerHTML=posts.map(p=>
           '<div class="rrow">'
-          +'<div class="pm-row" style="gap:8px"><span class="pill">'+esc(p.platform)+'</span>'
+          +'<div class="pm-row" style="gap:8px"><span class="pill">'+esc(pmPlat(p.platform))+'</span>'
             +'<span class="pill">'+esc(p.status)+'</span></div>'
           +'<div style="margin-top:6px">'+esc((p.body||'').slice(0,120))+'</div>'
           +'<div class="grid">'
@@ -2301,7 +2359,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
       }
       // esc(): the shared FULL escaper. This page used to carry a '<'-only copy;
       // nothing here feeds it into an inline handler, so the upgrade is safe.
-      var pct = v => v==null?'\u2014':v.toFixed(2)+'%';
+      var pct = v => v==null?'\u2014':Math.round(v).toLocaleString('en-US')+'%';
       var roasFmt = v => v==null?'\u2014':v.toFixed(2)+'x';
       async function loadByPost(){
         const body=document.getElementById('byPostBody');
@@ -2316,12 +2374,12 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           return '<tr class="'+cls.trim()+'">'
             +'<td>'+esc(p.snippet)+(i===0?' <span class="pill pill-accent">best</span>':'')
               +(loss?' <span class="pill pill-bad">lost money</span>':'')+'</td>'
-            +'<td><span class="pill">'+esc(p.platform)+'</span></td>'
+            +'<td><span class="pill">'+esc(pmPlat(p.platform))+'</span></td>'
             +'<td class="num">'+money(p.spend_cents)+'</td>'
             +'<td class="num">'+money(p.revenue_cents)+'</td>'
             +'<td class="num">'+pct(p.roi_pct)+'</td>'
             +'<td class="num">'+roasFmt(p.roas)+'</td>'
-            +'<td><button type="button" class="btn btn-sm" data-more-id="'+esc(p.post_id)+'">Make more like this</button></td>'
+            +'<td>'+(loss?'':'<button type="button" class="btn btn-sm" data-more-id="'+esc(p.post_id)+'">Make more like this</button>')+'</td>'
           +'</tr>';
         }).join('');
       }
@@ -2341,7 +2399,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         const {platforms}=await r.json();
         if(!platforms.length){ body.innerHTML='<tr><td colspan="5" class="muted">No results recorded yet.</td></tr>'; return; }
         body.innerHTML=platforms.map(p=>
-          '<tr><td><span class="pill">'+esc(p.key)+'</span></td>'
+          '<tr><td><span class="pill">'+esc(pmPlat(p.key))+'</span></td>'
           +'<td class="num">'+money(p.spend_cents)+'</td>'
           +'<td class="num">'+money(p.revenue_cents)+'</td>'
           +'<td class="num">'+pct(p.roi_pct)+'</td>'
@@ -2440,7 +2498,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           else if(p.change<0){ chg='<span style="color:var(--bad)">\u25BC '+fmtN(p.change)+' since last</span>'; }
           else { chg='<span class="muted">no change since last</span>'; }
           return '<div class="pm-item" style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap">'
-            +'<span class="pill" style="min-width:86px">'+esc(p.platform)+'</span>'
+            +'<span class="pill" style="min-width:86px">'+esc(pmPlat(p.platform))+'</span>'
             +'<strong style="min-width:78px;font-variant-numeric:tabular-nums">'+fmtN(p.followers)+'</strong>'
             +'<small>'+chg+'</small></div>';
         }).join('');
@@ -4439,7 +4497,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
         // the shared disclosure under it.
         document.getElementById('d_posts').innerHTML=posts.length?posts.map(function(p){
           return '<div class="prow"><div style="flex:1;min-width:180px">'
-            +'<span class="pill">'+esc(p.platform)+'</span>'
+            +'<span class="pill">'+esc(pmPlat(p.platform))+'</span>'
             +'<div class="pm-clamp" style="margin-top:6px">'
               +'<div class="pm-clamp-body" data-clamp-body id="cpb_'+esc(p.id)+'">'+esc(p.body||'')+'</div>'
               +clampToggle('cpb_'+p.id)
@@ -4452,7 +4510,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
         var free=all.filter(function(p){ return p.campaign_id==null; });
         var sel=document.getElementById('assignSelect');
         sel.innerHTML=free.length?free.map(function(p){
-          return '<option value="'+esc(p.id)+'">['+esc(p.platform)+'] '+esc((p.body||'').slice(0,60))+'</option>';
+          return '<option value="'+esc(p.id)+'">['+esc(pmPlat(p.platform))+'] '+esc((p.body||'').slice(0,60))+'</option>';
         }).join(''):'<option value="">No unassigned posts</option>';
         document.getElementById('detailCard').scrollIntoView({behavior:'smooth'});
       }

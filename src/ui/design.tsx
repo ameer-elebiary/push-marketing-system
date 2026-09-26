@@ -52,7 +52,7 @@ unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
 --field-bg:#FFFFFF;
 --hover-bg:#EEF0F3;
 --blur:none;
---spec:none;
+--spec:0 0 #0000;
 --hairline:#E3E6EB;
 --hairline-strong:#CDD2DA;
 --hairline-2:#EDEFF2;
@@ -331,7 +331,6 @@ font-size:12px;font-weight:600;color:var(--warn)}
 table.pm-tbl tbody tr{transition:background var(--dur-fast) var(--ease)}
 table.pm-tbl tbody tr:hover td{background:var(--hover-bg)}
 table.pm-tbl tr.best td,table.pm-tbl tr.best:hover td{background:var(--accent-wash)}
-table.pm-tbl tr.best td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 table.pm-tbl tr.loss td.num{color:var(--bad)}
 
 /* THE TREND. A hand-drawn instrument, not a dashboard-template chart: a faint hairline
@@ -615,7 +614,7 @@ var DARK_VARS = `--navy:#F5F5F7;
 --nav-bg:rgba(0,0,0,.72);
 --field-bg:rgba(255,255,255,.05);
 --hover-bg:rgba(255,255,255,.07);
---spec:none;
+--spec:0 0 #0000;
 --hairline:rgba(255,255,255,.12);
 --hairline-strong:rgba(255,255,255,.20);
 --hairline-2:rgba(255,255,255,.07);
@@ -671,6 +670,15 @@ async function loadNotifCount(){
   try{ var r=await fetch('/api/notifications/count'); if(!r.ok) return;
     var d=await r.json(); el.textContent=d.unread?String(d.unread):''; }catch(e){}
 }
+// Display names for platform slugs; a slug is data, not a label. Own keys only, so
+// a slug like "constructor" can never reach Object.prototype.
+var PM_PLAT={telegram:'Telegram',bluesky:'Bluesky',mastodon:'Mastodon',discord:'Discord',instagram:'Instagram',
+  linkedin:'LinkedIn',facebook:'Facebook',tiktok:'TikTok',x:'X',threads:'Threads',slack:'Slack'};
+function pmPlat(p){ return Object.prototype.hasOwnProperty.call(PM_PLAT,p)?PM_PLAT[p]:String(p==null?'':p); }
+// Money, one way everywhere: whole dollars with separators, cents only under $100,
+// so "$1,820" and "$15.50" but never "$1820.00" beside "$2,480".
+function pmMoney(c){ var d=(Number(c)||0)/100, a=Math.abs(d), cents=a<100&&Math.round(a*100)%100!==0;
+  return (d<0?'-$':'$')+a.toLocaleString('en-US',cents?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0}); }
 // --- A post's steps, as four shards ------------------------------------------
 // draft 1, waiting on a person 2, queued to go 3, live 4. Failed and rejected are
 // not a step on the way to live, so they keep their pill. The label is plain words:
