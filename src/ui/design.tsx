@@ -259,9 +259,9 @@ font-variant-numeric:tabular-nums}
 .pm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:10px}
 .pm-stat{background:var(--glass-2);border-radius:var(--r-inner);padding:13px 15px;
 box-shadow:inset 0 0 0 1px var(--hairline-2)}
-.pm-stat .k{display:block;font-family:var(--font-mono);font-size:10.5px;font-weight:600;
+.pm-stat .k{display:block;font-size:12.5px;font-weight:600;
 color:var(--ink-3)}
-.pm-stat .v{display:block;font-family:var(--font-mono);font-size:clamp(21px,2.4vw,28px);font-weight:600;
+.pm-stat .v{display:block;font-size:clamp(21px,2.4vw,28px);font-weight:700;
 letter-spacing:-.02em;margin-top:6px;color:var(--ink);font-variant-numeric:tabular-nums}
 .pm-stat.lead .v{color:var(--accent-ink)}
 .pm-stat .d{display:block;font-size:12px;color:var(--ink-3);margin-top:3px}

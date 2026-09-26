@@ -505,8 +505,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       .st-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
       .st-fail{border-radius:var(--r-inner);padding:10px 13px;margin:8px 0;
         background:var(--bad-wash);box-shadow:inset 0 0 0 1px rgba(179,38,30,.18)}
-      .st-cmt{border-left:2px solid var(--hairline);padding:3px 0 3px 11px;margin:7px 0}
-      .st-cmt.decision{border-left-color:var(--accent)}
+      .st-cmt{background:var(--glass-2);border-radius:8px;padding:6px 10px;margin:6px 0}
+      .st-cmt.decision{background:var(--accent-wash)}
       .st-fact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;
         border-top:1px solid var(--hairline-2)}
       .st-fact:first-child{border-top:0}
@@ -1576,9 +1576,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<details class="st-menu"><summary class="btn btn-sm" aria-label="More actions for this '+esc(pmPlat(p.platform))+' post">More</summary><div class="st-menu-list">'
           +'<button type="button" data-act="vary3" data-id="'+esc(p.id)+'">3 variations</button>'
           +'<button type="button" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
-          +'<button type="button" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>'
+          +(p.status==='published'?'':'<button type="button" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>')
           +'<button type="button" data-act="repurpose" data-id="'+esc(p.id)+'">Repurpose</button>'
-          +'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>'
+          +(p.status==='published'?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
           +'<button type="button" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
           +(p.image_key?'<button type="button" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
           +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
@@ -1740,7 +1740,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var hint=document.getElementById('genHint'); if(hint) hint.style.display=__posts.length?'none':'inline';
         loadActivation(); }
       async function save(id,status){ const body=document.getElementById('b_'+id).value;
-        await fetch('/api/studio/posts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({body,status})});
+        const r=await fetch('/api/studio/posts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({body,status})});
+        // A refusal (the post went live, a 403 on approve) must be said, and must not
+        // reload the list over the words the writer still has in the box.
+        if(!r.ok){ alert((await r.json().catch(function(){ return {}; })).error||'Could not save'); return; }
         // An approve/reject writes a decision entry INTO the thread, so the cached
         // copy is now one entry stale. Drop it (and refetch if the reader has the
         // thread open) rather than showing a decision that silently isn't there.
@@ -1786,7 +1789,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           document.getElementById('rpSource').value=''; await load();
         } finally { btn.disabled=false; btn.textContent=label; } }
       async function repurposePost(id){
-        var input=window.prompt('Repurpose this post to which platforms? (comma-separated)','instagram,linkedin,x');
+        var input=window.prompt('Repurpose this post to which channels? (comma-separated)','telegram,bluesky,mastodon');
         if(!input) return;
         var platforms=input.split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
         if(!platforms.length) return;
@@ -2543,7 +2546,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       .cal-chip.failed .s{color:var(--bad)}
       .cal-more{font:inherit;font-size:12px;font-weight:600;color:var(--accent-ink);background:none;border:0;
         padding:2px;text-align:left;cursor:pointer}
-      .cal-cell:not(.open) .cal-chip:nth-of-type(n+4){display:none}
+      .cal-cell:not(.open) .cal-x{display:none}
       .cal-month{margin:0;min-width:186px;text-align:center;font-variant-numeric:tabular-nums}
       /* Phones: a seven-column month cannot hold a post. Show the days that have
          posts as a list, in date order, and drop the rest. */
@@ -2553,7 +2556,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         .cal-cell.blank,.cal-cell.none{display:none}
         .cal-cell{min-height:0}
         .cal-daynum b{display:inline}
-        .cal-cell:not(.open) .cal-chip:nth-of-type(n+4){display:block}
+        .cal-cell:not(.open) .cal-x{display:block}
         .cal-more{display:none}
       }
     ` }} />
@@ -2561,9 +2564,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
   <section class="pm-panel">
     <div class="pm-hd" style="align-items:center">
       <div class="pm-row" style="gap:8px">
-        <button type="button" class="btn btn-sm" id="prevMonth" aria-label="Previous month">{"\u2039"}</button>
+        <button type="button" class="btn btn-sm" id="prevMonth" aria-label="Previous month">Previous</button>
         <h2 id="monthLabel" class="cal-month">{"\u2014"}</h2>
-        <button type="button" class="btn btn-sm" id="nextMonth" aria-label="Next month">{"\u203A"}</button>
+        <button type="button" class="btn btn-sm" id="nextMonth" aria-label="Next month">Next</button>
       </div>
       <div class="cal-legend">
         <span><i class="cal-dot" />{"Scheduled"}</span>
@@ -2597,7 +2600,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       // this grid. It used to look like a healthy scheduled post \u2014 the same
       // invisibility that let the original publish outage run \u2014 so \`failed\` gets
       // red and a link to the Studio row, where the error and Retry live.
-      function chipHtml(it){
+      function chipHtml(it, i){
         var st = it.status==='published' ? 'published'
                : (it.status==='failed' ? 'failed' : 'scheduled');
         var n = Number(it.publish_attempts)||0;
@@ -2609,7 +2612,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
                 : (retrying ? 'Retrying, '+n+(n===1?' attempt':' attempts')+' failed' : it.snippet);
         var inner = '<span class="top"><i class="cal-dot"></i>'+esc(pmPlat(it.platform))+'<span class="t">'+esc(t)+'</span></span>'
           +'<span class="s">'+esc(sub)+'</span>';
-        var cls = 'cal-chip '+st+(retrying?' retrying':'');
+        var cls = 'cal-chip '+st+(retrying?' retrying':'')+(i>=3?' cal-x':'');
         return st==='failed'
           ? '<a class="'+cls+'" href="/app#post-'+esc(it.id)+'" title="'+esc('Publishing failed. Open in Studio to see why and retry: '+it.snippet)+'">'+inner+'</a>'
           : '<div class="'+cls+'" title="'+esc(it.snippet)+'">'+inner+'</div>';
@@ -2634,8 +2637,8 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
           monthCount+=dayItems.length;
           var isToday=(today.getFullYear()===y&&today.getMonth()===m&&today.getDate()===d);
           var isPast=new Date(y,m,d+1)<=today;
-          var extra=dayItems.length>3 ? '<button type="button" class="cal-more">'+(dayItems.length-3)+' more</button>' : '';
-          html+='<div class="cal-cell'+(isToday?' today':'')+(isPast&&!isToday?' past':'')+(dayItems.length?'':' none')+'">'
+          var extra=dayItems.length>3 ? '<button type="button" class="cal-more" aria-expanded="false" aria-controls="day_'+d+'">'+(dayItems.length-3)+' more</button>' : '';
+          html+='<div id="day_'+d+'" class="cal-cell'+(isToday?' today':'')+(isPast&&!isToday?' past':'')+(dayItems.length?'':' none')+'">'
             +'<span class="cal-daynum"><b>'+DOW[new Date(y,m,d).getDay()]+' </b>'+d+'</span>'
             +dayItems.map(chipHtml).join('')+extra
             +'</div>';
@@ -2672,7 +2675,8 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       document.getElementById('calGrid').addEventListener('click',function(e){
         var b=e.target.closest('.cal-more'); if(!b) return;
         var c=b.closest('.cal-cell'); var open=c.classList.toggle('open');
-        b.textContent=open?'Show less':(c.querySelectorAll('.cal-chip').length-3)+' more';
+        b.setAttribute('aria-expanded',String(open));
+        b.textContent=open?'Show less':c.querySelectorAll('.cal-x').length+' more';
       });
       document.getElementById('prevMonth').onclick=function(){ view.setMonth(view.getMonth()-1); render(); };
       document.getElementById('nextMonth').onclick=function(){ view.setMonth(view.getMonth()+1); render(); };
@@ -2699,7 +2703,7 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
               <option value="admin">admin</option>
             </select>
           </div>
-          <button type="submit" class="btn btn-solid" id="inviteBtn">Create invite</button>
+          <button type="submit" class="btn btn-accent" id="inviteBtn">Create invite</button>
         </div>
       </form>
       <div id="inviteResult" style="display:none">
@@ -3943,6 +3947,11 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
       .rs-note{font-size:12.5px;color:var(--ink-3);margin:0}
       .rs-fine{font-size:12.5px;color:var(--ink-3);margin:12px 0 0}
       @media (max-width:900px){.rs-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media (max-width:640px){
+        .rs-tabs{display:flex;overflow-x:auto;gap:6px;margin:0 -4px 16px;padding:2px 4px;scrollbar-width:none}
+        .rs-tab{width:auto;flex:none;padding:9px 13px}
+        .rs-tab span{display:none}
+      }
     ` }} />
   <PageHead title={<><span id="rsLine">Know before you write</span><span class="quiet" id="rsQuiet" hidden /></>} lede={"Market, competitors, benchmarks, buyers and a plan. Every figure comes from a source you gave it or from your own numbers."} />
   <div class="pm-stack">
@@ -4492,29 +4501,29 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
         if(b) unassignPost(b.dataset.unassignId);
       });
 
-      function toggleNew(open){
+      function toggleNew(open, focus){
         var box=document.getElementById('newCamp'), btn=document.getElementById('newCampBtn');
         if(open==null) open=box.hidden;
         box.hidden=!open; btn.setAttribute('aria-expanded',String(open));
-        if(open){ var n=box.querySelector('input[name=name]'); if(n) n.focus(); }
+        if(open&&focus){ var n=box.querySelector('input[name=name]'); if(n) n.focus(); }
       }
-      document.getElementById('newCampBtn').addEventListener('click',function(){ toggleNew(); });
+      document.getElementById('newCampBtn').addEventListener('click',function(){ toggleNew(null,true); });
       document.getElementById('d_del').addEventListener('click',function(){ if(openId) delCampaign(openId); });
       // The headline says what the campaigns are doing, from the same numbers as the rows.
       function summarise(list){
         var line=document.getElementById('cpLine'), q=document.getElementById('cpQuiet');
         if(!list.length){ line.textContent='Money, grouped by campaign'; q.hidden=true; return; }
-        var rev=0, spend=0, over=0;
+        var rev=0, spend=0, over=0, pending=0;
         list.forEach(function(cp){
           rev+=Number(cp.roi.revenue_cents)||0; spend+=Number(cp.roi.spend_cents)||0;
           if(cp.roi.budget_used_pct!=null&&cp.roi.budget_used_pct>100) over++;
+          if(cp.budget_status==='pending_review') pending++;
         });
-        line.textContent=rev ? 'Campaigns made '+money(rev)+'.' : 'Nothing earned by a campaign yet.';
+        line.textContent=rev ? 'Campaigns made '+money(rev)+(spend?' on '+money(spend)+' of spend.':'.') : 'Nothing earned by a campaign yet.';
         var parts=[];
-        if(spend) parts.push('On '+money(spend)+' of spend');
-        if(over) parts.push(over+(over===1?' is':' are')+' over budget');
-        q.textContent=parts.length ? parts.join(', and ')+'.' : 'No spend recorded yet.';
-        q.hidden=false;
+        if(over) parts.push(over+(over===1?' campaign is':' campaigns are')+' over budget.');
+        if(pending) parts.push(pending+(pending===1?' budget change waits':' budget changes wait')+' for sign-off.');
+        q.textContent=parts.join(' '); q.hidden=!parts.length;
       }
       async function delCampaign(id){
         if(!confirm('Delete this campaign? Its posts are kept and simply unassigned.')) return;
@@ -4628,8 +4637,8 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
       .q-money .was{font-size:15px;color:var(--ink-3);text-decoration:line-through}
       .q-money .arw{color:var(--ink-3);font-size:15px}
       .q-money .now{font-size:26px;font-weight:680;color:var(--accent-ink);letter-spacing:-.025em}
-      .st-cmt{border-left:2px solid var(--hairline);padding:3px 0 3px 11px;margin:7px 0}
-      .st-cmt.decision{border-left-color:var(--accent)}
+      .st-cmt{background:var(--glass-2);border-radius:8px;padding:6px 10px;margin:6px 0}
+      .st-cmt.decision{background:var(--accent-wash)}
     ` }} />
   <PageHead title={<><span id="qLine">What is waiting on you</span><span class="quiet" id="qQuiet" hidden /></>} lede={"Longest-waiting first. Posts and budgets, in one inbox. Nothing here is live until it is approved."} />
   <div class="pm-stack">
@@ -4793,7 +4802,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
               +'<strong>'+esc(b.name)+'</strong>'
               +'<span class="who">'+esc(waitingLabel(b.waiting_ms))+'</span></div>'
             +'<div class="q-money"><span class="was">'+esc(from)+'</span>'
-              +'<span class="arw">\u2192</span><span class="now">'+esc(to)+'</span></div>'
+              +'<span class="arw">to</span><span class="now">'+esc(to)+'</span></div>'
             +'<div class="pm-meta">'+esc(who)+'</div>'
             +budgetApprovalHtml(b)
             +(__canReview
@@ -4844,14 +4853,23 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
       function headline(){
         var line=document.getElementById('qLine'), q=document.getElementById('qQuiet');
         if(!__loaded) return;
-        var n=__items.length, b=__budgets.length;
-        if(!n&&!b){ line.textContent='Nothing waits on you.'; q.hidden=true; return; }
+        // "On you" only counts what this person can decide; the rest waits for another
+        // approver. Budgets are not per brand, so a brand filter leaves them out.
+        var sel=document.getElementById('qBrand'), brand=sel.value?sel.options[sel.selectedIndex].text:'';
+        var mine=__items.filter(function(x){ return x.can_approve!==false; });
+        var bud=brand?[]:__budgets.filter(function(x){ return x.can_approve!==false; });
+        var n=mine.length, b=bud.length, others=__items.length-n;
+        var where=brand?' in '+brand:'';
+        if(!n&&!b){
+          line.textContent=others ? others+(others===1?' post waits':' posts wait')+where+' for another approver.' : 'Nothing waits on you'+where+'.';
+          q.hidden=true; return;
+        }
         var parts=[];
         if(n) parts.push(n+(n===1?' post':' posts'));
         if(b) parts.push(b+(b===1?' budget':' budgets'));
-        line.textContent=parts.join(' and ')+(n+b===1?' waits':' wait')+' on you.';
+        line.textContent=parts.join(' and ')+where+(n+b===1?' waits':' wait')+' on you.';
         var oldest=0;
-        __items.concat(__budgets).forEach(function(x){ oldest=Math.max(oldest,Number(x.waiting_ms)||0); });
+        mine.concat(bud).forEach(function(x){ oldest=Math.max(oldest,Number(x.waiting_ms)||0); });
         q.textContent='The oldest has been '+waitingLabel(oldest)+'.'; q.hidden=false;
       }
       function renderQueue(){

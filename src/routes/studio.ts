@@ -583,7 +583,7 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
         action: "post.unapproved_by_edit",
         entity_type: "post",
         entity_id: id,
-        summary: `Edited a ${existing.status} post; it went back to draft for review`,
+        summary: `Edited ${/^[aeiou]/.test(existing.status) ? "an" : "a"} ${existing.status} post; it went back to draft for review`,
         meta: { from: existing.status }
       });
       existing.status = "draft";
