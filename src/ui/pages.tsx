@@ -4602,8 +4602,8 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
       .q-row:first-child{border-top:0}
       .q-row:hover{background:var(--hover-bg)}
       .q-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:11px}
-      .q-meta .who{margin-left:auto;font-family:var(--font-mono);font-variant-numeric:tabular-nums;
-        font-size:11.5px;color:var(--ink-3);letter-spacing:0}
+      /* Amber: the one colour for "waiting on a person", which is what this is. */
+      .q-meta .who{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--warn)}
       /* The body reads like something you are meant to READ before you judge it \u2014 a notch
          larger than the base clamp, with the disclosure button as a real affordance. See
          CSS_DISCLOSURE in src/ui/design.tsx. */
@@ -4624,25 +4624,22 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
       /* A budget request is money, not a post \u2014 same inbox, its own reading. The struck
          old figure and the accent new figure read the DIRECTION of the change without
          arithmetic, and a left rule marks the row as a different KIND of thing. */
-      .q-budget{padding-left:15px;box-shadow:inset 3px 0 0 var(--accent-wash)}
-      .q-money{display:flex;align-items:baseline;gap:11px;margin:10px 0;
-        font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+      .q-money{display:flex;align-items:baseline;gap:11px;margin:10px 0;font-variant-numeric:tabular-nums}
       .q-money .was{font-size:15px;color:var(--ink-3);text-decoration:line-through}
       .q-money .arw{color:var(--ink-3);font-size:15px}
       .q-money .now{font-size:26px;font-weight:680;color:var(--accent-ink);letter-spacing:-.025em}
       .st-cmt{border-left:2px solid var(--hairline);padding:3px 0 3px 11px;margin:7px 0}
       .st-cmt.decision{border-left-color:var(--accent)}
     ` }} />
-  <PageHead eyebrow="Review queue" title="What is waiting on you" lede={"Longest-waiting first \u2014 whatever is holding someone up sits at the top. Posts and money, in one inbox."} />
+  <PageHead title={<><span id="qLine">What is waiting on you</span><span class="quiet" id="qQuiet" hidden /></>} lede={"Longest-waiting first. Posts and budgets, in one inbox. Nothing here is live until it is approved."} />
   <div class="pm-stack">
-    <Panel title="Waiting for review" sub="Nothing here is live yet. Approve it and it moves on; reject it and the writer gets your note." actions={<>
-        <span id="qCount" class="pill pill-accent" style="display:none" />
-        <select id="qBrand" onchange="loadQueue()" style="width:auto;margin:0" aria-label="Filter by brand"><option value="">all brands</option></select>
+    <Panel title="Posts" sub="Approve and it moves on to be scheduled. Reject and the writer gets your note." actions={<>
+        <select id="qBrand" onchange="loadQueue()" style="width:auto;margin:0" aria-label="Filter by brand"><option value="">All brands</option></select>
       </>}>
       <div id="queueList"><Skeleton rows={3} /></div>
       <p id="qReadOnly" class="pm-note" style="display:none">{"You have read-only access \u2014 an approver decides on these."}</p>
     </Panel>
-    <Panel id="budgetCard" style="display:none" title="Budget approvals" sub="Campaign budgets waiting for sign-off. The new amount is not being spent against until it is approved." actions={<span id="bCount" class="pm-meta" />}><div id="budgetList" /></Panel>
+    <Panel id="budgetCard" style="display:none" title="Budgets" sub="The new amount is not spent against until it is approved." actions={<span id="bCount" class="pm-meta" />}><div id="budgetList" /></Panel>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper from src/ui/design.tsx. Every id here travels
@@ -4736,7 +4733,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
           const r=await fetch('/api/brand/list'); if(!r.ok) return;
           const {brands}=await r.json();
           (brands||[]).forEach(function(b){ __brands[b.id]=b.name; });
-          document.getElementById('qBrand').innerHTML='<option value="">all brands</option>'
+          document.getElementById('qBrand').innerHTML='<option value="">All brands</option>'
             +(brands||[]).map(function(b){ return '<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>'; }).join('');
           renderQueue();
         }catch(e){}
@@ -4766,11 +4763,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
       var __budgets=[];
       // Cents \u2192 money, formatted CLIENT-side so the page never has to trust a
       // pre-formatted string from the API. Integer cents in, "$1,234.56" out.
-      function bmoney(c){
-        var n=Number(c);
-        if(!isFinite(n)) n=0;
-        return '$'+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-      }
+      function bmoney(c){ return pmMoney(c); }
       function budgetApprovalHtml(b){
         var a=b.approvals;
         if(!a||!(a.need>1)) return '';
@@ -4788,6 +4781,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
         var card=document.getElementById('budgetCard');
         card.style.display=__budgets.length?'block':'none';
         document.getElementById('bCount').textContent=__budgets.length?(__budgets.length+' waiting'):'';
+        headline();
         document.getElementById('budgetList').innerHTML=__budgets.map(function(b){
           // BOTH NUMBERS, ALWAYS. "approve $50,000" is not a decision anybody should
           // make without seeing what it replaces. The old figure is struck through so
@@ -4804,9 +4798,9 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
             +budgetApprovalHtml(b)
             +(__canReview
               ? '<div class="q-verdict">'
-                +'<input class="bnote" data-campaign-id="'+esc(b.id)+'" placeholder="note (optional) \u2014 the requester will be notified with this note">'
+                +'<input class="bnote" data-campaign-id="'+esc(b.id)+'" placeholder="Note (optional). The requester sees it.">'
                 +'<button type="button" class="bDecide" data-campaign-id="'+esc(b.id)+'" data-decision="approved"'+budgetBlockAttr(b)+'>Approve budget</button>'
-                +'<button type="button" class="btn-danger bDecide" data-campaign-id="'+esc(b.id)+'" data-decision="rejected">Reject</button>'
+                +'<button type="button" class="bDecide" data-campaign-id="'+esc(b.id)+'" data-decision="rejected">Reject</button>'
                 +'</div>'
               : '')
             +'</div>';
@@ -4846,13 +4840,25 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
         }
         await loadQueue();
       }
+      // The headline is the queue in one sentence: how much waits, and for how long.
+      function headline(){
+        var line=document.getElementById('qLine'), q=document.getElementById('qQuiet');
+        if(!__loaded) return;
+        var n=__items.length, b=__budgets.length;
+        if(!n&&!b){ line.textContent='Nothing waits on you.'; q.hidden=true; return; }
+        var parts=[];
+        if(n) parts.push(n+(n===1?' post':' posts'));
+        if(b) parts.push(b+(b===1?' budget':' budgets'));
+        line.textContent=parts.join(' and ')+(n+b===1?' waits':' wait')+' on you.';
+        var oldest=0;
+        __items.concat(__budgets).forEach(function(x){ oldest=Math.max(oldest,Number(x.waiting_ms)||0); });
+        q.textContent='The oldest has been '+waitingLabel(oldest)+'.'; q.hidden=false;
+      }
       function renderQueue(){
-        var qc=document.getElementById('qCount');
-        qc.textContent=__items.length?(__items.length+' waiting on you'):'';
-        qc.style.display=__items.length?'inline-flex':'none';
+        headline();
         document.getElementById('queueList').innerHTML=__items.map(function(it){
           return '<div class="q-row">'
-            +'<div class="q-meta"><span class="pill">'+esc(it.platform)+'</span>'
+            +'<div class="q-meta"><span class="pill">'+esc(pmPlat(it.platform))+'</span>'
               +'<span class="muted">'+esc(brandName(it.brand_id))+'</span>'
               +'<span class="who">'+esc(waitingLabel(it.waiting_ms))+'</span></div>'
             // THE BODY, READABLE. It stays collapsed by default \u2014 the queue's whole
@@ -4881,9 +4887,9 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
             // cannot cast \u2014 a courtesy only; the API 403s either way.
             +(__canReview
               ? '<div class="q-verdict">'
-                +'<input id="qnote_'+esc(it.id)+'" placeholder="note (optional) \u2014 the submitter will be notified with this note">'
+                +'<input id="qnote_'+esc(it.id)+'" placeholder="Note (optional). The writer sees it.">'
                 +'<button type="button" class="qDecide" data-post-id="'+esc(it.id)+'" data-decision="approved"'+blockAttr(it)+'>Approve</button>'
-                +'<button type="button" class="btn-danger qDecide" data-post-id="'+esc(it.id)+'" data-decision="rejected">Reject</button>'
+                +'<button type="button" class="qDecide" data-post-id="'+esc(it.id)+'" data-decision="rejected">Reject</button>'
                 +'</div>'
               : '')
             // Review rounds: the conversation that produced (or is producing) the
