@@ -44,3 +44,58 @@ describe("sample workspace", () => {
     expect((await again.req("GET", "/api/account")).json.accountId).toBe(a.accountId);
   });
 });
+
+describe("a sample seat never keeps a person alive", () => {
+  const sampleOf = (w: ReturnType<typeof testWorld>, userId: string) =>
+    w.db.sqlite.prepare("SELECT id FROM accounts WHERE sample_user_id = ?").get(userId) as any;
+  const userExists = (w: ReturnType<typeof testWorld>, userId: string) =>
+    !!w.db.sqlite.prepare("SELECT 1 FROM users WHERE id = ?").get(userId);
+
+  it("deleting your only account deletes your login and your sample", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    await a.b.req("POST", "/auth/sample");
+    const sampleId = sampleOf(w, a.userId).id;
+    // Back in the real account (the delete must name the account you are in).
+    w.db.sqlite.prepare("UPDATE sessions SET account_id = ? WHERE user_id = ?").run(a.accountId, a.userId);
+    expect((await a.b.req("DELETE", "/api/account", { accountId: a.accountId })).status).toBe(200);
+    expect(userExists(w, a.userId)).toBe(false);
+    expect(w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM accounts WHERE id = ?").get(sampleId)).toEqual({ n: 0 });
+    expect((w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM posts WHERE account_id = ?").get(sampleId) as any).n).toBe(0);
+    const again = w.browser();
+    expect((await again.req("POST", "/auth/login", { email: a.email, password: a.password })).status).toBe(401);
+  });
+
+  it("a member removed from their last real account goes, sample and all", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const x = await w.signup("xavier");
+    w.addSeat(x.userId, a.accountId, "editor");
+    // xavier's own account goes; the seat in acme and a sample remain.
+    w.db.sqlite.prepare("UPDATE sessions SET account_id = ? WHERE user_id = ?").run(x.accountId, x.userId);
+    await x.b.req("POST", "/auth/sample");
+    w.db.sqlite.prepare("UPDATE sessions SET account_id = ? WHERE user_id = ?").run(x.accountId, x.userId);
+    expect((await x.b.req("DELETE", "/api/account", { accountId: x.accountId })).status).toBe(200);
+    expect(userExists(w, x.userId)).toBe(true);
+    expect(sampleOf(w, x.userId)).toBeTruthy();
+    expect((await a.b.req("DELETE", `/api/team/${x.userId}`)).status).toBe(200);
+    expect(userExists(w, x.userId)).toBe(false);
+    expect(sampleOf(w, x.userId)).toBeUndefined();
+  });
+
+  it("parallel requests build one sample, not several", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const rs = await Promise.all([1, 2, 3].map(() => a.b.req("POST", "/auth/sample")));
+    expect(rs.some((r) => r.status === 200)).toBe(true);
+    for (const r of rs) expect([200, 409]).toContain(r.status);
+    expect((w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM accounts WHERE is_sample = 1").get() as any).n).toBe(1);
+  });
+
+  it("/auth/switch will not enter a sample", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const sampleId = (await a.b.req("POST", "/auth/sample")).json.accountId;
+    expect((await a.b.req("POST", "/auth/switch", { accountId: sampleId })).status).toBe(404);
+  });
+});

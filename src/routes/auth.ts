@@ -13,7 +13,7 @@ import { auditAsUser } from "../db/audit-actor";
 import { RESET_TTL_MINUTES, RESET_TTL_MS, consumeReset, createResetForEmail, deleteUserResetsStmt, getReset } from "../db/password-reset";
 import { createSession, deleteUserSessionsStmt, destroySession, getSession, switchSessionAccount } from "../db/sessions";
 import { sendEmail } from "../email/send";
-import { sampleAccountFor } from "../demo/sample";
+import { SampleBusy, sampleAccountFor } from "../demo/sample";
 import { passwordResetEmail, welcomeEmail } from "../email/templates";
 import { checkRate, clientIp, rateLimit, rateLimited } from "../mw/ratelimit";
 
@@ -281,6 +281,10 @@ authRoutes.post(
     // "No such account" and "not a member" get the same answer, so the switch
     // cannot be used to probe which accounts exist.
     if (typeof accountId !== "string" || !accountId) return c.json({ error: "not found" }, 404);
+    // The sample is entered only through /auth/sample, which never makes it the
+    // landing account; /switch would.
+    const target = await c.env.DB.prepare("SELECT is_sample FROM accounts WHERE id = ?").bind(accountId).first();
+    if (!target || target.is_sample) return c.json({ error: "not found" }, 404);
     if (!await switchSessionAccount(c.env.DB, getCookie(c, "sid"), accountId)) return c.json({ error: "not found" }, 404);
     await auditAsUser(c.env.DB, accountId, c.get("userId"), {
       action: "session.switched",
@@ -300,8 +304,20 @@ authRoutes.post(
   requireAuth,
   rateLimit({ limit: 20, windowSec: 900, keyFn: (c) => `sample:${c.get("userId")}` }),
   async (c) => {
-    const accountId = await sampleAccountFor(c.env, c.get("userId"));
+    let accountId;
+    try {
+      accountId = await sampleAccountFor(c.env, c.get("userId"));
+    } catch (e) {
+      if (e instanceof SampleBusy) return c.json({ error: "Your sample workspace is being built. Try again in a moment." }, 409);
+      throw e;
+    }
     if (!await switchSessionAccount(c.env.DB, getCookie(c, "sid"), accountId, Date.now(), false)) return c.json({ error: "not found" }, 404);
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "session.switched",
+      entity_type: "user",
+      entity_id: c.get("userId"),
+      summary: "Opened the sample workspace"
+    });
     return c.json({ ok: true, accountId });
   }
 );

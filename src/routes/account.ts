@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from "../auth/password";
 import { requireRole } from "../auth/roles";
-import { deleteAccountCascade, findUserById, listUserAccounts, updatePassword } from "../db/accounts";
+import { deleteAccountCascade, dropOrphanSamples, findUserById, listUserAccounts, updatePassword } from "../db/accounts";
 import { recordAudit } from "../db/audit";
 import { auditAsUser, resolveActor } from "../db/audit-actor";
 import { deleteMediaKeys, sweepAccountMedia } from "../db/media";
@@ -148,6 +148,8 @@ accountRoutes.delete("/", requireRole("owner"), async (c) => {
   const sweep = await sweepAccountMedia(c.env.MEDIA, accountId);
   const logoDeleted = logoKey ? await deleteMediaKeys(c.env.MEDIA, accountId, [logoKey]) : 0;
   await deleteAccountCascade(c.env.DB, accountId);
+  // The people who went with it take their sample workspaces with them.
+  await dropOrphanSamples(c.env.DB);
   await recordAudit(c.env.DB, {
     account_id: accountId,
     ...actor,

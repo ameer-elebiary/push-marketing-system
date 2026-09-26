@@ -112,13 +112,17 @@ describe("deleteAccountCascade", () => {
     // every seat is in this account (migration 0010: users carry no account_id).
     // A table deleted "WHERE id = ?" would take the row whose id happens to equal
     // the account id -- so only accounts may use that.
-    const ONLY_HERE = "\\(SELECT user_id FROM memberships WHERE account_id = \\?1 AND user_id NOT IN \\(SELECT user_id FROM memberships WHERE account_id <> \\?1\\)\\)";
+    // A seat in a sample workspace (0011) does not count as a seat elsewhere.
+    const REAL_SEAT = "account_id NOT IN \\(SELECT id FROM accounts WHERE is_sample = 1\\)";
+    const ONLY_HERE = `\\(SELECT user_id FROM memberships WHERE account_id = \\?1 AND user_id NOT IN \\(SELECT user_id FROM memberships WHERE account_id <> \\?1 AND ${REAL_SEAT}\\)\\)`;
     const shapes = [
       /^DELETE FROM (?!accounts )\w+ WHERE account_id = \?$/,
       /^DELETE FROM accounts WHERE id = \?$/,
       new RegExp(`^DELETE FROM (sessions|password_resets) WHERE user_id IN ${ONLY_HERE}$`),
       new RegExp(`^DELETE FROM users WHERE id IN ${ONLY_HERE}$`),
-      /^UPDATE users SET default_account_id = \(SELECT account_id FROM memberships WHERE user_id = users\.id AND account_id <> \?1 ORDER BY created_at, account_id LIMIT 1\) WHERE default_account_id = \?1$/,
+      // Their seats in their own sample workspaces, which go with them.
+      new RegExp(`^DELETE FROM memberships WHERE user_id IN ${ONLY_HERE} AND account_id <> \\?1$`),
+      new RegExp(`^UPDATE users SET default_account_id = \\(SELECT account_id FROM memberships WHERE user_id = users\\.id AND account_id <> \\?1 AND ${REAL_SEAT} ORDER BY created_at, account_id LIMIT 1\\) WHERE default_account_id = \\?1$`),
     ];
     for (const s of db.statements) {
       expect(shapes.some((re) => re.test(s)), s).toBe(true);

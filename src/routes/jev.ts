@@ -19,6 +19,10 @@ jevRoutes.use("*", requireAuth);
 jevRoutes.post("/content-check", requireRole("viewer"), rateLimit({ limit: 300, windowSec: 86400, keyFn: (c) => `jev:${c.get("accountId")}` }), async (c) => {
   if (!jevFor(c.env)) return c.json({ error: "content check not configured (TYPESAFE_API_KEY)" }, 503);
   const accountId = c.get("accountId");
+  // A paid call per check: a sample workspace (a fresh account per person) must not
+  // become a way round the per-account budget.
+  const acct = await c.env.DB.prepare("SELECT is_sample FROM accounts WHERE id = ?").bind(accountId).first();
+  if (acct?.is_sample) return c.json({ error: "Content checks are not available in the sample workspace." }, 403);
   const payload = await c.req.json().catch(() => null);
   if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return c.json({ error: "invalid JSON body" }, 400);
   const body = payload as Record<string, unknown>;

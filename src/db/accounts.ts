@@ -116,7 +116,8 @@ export async function setMemberRole(db, accountId, userId, role) {
  * Owners are refused by every statement, so removing one is a no-op.
  */
 export async function removeMember(db, accountId, userId) {
-  const noSeatLeft = "NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1)";
+  // A seat in one's own sample workspace is not a seat: it must not keep a login alive.
+  const noSeatLeft = `NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1 AND ${REAL_SEAT})`;
   const [, seat] = await db.batch([
     // Their sessions IN THIS ACCOUNT. Every request re-checks the membership
     // anyway (requireAuth), so this is tidiness, not the security boundary.
@@ -126,13 +127,15 @@ export async function removeMember(db, accountId, userId) {
     db.prepare("DELETE FROM memberships WHERE user_id = ?1 AND account_id = ?2 AND role <> 'owner'").bind(userId, accountId),
     // Login must not land in an account they just left.
     db.prepare(
-      "UPDATE users SET default_account_id = (SELECT account_id FROM memberships WHERE user_id = ?1 ORDER BY created_at, account_id LIMIT 1) WHERE id = ?1 AND default_account_id = ?2 AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1 AND account_id = ?2)"
+      `UPDATE users SET default_account_id = (SELECT account_id FROM memberships WHERE user_id = ?1 AND ${REAL_SEAT} ORDER BY created_at, account_id LIMIT 1) WHERE id = ?1 AND default_account_id = ?2 AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1 AND ${REAL_SEAT}) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?1 AND account_id = ?2)`
     ).bind(userId, accountId),
     // Last seat gone: the identity goes too, exactly as a removal did before.
     db.prepare(`DELETE FROM sessions WHERE user_id = ?1 AND ${noSeatLeft}`).bind(userId),
     db.prepare(`DELETE FROM password_resets WHERE user_id = ?1 AND ${noSeatLeft}`).bind(userId),
+    db.prepare(`DELETE FROM memberships WHERE user_id = ?1 AND ${noSeatLeft}`).bind(userId),
     db.prepare("DELETE FROM users WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = users.id)").bind(userId)
   ]);
+  await dropOrphanSamples(db);
   return (seat.meta?.changes ?? 0) > 0;
 }
 export async function updatePassword(db, userId, passwordHash) {
@@ -173,17 +176,28 @@ var ACCOUNT_SCOPED_TABLES = [
 ];
 // People whose every seat is in this account. They go with it; anyone who
 // also belongs somewhere else keeps their login and their other accounts.
-var ONLY_HERE = "SELECT user_id FROM memberships WHERE account_id = ?1 AND user_id NOT IN (SELECT user_id FROM memberships WHERE account_id <> ?1)";
+// A seat in a real account. A sample-workspace seat never keeps a person alive.
+var REAL_SEAT = "account_id NOT IN (SELECT id FROM accounts WHERE is_sample = 1)";
+var ONLY_HERE = `SELECT user_id FROM memberships WHERE account_id = ?1 AND user_id NOT IN (SELECT user_id FROM memberships WHERE account_id <> ?1 AND ${REAL_SEAT})`;
+// Samples whose person is gone. Keyed on sample_user_id, not on memberships, so it
+// holds whether or not the seat row was cascaded away with the user.
+export async function dropOrphanSamples(db) {
+  const { results } = await db.prepare(
+    "SELECT id FROM accounts WHERE is_sample = 1 AND (sample_user_id IS NULL OR sample_user_id NOT IN (SELECT id FROM users))"
+  ).all();
+  for (const r of results || []) await deleteAccountCascade(db, r.id);
+}
 export async function deleteAccountCascade(db, accountId) {
   await db.batch([
     // Identities first: sessions reference users, and a user deleted here takes
     // its seat in this account with it (ON DELETE CASCADE).
     db.prepare(`DELETE FROM sessions WHERE user_id IN (${ONLY_HERE})`).bind(accountId),
     db.prepare(`DELETE FROM password_resets WHERE user_id IN (${ONLY_HERE})`).bind(accountId),
+    db.prepare(`DELETE FROM memberships WHERE user_id IN (${ONLY_HERE}) AND account_id <> ?1`).bind(accountId),
     db.prepare(`DELETE FROM users WHERE id IN (${ONLY_HERE})`).bind(accountId),
     // Survivors whose login landed here now land in one of their other accounts.
     db.prepare(
-      "UPDATE users SET default_account_id = (SELECT account_id FROM memberships WHERE user_id = users.id AND account_id <> ?1 ORDER BY created_at, account_id LIMIT 1) WHERE default_account_id = ?1"
+      `UPDATE users SET default_account_id = (SELECT account_id FROM memberships WHERE user_id = users.id AND account_id <> ?1 AND ${REAL_SEAT} ORDER BY created_at, account_id LIMIT 1) WHERE default_account_id = ?1`
     ).bind(accountId),
     ...ACCOUNT_SCOPED_TABLES.map((t) => db.prepare(`DELETE FROM ${t} WHERE account_id = ?`).bind(accountId)),
     db.prepare("DELETE FROM accounts WHERE id = ?").bind(accountId)
