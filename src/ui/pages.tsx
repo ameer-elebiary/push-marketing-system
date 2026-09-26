@@ -518,6 +518,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         background:var(--glass-1);border-radius:10px;box-shadow:inset 0 0 0 1px var(--hairline);
         font-size:13px;color:var(--ink-2)}
       .st-next[hidden]{display:none}
+      body.st-first .st-heads,body.st-first #genCard,body.st-first .st-over,body.st-first .st-week{display:none}
       .st-heads{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:16px}
       .st-heads .st-next{margin:0}
       .st-brandline{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink-3)}
@@ -699,8 +700,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
   </PageHead>
   <div class="pm-stack">
     <div id="firstRunHero" class="st-hero" style="display:none">
-      <h2>Set up your brand in 30 seconds</h2>
-      <p>{"Paste your website \u2014 we'll draft your brand, voice and audience for you."}</p>
+      <h2>Paste your website</h2>
+      <p>{"About 30 seconds. You review the draft before anything is saved."}</p>
       <div class="pm-row" style="max-width:520px;gap:8px">
         <input id="heroImportUrl" placeholder="https://yourbrand.com" style="flex:1;min-width:210px;margin:0" />
         <button type="button" class="btn btn-accent" id="heroImportBtn" onclick="importSite(true)">Read my site</button>
@@ -767,7 +768,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         </section>
       </div>
     </div>
-    <section class="pm-panel st-card" aria-labelledby="weekH">
+    <section class="pm-panel st-card st-week" aria-labelledby="weekH">
       <div class="st-ch"><h2 id="weekH">This week</h2><span class="n" id="weekCount" />
         <div class="end st-legend" aria-hidden="true">{raw(
           [[1, "Draft"], [2, "In review"], [3, "Scheduled"], [4, "Live"]].map(([n, l]) =>
@@ -1040,6 +1041,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         const d=Object.fromEntries(new FormData(f).entries());
         d.donts=d.dont?[d.dont]:[]; delete d.dont;
         const r=await fetch('/api/brand',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
+        // The first brand ends first-run: reload into the working studio.
+        if(r.ok&&document.body.classList.contains('st-first')){ location.reload(); return false; }
         alert(r.ok?'Brand saved':'error'); return false; }
       function openSetup(el){ var d=el&&el.closest&&el.closest('details.st-setup'); if(d) d.open=true; }
       function scrollToTeach(){ var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
@@ -1081,6 +1084,14 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // with a brand lands straight in the working studio.
           var brandDone=(steps.find(function(s){return s.key==='brand';})||{}).done;
           document.getElementById('firstRunHero').style.display=brandDone?'none':'block';
+          // A brand-new account has nothing to review, nothing earned and no brand to
+          // write for: the page says what to do first and shows only that.
+          document.body.classList.toggle('st-first', !brandDone);
+          if(!brandDone){
+            document.getElementById('needLine').textContent='Start with your brand.';
+            var ml=document.getElementById('moneyLine'); ml.hidden=false;
+            ml.textContent='mrkd reads your website and drafts your voice and audience.';
+          }
           // The checklist retires once the account is activated (every step done) OR the
           // user dismissed it \u2014 otherwise it keeps carrying them to the next step.
           var wrap=document.getElementById('activationChecklist');
@@ -1105,7 +1116,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           var nudge=document.getElementById('actNext');
           if(next){
             var ntgt=ACT_TARGET[next.key]||'#teachCard';
-            nudge.innerHTML='<strong style="color:var(--ink-2);font-weight:600">Next</strong> \u2192 '
+            nudge.innerHTML='<strong style="color:var(--ink-2);font-weight:600">Next:</strong> '
               +'<a data-act-go="'+esc(ntgt)+'" style="color:var(--accent-ink);font-weight:600;cursor:pointer">'
               +esc(next.label)+'</a>';
           } else { nudge.textContent=''; }
@@ -1935,7 +1946,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
 
       function setNeed(n){
         needTotal=n;
-        var el=document.getElementById('needLine'); if(el) el.textContent=n?(n+(n===1?' post needs you.':' posts need you.')):'Nothing needs you.';
+        var el=document.getElementById('needLine'); if(el&&!document.body.classList.contains('st-first')) el.textContent=n?(n+(n===1?' post needs you.':' posts need you.')):'Nothing needs you.';
         var c=document.getElementById('needsCount'); if(c) c.textContent=n?String(n):'';
         if(typeof loadQueueCount==='function') loadQueueCount();
       }
