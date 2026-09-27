@@ -2208,9 +2208,11 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
   <PageHead title={<><span id="dbLine">What the marketing made</span><span class="quiet" id="dbQuiet" hidden /></>} lede={"Every number here was recorded by you or reported by a channel. Nothing is modelled."} />
   <div class="pm-stack">
     <div id="roiNudge" class="pm-panel" style="display:none">
-      <p style="margin:0">
-        {"No results recorded yet \u2014 publish a post, then record how it did. That's how the system proves ROI."}
+      <h2 style="margin:0 0 6px">No results yet</h2>
+      <p style="margin:0 0 12px;max-width:62ch">
+        {"Two ways in: connect your store and each sale lands on the post that brought the buyer, or record a post's spend and revenue by hand below."}
       </p>
+      <a class="btn btn-accent" href="/settings#s-attribution">Connect your store</a>
     </div>
     <section class="pm-panel db-sum" aria-label="Summary">
       <div class="pm-bar" aria-hidden="true">
