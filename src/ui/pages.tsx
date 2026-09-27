@@ -2810,23 +2810,36 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
     ` }} />
 </Layout>;
 export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/settings" />}>
-  <PageHead eyebrow="Settings" title="How this account behaves" lede="Sign-in, plan, approval policy, branding and connected channels. Admin-only controls stay hidden until the API says you are one.">
+  <style dangerouslySetInnerHTML={{ __html: `
+      /* A long page gets a table of contents that stays put, in page order. */
+      .set-wrap{display:grid;grid-template-columns:176px minmax(0,1fr);gap:clamp(24px,3vw,40px);align-items:start}
+      .set-wrap>.pm-secnav{position:sticky;top:24px;flex-direction:column;gap:2px;margin:4px 0 0}
+      .set-wrap>.pm-secnav a{background:none;box-shadow:none;border-radius:8px;padding:7px 10px;font-size:13.5px}
+      .set-wrap>.pm-secnav a[aria-current="true"]{background:var(--glass-1);color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 1px var(--hairline)}
+      .set-body .pm-sec-hd h2{font-size:clamp(18px,1.8vw,20px);letter-spacing:-.02em}
+      .set-body .card>h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
+      @media (max-width:1100px){
+        .set-wrap{grid-template-columns:minmax(0,1fr)}
+        .set-wrap>.pm-secnav{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 4px}
+        .set-wrap>.pm-secnav a{white-space:nowrap}
+      }
+    ` }} />
+  <PageHead title={<><span id="setLine">Settings</span><span class="quiet" id="setQuiet" hidden /></>} lede="Sign-in, approvals, channels, brands and billing. Controls your role cannot use stay hidden." />
+  <div class="set-wrap">
     <SecNav items={[
         { href: "#s-account", label: "Account" },
         { href: "#s-approvals", label: "Approvals" },
         { href: "#s-notifications", label: "Notifications" },
+        { href: "#s-clients", label: "Client-facing" },
         { href: "#s-attribution", label: "Attribution" },
         { href: "#s-channels", label: "Channels" },
         { href: "#s-brands", label: "Brands" },
         { href: "#s-billing", label: "Plan & billing" },
-        { href: "#s-clients", label: "Client-facing" },
         { href: "#s-danger", label: "Danger zone", danger: true }
       ]} />
-  </PageHead>
+    <div class="set-body">
   <Section id="s-account" title="Account & sign-in" sub="Who you are on this account, and the password you get in with.">
     <div class="card">
-      <h2>Account</h2>
-      <p class="pm-sub">Your account and sign-in.</p>
       <div id="acctInfo" class="pm-stats" style="margin-top:14px">
         <div class="pm-stat">
           <span class="k">Account</span>
@@ -2834,7 +2847,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         </div>
         <div class="pm-stat">
           <span class="k">Email</span>
-          <strong class="v" id="a_email" style="font-size:17px">{"\u2014"}</strong>
+          <strong class="v" id="a_email" style="font-size:17px;overflow-wrap:anywhere">{"\u2014"}</strong>
         </div>
         <div class="pm-stat">
           <span class="k">Your role</span>
@@ -2843,7 +2856,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
     </div>
     <div class="card">
-      <h2>Change password</h2>
+      <h3>Change password</h3>
       <p style="margin-top:0;color:var(--ink-3)">Enter your current password, then a new one (at least 8 characters).</p>
       <form onsubmit="return changePw(this)">
         <label>Current password</label>
@@ -2856,7 +2869,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   </Section>
   <Section id="s-approvals" title="Approval policy & autonomy" sub="What has to be signed off before it goes out, and how much money can move without a second pair of eyes. Admins and owners only.">
     <div id="approvalCard" class="card" style="display:none">
-      <h2>Approval policy</h2>
+      <h3>Approval policy</h3>
       <p style="margin-top:0;color:var(--ink-3)">Who has to sign off before a post can go out.</p>
       <label style="font-size:13px;color:var(--ink-3)">Approvals required</label>
       <select id="s_approvalsRequired" onchange="saveApprovalPolicy()" style="width:auto;margin:0 0 12px">
@@ -2873,7 +2886,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p id="s_policyMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
     </div>
     <div id="budgetCard" class="card" style="display:none">
-      <h2>Budget approval</h2>
+      <h3>Budget approval</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"Campaign budgets above this amount need sign-off before they take effect. Until then the campaign keeps its current budget \u2014 the requested amount is never spent against."}
       </p>
@@ -2892,7 +2905,6 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   </Section>
   <Section id="s-notifications" title="Notifications" sub="Yours alone. Nobody else on the account can change these for you.">
     <div class="card">
-      <h2>Notifications</h2>
       <p style="margin-top:0;color:var(--ink-3)">{"These settings are yours alone \u2014 nobody else can change them for you."}</p>
       <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0">
         <input type="checkbox" id="n_approvalDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
@@ -2907,7 +2919,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   </Section>
   <Section id="s-clients" title="What your clients see" sub="The read-only link you hand a client, and the brand it wears. Admins and owners only.">
     <div id="dashShareCard" class="card" style="display:none">
-      <h2>Client dashboard</h2>
+      <h3>Client dashboard</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"Share a live, read-only link to your results \u2014 ROI, followers, per-platform, and top posts. Anyone with this link sees your live numbers, read-only. No login needed."}
       </p>
@@ -2926,7 +2938,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
     </div>
     <div id="calFeedCard" class="card" style="display:none">
-      <h2>Calendar feed</h2>
+      <h3>Calendar feed</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"Subscribe to your posting schedule in Google, Apple or Outlook Calendar. Every scheduled and published post shows up as an event, and the calendar keeps itself up to date. Anyone with the link can read your posts \u2014 treat it like a password."}
       </p>
@@ -2944,7 +2956,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
     </div>
     <div id="wlCard" class="card" style="display:none">
-      <h2>White-label (your brand)</h2>
+      <h3>White-label (your brand)</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {`Your clients will see this brand on shared dashboards & reports instead of ${PRODUCT_NAME}. Leave the name blank to keep the default ${PRODUCT_NAME} branding.`}
       </p>
@@ -2959,7 +2971,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <button type="submit" id="wlBtn" style="margin-top:12px">Save branding</button>
       </form>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
-        <h3 style="margin:0 0 4px">Logo</h3>
+        <h4 style="margin:0 0 4px">Logo</h4>
         <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">Shown on your clients' shared pages. Image up to 1MB.</p>
         <div id="wl_logo_current" style="display:none;margin-bottom:10px">
           <img id="wl_logo_img" alt="Current logo" style="max-height:44px;max-width:200px;background:#f4f2ee;border-radius:8px;padding:4px" />
@@ -2975,7 +2987,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   </Section>
   <Section id="s-attribution" title="Link attribution" sub="Tag the links in your posts so your analytics can tell you which post brought someone in.">
     <div id="utmCard" class="card">
-      <h2>Campaign tags (UTM)</h2>
+      <h3>Campaign tags (UTM)</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"When this is on, links in a published post are tagged with the channel they went out on and the campaign they belong to. Your own links are never overwritten \u2014 if you already wrote a utm_source, it stays. Tagging happens at publish; the draft you write is left exactly as typed."}
       </p>
@@ -2989,7 +3001,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p class="pm-note" id="utmMsg" aria-live="polite" style="margin:8px 0 0"></p>
     </div>
     <div id="trackCard" class="card">
-      <h2>Click tracking</h2>
+      <h3>Click tracking</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"When this is on, each link in a published post goes out as a short link through mrkd. A click takes your audience straight to your page and is counted against the post, so clicks show up in your ROI without entering them by hand. Link previews fetched by the platforms themselves are not counted."}
       </p>
@@ -3002,7 +3014,6 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   </Section>
   <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Scheduling to a channel you have not connected is refused, not quietly dropped.">
     <div class="card">
-      <h2>Connected channels</h2>
       <p style="margin-top:0;color:var(--ink-3)">
         {"Telegram, Discord, Slack, Bluesky and Mastodon are free and need no approval \u2014 you can be live today. Instagram, TikTok, LinkedIn, X and Facebook cannot publish yet; they need each platform's API approval. You can still write and plan for them, but a post to one will not send, and nothing will tell you it did."}
       </p>
@@ -3085,16 +3096,14 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
     </div>
   </Section>
-  <Section id="s-brands" title="Brands" sub="Every brand this account runs, and the sample data you can explore the product with.">
+  <Section id="s-brands" title="Brands" sub="Every brand this account runs. The sample brand lives in its own workspace, under Help.">
     <div class="card">
-      <h2>Your brands</h2>
       <p style="margin-top:0;color:var(--ink-3)">Deleting a brand also removes its posts and their recorded results. This cannot be undone.</p>
       <div id="brandList"><Skeleton rows={2} /></div>
     </div>
   </Section>
   <Section id="s-billing" title="Plan & billing" sub="What you are on, what you have used this month, and what the next tier lifts.">
     <div class="card">
-      <h2>{"Plan & billing"}</h2>
       <p style="margin-top:0;color:var(--ink-3)">Your subscription and monthly usage.</p>
       <div id="billingBanner" />
       <div id="billingBox" style="display:grid;gap:14px">
@@ -3121,7 +3130,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   </Section>
   <Section id="s-danger" title="Danger zone" sub="Permanent, immediate, and not undoable. Owners only." danger>
     <div id="dangerZone" class="card" style="display:none;box-shadow:var(--spec),inset 0 0 0 1px var(--bad);background:var(--bad-wash)">
-      <h2 style="color:var(--bad)">Delete this account</h2>
+      <h3 style="color:var(--bad)">Delete this account</h3>
       <p style="margin-top:6px;color:var(--ink-2)">
         Deleting your account permanently removes every brand, post, result, and teammate. This cannot be undone.
       </p>
@@ -3136,7 +3145,28 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
     </div>
   </Section>
+    </div>
+  </div>
   <script dangerouslySetInnerHTML={{ __html: `
+      // The headline names the account and says where this person stands in it.
+      var __head={name:'',role:'',plan:''};
+      function setHead(){
+        if(__head.name) document.getElementById('setLine').textContent=__head.name;
+        var bits=[];
+        if(__head.plan) bits.push(__head.plan+' plan.');
+        if(__head.role) bits.push('You are '+(/^[aeiou]/.test(__head.role)?'an ':'a ')+__head.role+'.');
+        var q=document.getElementById('setQuiet'); q.textContent=bits.join(' '); q.hidden=!bits.length;
+      }
+      // The table of contents marks the section in view.
+      (function(){
+        var links=[].slice.call(document.querySelectorAll('.set-wrap>.pm-secnav a'));
+        if(!('IntersectionObserver' in window)||!links.length) return;
+        var io=new IntersectionObserver(function(es){
+          es.forEach(function(en){ if(!en.isIntersecting) return;
+            links.forEach(function(a){ a.setAttribute('aria-current', String(a.getAttribute('href')==='#'+en.target.id)); }); });
+        },{rootMargin:'-20% 0px -70% 0px'});
+        links.forEach(function(a){ var t=document.querySelector(a.getAttribute('href')); if(t) io.observe(t); });
+      })();
       // THE ESCAPER TRAP, AND HOW IT WAS CLOSED.
       //
       // This page deliberately shipped a '<'-only escaper, because its output was
@@ -3158,6 +3188,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         document.getElementById('a_name').textContent=accountName||'\u2014';
         document.getElementById('a_email').textContent=a.email||'\u2014';
         document.getElementById('a_role').textContent=a.role||'\u2014';
+        __head.name=accountName; __head.role=a.role; setHead();
         // The billing section's Upgrade/Manage controls reveal off this same role read \u2014
         // the ONE /api/account mechanism, not a second one. applyBillingGate is idempotent
         // and also called by loadBilling, so whichever lands second does the reveal.
@@ -3444,6 +3475,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         const d=await r.json();
         __billing=d;
         document.getElementById('b_plan').textContent=d.planName||d.plan||'Free';
+        __head.plan=d.planName||d.plan||'Free'; setHead();
         renderBillingStatus(d);
         var lim=d.limits||{}, use=d.usage||{};
         document.getElementById('usageMeters').innerHTML=[
