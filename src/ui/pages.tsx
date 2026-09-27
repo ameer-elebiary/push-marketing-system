@@ -3043,7 +3043,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
     <div id="salesCard" class="card" style="display:none">
       <h3>Sales from your store</h3>
       <p style="margin-top:0;color:var(--ink-3);max-width:62ch">
-        {"Your store tells mrkd about each paid order, and the revenue lands on the post whose short link brought the buyer. No typing sales in by hand. Needs click tracking on, and orders in this account's reporting currency."}
+        {"Your store tells mrkd about each paid order, and the revenue lands on the post whose short link brought the buyer. No typing sales in by hand. The amount is the order total, tax and shipping included; refunds and cancellations bring it down. Needs click tracking on, and orders in this account's reporting currency."}
       </p>
       <p id="salesState" class="pm-note" aria-live="polite" style="margin:10px 0 0" />
       <div id="salesNew" hidden style="margin-top:12px">
@@ -3064,7 +3064,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           <summary style="cursor:pointer;font-weight:600">Set it up in WooCommerce</summary>
           <ol style="margin:8px 0 0;padding-left:20px;color:var(--ink-2);line-height:1.6">
             <li>WooCommerce, then Settings, then Advanced, then Webhooks, then Add webhook.</li>
-            <li>Status: Active. Topic: Order updated. Delivery URL: the URL above.</li>
+            <li>Status: Active. Topic: Order updated. API version: WP REST API v3. Delivery URL: the URL above.</li>
             <li>Order attribution must be on (WooCommerce, Settings, Advanced, Features).</li>
           </ol>
         </details>

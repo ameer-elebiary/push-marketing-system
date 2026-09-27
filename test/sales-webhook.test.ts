@@ -10,23 +10,31 @@ const CODE = "Ab3dEf7h";
 
 describe("parseOrder", () => {
   it("reads a Shopify order, landing_site and all", () => {
-    expect(parseOrder({ id: 5001, total_price: "42.50", currency: "USD", financial_status: "paid", landing_site: `/products/beans?utm_source=telegram&utm_content=${CODE}` }))
-      .toEqual({ ok: true, orderId: "5001", amountCents: 4250, code: CODE });
+    expect(parseOrder({ id: 5001, total_price: "42.50", currency: "USD", financial_status: "paid", updated_at: "2026-09-01T10:00:00Z", landing_site: `/products/beans?utm_source=telegram&utm_content=${CODE}` }, "USD", { "x-shopify-shop-domain": "nimbus.myshopify.com" }))
+      .toEqual({ ok: true, source: "shopify:nimbus.myshopify.com", orderId: "5001", amountCents: 4250, code: CODE, modifiedAt: Date.parse("2026-09-01T10:00:00Z") });
+    // After a partial refund Shopify reports the current total.
+    expect(parseOrder({ id: 5001, total_price: "42.50", current_total_price: "30.00", financial_status: "partially_refunded" })).toMatchObject({ ok: true, amountCents: 3000 });
+    expect(parseOrder({ id: 5001, total_price: "42.50", financial_status: "refunded" })).toMatchObject({ ok: true, amountCents: 0 });
   });
-  it("reads a WooCommerce order through its order-attribution meta", () => {
+  it("reads a WooCommerce order through its order-attribution meta, net of refunds", () => {
     expect(parseOrder({ id: 77, total: "19.00", currency: "USD", status: "processing", meta_data: [{ key: "_wc_order_attribution_utm_content", value: CODE }] }))
-      .toEqual({ ok: true, orderId: "77", amountCents: 1900, code: CODE });
+      .toMatchObject({ ok: true, source: "woo:", orderId: "77", amountCents: 1900, code: CODE });
+    expect(parseOrder({ id: 77, total: "19.00", status: "completed", refunds: [{ total: "-4.00" }], meta_data: [] })).toMatchObject({ amountCents: 1500 });
+    expect(parseOrder({ id: 77, total: "19.00", status: "cancelled", meta_data: [] })).toMatchObject({ amountCents: 0 });
   });
   it("reads the generic shape", () => {
-    expect(parseOrder({ order_id: "A-1", amount: 12, landing_url: `https://shop.example/x?utm_content=${CODE}` }))
-      .toEqual({ ok: true, orderId: "A-1", amountCents: 1200, code: CODE });
+    expect(parseOrder({ order_id: "A-1", amount: "1,212.50", landing_url: `https://shop.example/x?utm_content=${CODE}` }))
+      .toEqual({ ok: true, source: "gen", orderId: "A-1", amountCents: 121250, code: CODE, modifiedAt: null });
   });
-  it("refuses other currencies, unpaid orders and nonsense amounts", () => {
-    expect(parseOrder({ order_id: 1, amount: 10, currency: "EGP" })).toMatchObject({ ok: false, status: 422 });
-    expect(parseOrder({ id: 1, total_price: "10", financial_status: "pending" })).toMatchObject({ ok: false, status: 202 });
-    expect(parseOrder({ id: 1, total: "10", status: "cancelled", meta_data: [] })).toMatchObject({ ok: false, status: 202 });
-    expect(parseOrder({ order_id: 1, amount: -5 })).toMatchObject({ ok: false, status: 400 });
-    expect(parseOrder({ amount: 5 })).toMatchObject({ ok: false, status: 400 });
+  it("skips, never refuses, orders it cannot count", () => {
+    expect(parseOrder({ order_id: 1, amount: 10, currency: "EGP" })).toMatchObject({ ok: false, skip: true });
+    expect(parseOrder({ order_id: 1, amount: 10, currency: "EGP" }, "EGP")).toMatchObject({ ok: true });
+    expect(parseOrder({ id: 1, total_price: "10", financial_status: "pending" })).toMatchObject({ ok: false, skip: true });
+    expect(parseOrder({ order_id: 1, amount: -5 })).toMatchObject({ ok: false, skip: true });
+    expect(parseOrder({ order_id: 1, amount_cents: 12.5 })).toMatchObject({ ok: false, skip: true });
+    expect(parseOrder({ order_id: 1, amount: "1e3" })).toMatchObject({ ok: false, skip: true });
+    expect(parseOrder({ amount: 5 })).toMatchObject({ ok: false, skip: true });
+    expect(parseOrder([1])).toMatchObject({ ok: false, skip: false, status: 400 });
   });
   it("ignores a code that is not a valid link code", () => {
     expect(parseOrder({ order_id: 1, amount: 5, utm_content: "spring-sale" })).toMatchObject({ ok: true, code: null });
@@ -58,13 +66,23 @@ describe("POST /hooks/sales/:token", () => {
     expect(JSON.stringify(w.db.sqlite.prepare("SELECT * FROM settings").all())).not.toContain(token);
 
     const hook = w.browser();
-    const order = { id: 9001, total_price: "42.50", currency: "USD", financial_status: "paid", landing_site: `/beans?utm_content=${CODE}` };
-    const r1 = await hook.req("POST", path, order);
-    expect([r1.status, r1.json.recorded]).toEqual([200, true]);
-    const r2 = await hook.req("POST", path, order);
-    expect([r2.status, r2.json.duplicate]).toEqual([200, true]);
-    const rev = w.db.sqlite.prepare("SELECT SUM(revenue_cents) AS c FROM metrics WHERE post_id = ?").get(post.id) as any;
-    expect(rev.c).toBe(4250);
+    const shop = { "x-shopify-shop-domain": "nimbus.myshopify.com" };
+    const order = { id: 9001, total_price: "42.50", currency: "USD", financial_status: "paid", updated_at: "2026-09-01T10:00:00Z", landing_site: `/beans?utm_content=${CODE}` };
+    const revenue = () => (w.db.sqlite.prepare("SELECT SUM(revenue_cents) AS c FROM metrics WHERE post_id = ?").get(post.id) as any).c;
+    const r1 = await hook.req("POST", path, order, shop);
+    expect([r1.status, r1.json.result]).toEqual([200, "recorded"]);
+    expect((await hook.req("POST", path, order, shop)).json.result).toBe("unchanged");
+    expect(revenue()).toBe(4250);
+    // The same order number from another store is a different sale.
+    expect((await hook.req("POST", path, order, { "x-shopify-shop-domain": "other.myshopify.com" })).json.result).toBe("recorded");
+    expect(revenue()).toBe(8500);
+    // A refund updates the sale; a late, older copy does not undo it.
+    const refunded = { ...order, financial_status: "refunded", updated_at: "2026-09-02T10:00:00Z" };
+    expect((await hook.req("POST", path, refunded, shop)).json.result).toBe("updated");
+    expect((await hook.req("POST", path, order, shop)).json.result).toBe("stale");
+    expect(revenue()).toBe(4250);
+    // Another currency is acknowledged, not refused (a store would switch the webhook off).
+    expect((await hook.req("POST", path, { ...order, id: 9003, currency: "EGP" }, shop)).status).toBe(202);
 
     // Unattributed and foreign orders are acknowledged, not recorded.
     expect((await hook.req("POST", path, { order_id: 1, amount: 5 })).status).toBe(202);
@@ -72,6 +90,6 @@ describe("POST /hooks/sales/:token", () => {
     // A wrong token is not found; a replaced token stops working.
     expect((await hook.req("POST", "/hooks/sales/" + "0".repeat(48), order)).status).toBe(404);
     await a.b.req("POST", "/api/account/sales-webhook");
-    expect((await hook.req("POST", path, { ...order, id: 9002 })).status).toBe(404);
+    expect((await hook.req("POST", path, { ...order, id: 9002 }, shop)).status).toBe(404);
   });
 });
