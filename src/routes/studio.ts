@@ -709,7 +709,10 @@ async function trySchedule(c, post, whenMs, settings, linkBudget?: { left: numbe
   if (post.status === "published") return { ok: false, status: 409, body: { error: ALREADY_PUBLISHED } };
   const refusal = terminalRefusal(post.status, "scheduled");
   if (refusal) return { ok: false, status: 409, body: { error: refusal } };
-  if (settings.social_requires_approval && !["approved", "ready"].includes(post.status)) {
+  // "scheduled" passed approval to get there: moving it keeps that approval (the
+  // words have not changed; an edit sends it back to draft). Without it an
+  // already scheduled post could not be moved at all.
+  if (settings.social_requires_approval && !["approved", "ready", "scheduled"].includes(post.status)) {
     return { ok: false, status: 409, body: { error: "approval required before scheduling" } };
   }
   if (!Number.isFinite(whenMs)) return { ok: false, status: 400, body: { error: "invalid when" } };

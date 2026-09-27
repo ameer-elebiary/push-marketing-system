@@ -2594,6 +2594,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         padding:5px 6px;min-height:26px;text-align:left;cursor:pointer}
       .cal-cell:not(.open) .cal-x{display:none}
       .cal-month{margin:0;min-width:186px;text-align:center;font-variant-numeric:tabular-nums}
+      .cal-chip.movable{cursor:grab}
+      .cal-chip.dragging{opacity:.45}
+      .cal-cell.drop{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-wash)}
       /* Phones: a seven-column month cannot hold a post. Show the days that have
          posts as a list, in date order, and drop the rest. */
       @media (max-width:640px){
@@ -2659,9 +2662,12 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         var inner = '<span class="top"><i class="cal-dot"></i>'+esc(pmPlat(it.platform))+'<span class="t">'+esc(t)+'</span></span>'
           +'<span class="s">'+esc(sub)+'</span>';
         var cls = 'cal-chip '+st+(retrying?' retrying':'')+(i>=3?' cal-x':'');
+        // A scheduled post can be dragged to another day; it keeps its time of day.
+        var movable=st==='scheduled';
         return st==='failed'
           ? '<a class="'+cls+'" href="/app#post-'+esc(it.id)+'" title="'+esc('Publishing failed. Open in Studio to see why and retry: '+it.snippet)+'">'+inner+'</a>'
-          : '<div class="'+cls+'" title="'+esc(it.snippet)+'">'+inner+'</div>';
+          : '<div class="'+cls+(movable?' movable':'')+'"'+(movable?' draggable="true" data-id="'+esc(it.id)+'" data-when="'+esc(String(it.when))+'"':'')
+            +' title="'+esc(it.snippet+(movable?' (drag to another day to reschedule)':''))+'">'+inner+'</div>';
       }
       var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
       var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -2684,7 +2690,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
           var isToday=(today.getFullYear()===y&&today.getMonth()===m&&today.getDate()===d);
           var isPast=new Date(y,m,d+1)<=today;
           var extra=dayItems.length>3 ? '<button type="button" class="cal-more" aria-expanded="false" aria-controls="day_'+d+'">'+(dayItems.length-3)+' more</button>' : '';
-          html+='<div id="day_'+d+'" class="cal-cell'+(isToday?' today':'')+(isPast&&!isToday?' past':'')+(dayItems.length?'':' none')+'">'
+          html+='<div id="day_'+d+'" data-day="'+y+'-'+m+'-'+d+'" class="cal-cell'+(isToday?' today':'')+(isPast&&!isToday?' past':'')+(dayItems.length?'':' none')+'">'
             +'<span class="cal-daynum"><b>'+DOW[new Date(y,m,d).getDay()]+' </b>'+d+'</span>'
             +dayItems.map(chipHtml).join('')+extra
             +'</div>';
@@ -2718,6 +2724,33 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         }catch(e){}
         render();
       }
+      // --- Drag a scheduled post to another day --------------------------------
+      // The server does the checks (role, approval, not in the past) through the
+      // same schedule endpoint Studio uses; this only picks the new date.
+      var grid=document.getElementById('calGrid'), dragged=null;
+      grid.addEventListener('dragstart',function(e){
+        var c=e.target.closest&&e.target.closest('.cal-chip.movable'); if(!c) return;
+        dragged={id:c.dataset.id, when:Number(c.dataset.when), el:c}; c.classList.add('dragging');
+        try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',c.dataset.id); }catch(x){}
+      });
+      grid.addEventListener('dragend',function(){ if(dragged) dragged.el.classList.remove('dragging'); dragged=null;
+        grid.querySelectorAll('.cal-cell.drop').forEach(function(x){ x.classList.remove('drop'); }); });
+      grid.addEventListener('dragover',function(e){
+        var cell=dragged&&e.target.closest&&e.target.closest('.cal-cell[data-day]'); if(!cell) return;
+        e.preventDefault(); grid.querySelectorAll('.cal-cell.drop').forEach(function(x){ if(x!==cell) x.classList.remove('drop'); }); cell.classList.add('drop');
+      });
+      grid.addEventListener('drop',async function(e){
+        var cell=dragged&&e.target.closest&&e.target.closest('.cal-cell[data-day]'); if(!cell) return;
+        e.preventDefault(); cell.classList.remove('drop');
+        var parts=cell.dataset.day.split('-').map(Number), old=new Date(dragged.when);
+        var when=new Date(parts[0],parts[1],parts[2],old.getHours(),old.getMinutes()).getTime();
+        var id=dragged.id; dragged.el.classList.remove('dragging'); dragged=null;
+        if(new Date(when).toDateString()===old.toDateString()) return;
+        if(when<Date.now()){ alert('That day has passed. Pick today or later.'); return; }
+        var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({when:when})});
+        if(!r.ok){ var j=await r.json().catch(function(){return {};}); alert(r.status===403?'Only approvers can reschedule posts.':(j.error||'Could not reschedule.')); return; }
+        await loadItems();
+      });
       document.getElementById('calGrid').addEventListener('click',function(e){
         var b=e.target.closest('.cal-more'); if(!b) return;
         var c=b.closest('.cal-cell'); var open=c.classList.toggle('open');
