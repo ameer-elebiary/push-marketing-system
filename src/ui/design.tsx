@@ -695,8 +695,15 @@ var PM_PLAT={telegram:'Telegram',bluesky:'Bluesky',mastodon:'Mastodon',discord:'
 function pmPlat(p){ return Object.prototype.hasOwnProperty.call(PM_PLAT,p)?PM_PLAT[p]:String(p==null?'':p); }
 // Money, one way everywhere: whole dollars with separators, cents only under $100,
 // so "$1,820" and "$15.50" but never "$1820.00" beside "$2,480".
+// In the account's reporting currency (the pm-currency meta the server writes).
+var pmCurrency='USD';
+try{ var pmCurMeta=document.querySelector('meta[name="pm-currency"]'); if(pmCurMeta&&pmCurMeta.content) pmCurrency=pmCurMeta.content; }catch(e){}
 function pmMoney(c){ var d=(Number(c)||0)/100, a=Math.abs(d), cents=a<100&&Math.round(a*100)%100!==0;
-  return (d<0?'-$':'$')+a.toLocaleString('en-US',cents?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0}); }
+  try{ return new Intl.NumberFormat('en-US',{style:'currency',currency:pmCurrency,currencyDisplay:'narrowSymbol',
+    minimumFractionDigits:cents?2:0,maximumFractionDigits:cents?2:0}).format(d); }
+  catch(e){ return (d<0?'-':'')+a.toLocaleString('en-US',{maximumFractionDigits:cents?2:0})+' '+pmCurrency; } }
+// Form labels that name the currency carry data-cur; they read the same code.
+try{ document.addEventListener('DOMContentLoaded',function(){ document.querySelectorAll('[data-cur]').forEach(function(e){ e.textContent=pmCurrency; }); }); }catch(e){}
 // --- A post's steps, as four shards ------------------------------------------
 // draft 1, waiting on a person 2, queued to go 3, live 4. Failed and rejected are
 // not a step on the way to live, so they keep their pill. The label is plain words:

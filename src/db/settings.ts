@@ -28,8 +28,13 @@ export async function getSettings(db, accountId) {
     // audience clicks, which is their call rather than a default to inherit.
     utm_enabled: row?.utm_enabled === 1,
     utm_medium: row?.utm_medium || "social",
-    link_tracking: row?.link_tracking === 1
+    link_tracking: row?.link_tracking === 1,
+    currency: row?.currency || "USD"
   };
+}
+export async function setCurrency(db, accountId, currency: string) {
+  await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();
+  await db.prepare("UPDATE settings SET currency = ? WHERE account_id = ?").bind(currency, accountId).run();
 }
 export async function setLinkTracking(db, accountId, enabled: boolean) {
   await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();

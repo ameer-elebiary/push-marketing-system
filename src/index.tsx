@@ -1,7 +1,8 @@
 import type { AppEnv, Env } from "./types";
 import { Hono } from "hono";
 import { requireAuth, requirePage } from "./auth/middleware";
-import { PageAccount } from "./ui/layout";
+import { PageAccount, PageCurrency } from "./ui/layout";
+import { accountCurrency } from "./measure/currency";
 import { PLANS } from "./billing/plans";
 import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PNG, PUSH_HOLDING_LOGO_WHITE_PNG } from "./brand/assets";
 import { ALEXANDRIA_ARABIC_WOFF2, ONEST_WOFF2 } from "./brand/fonts";
@@ -230,7 +231,10 @@ app.get("/privacy", (c) => c.html(<Privacy />));
 app.get("/dpa", (c) => c.html(<Dpa />));
 // Logged-in pages carry the session's account in the markup (see PageAccount),
 // so the tab's wrong-account guard is armed from its first request.
-var authedPage = (Page) => [requirePage, (c) => c.html(<PageAccount.Provider value={c.get("accountId")}><Page /></PageAccount.Provider>)] as const;
+var authedPage = (Page) => [requirePage, async (c) => {
+  const currency = await accountCurrency(c.env.DB, c.get("accountId"));
+  return c.html(<PageAccount.Provider value={c.get("accountId")}><PageCurrency.Provider value={currency}><Page /></PageCurrency.Provider></PageAccount.Provider>);
+}] as const;
 app.get("/app", ...authedPage(AppShell));
 app.get("/dashboard", ...authedPage(Dashboard));
 app.get("/calendar", ...authedPage(Calendar));

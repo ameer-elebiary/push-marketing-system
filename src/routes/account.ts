@@ -1,4 +1,5 @@
 import type { AppEnv } from "../types";
+import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from "../auth/password";
@@ -23,7 +24,7 @@ accountRoutes.get("/", async (c) => {
   // role is the one in THIS account (from the session's membership). accounts
   // feeds the switcher: every account this person can move to.
   const accounts = await listUserAccounts(c.env.DB, c.get("userId"));
-  return c.json({ account: acct, accountId: c.get("accountId"), email: user?.email, role: c.get("role"), sample: !!acct?.is_sample, accounts });
+  return c.json({ account: acct, accountId: c.get("accountId"), email: user?.email, role: c.get("role"), sample: !!acct?.is_sample, currency: await accountCurrency(c.env.DB, c.get("accountId")), accounts });
 });
 accountRoutes.get("/export", requireRole("owner"), async (c) => {
   const accountId = c.get("accountId");

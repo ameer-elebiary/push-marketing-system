@@ -37,13 +37,13 @@ function toCents(v: unknown): number | null {
   return Math.round(n * 100);
 }
 
-export function parseOrder(body: any): ParsedOrder {
+export function parseOrder(body: any, accountCurrency = "USD"): ParsedOrder {
   if (!body || typeof body !== "object") return { ok: false, status: 400, error: "send the order as JSON" };
   const currency = body.currency ?? body.presentment_currency ?? null;
-  // Every figure in mrkd is in US dollars. Adding another currency's number to
-  // them would make the totals wrong, so it is refused, out loud.
-  if (currency != null && String(currency).toUpperCase() !== "USD")
-    return { ok: false, status: 422, error: `mrkd reports in USD; this order is in ${String(currency).slice(0, 8)}. Send USD amounts.` };
+  // Every figure in an account is in its one reporting currency. Adding another
+  // currency's number to them would make the totals wrong, so it is refused, out loud.
+  if (currency != null && String(currency).toUpperCase() !== accountCurrency)
+    return { ok: false, status: 422, error: `this account reports in ${accountCurrency}; the order is in ${String(currency).slice(0, 8)}. Change the reporting currency in Settings, or send ${accountCurrency} amounts.` };
 
   let orderId: unknown, cents: number | null, code: string | null;
   if (body.total_price !== undefined || body.landing_site !== undefined) {

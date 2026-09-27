@@ -1,4 +1,5 @@
 import type { Env } from "../types";
+import { accountCurrency } from "../measure/currency";
 import { listAudience } from "../db/audience";
 import { resolveActiveBrand } from "../db/brands";
 import { listMetrics } from "../db/metrics";
@@ -34,6 +35,7 @@ export async function buildPublicDashboard(env: Env, accountId, nowMs2) {
   const per = audienceByPlatform(aud);
   return {
     brandName: brand?.name ?? null,
+    currency: await accountCurrency(env.DB, accountId),
     updatedAt: nowMs2,
     roi: {
       revenueCents: roi.revenue_cents,

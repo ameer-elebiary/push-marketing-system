@@ -1,4 +1,5 @@
 import type { Env } from "../types";
+import { accountCurrency, formatMoney } from "../measure/currency";
 import { listAudience } from "../db/audience";
 import { resolveActiveBrand } from "../db/brands";
 import { listMetrics } from "../db/metrics";
@@ -26,6 +27,7 @@ async function buildDigest(env: Env, accountId, accountName) {
   const totalFollowers = audienceByPlatform(aud).reduce((a, p) => a + p.followers, 0);
   return {
     accountName,
+    currency: await accountCurrency(env.DB, accountId),
     revenueCents: roi.revenue_cents,
     spendCents: roi.spend_cents,
     profitCents: roi.profit_cents,
@@ -36,8 +38,7 @@ async function buildDigest(env: Env, accountId, accountName) {
 }
 function digestEmail(d, appUrl, unsubUrl = null) {
   // Whole dollars with separators, cents only under $100: the app's own format.
-  const money = (c) => { const v = (Number(c) || 0) / 100, a = Math.abs(v), cents = a < 100 && Math.round(a * 100) % 100 !== 0;
-    return (v < 0 ? "-$" : "$") + a.toLocaleString("en-US", cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }); };
+  const money = (c) => formatMoney(c, d.currency);
   const roi = d.roiPct == null ? "\u2014" : Math.round(d.roiPct).toLocaleString("en-US") + "%";
   const subject = `Your week on ${PRODUCT_NAME}: ${money(d.revenueCents)} earned, ${roi} return`;
   const cell = (k, v, color = "#0B0D12") => `<td style="padding:10px 12px;background:#F4F5F7;border-radius:10px"><div style="font-size:12.5px;color:#636B7A;font-weight:600">${k}</div><div style="font-size:20px;font-weight:700;color:${color}">${v}</div></td>`;

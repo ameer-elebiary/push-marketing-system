@@ -10,6 +10,8 @@ import { APP_ORIGIN, PRODUCT_NAME } from "../brand/identity";
  * later /api/account read that another tab's switch could already have changed.
  */
 export var PageAccount = createContext<string | null>(null);
+// The account's reporting currency, so money renders right on the first paint.
+export var PageCurrency = createContext<string | null>(null);
 
 type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any; canonical?: string; jsonLd?: object };
 
@@ -18,6 +20,7 @@ type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; c
 var OG_IMAGE = `${APP_ORIGIN}/og.png?v=2`;
 export var Layout = ({ title, description, wide, chrome, children, canonical, jsonLd }: LayoutProps) => {
   const accountId = useContext(PageAccount);
+  const currency = useContext(PageCurrency);
   return (<>
   {/* Without a doctype every page rendered in quirks mode. */}
   {raw("<!doctype html>")}
@@ -53,6 +56,7 @@ export var Layout = ({ title, description, wide, chrome, children, canonical, js
         <meta name="twitter:image" content={OG_IMAGE} />
       </>}
       {accountId ? <meta name="pm-account" content={accountId} /> : null}
+      {currency ? <meta name="pm-currency" content={currency} /> : null}
       <style dangerouslySetInnerHTML={{ __html: DESIGN_CSS }} />
       <script dangerouslySetInnerHTML={{ __html: UI_JS }} />
     </head>

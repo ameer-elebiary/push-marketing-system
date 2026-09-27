@@ -77,7 +77,10 @@ var DASH_JS = `
 (function(){
   var TOKEN=document.body.getAttribute('data-token')||'';
   var lastUpdated=null, lastSig=null;
-  function money(cents){ if(cents==null||isNaN(cents)) return '\u2014'; return '$'+(cents/100).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0}); }
+  var CUR='USD';
+  function money(cents){ if(cents==null||isNaN(cents)) return '\u2014';
+    try{ return new Intl.NumberFormat('en-US',{style:'currency',currency:CUR,currencyDisplay:'narrowSymbol',maximumFractionDigits:0}).format(cents/100); }
+    catch(e){ return (cents/100).toLocaleString('en-US',{maximumFractionDigits:0}); } }
   function pct(v){ if(v==null||isNaN(v)) return '\u2014'; return (Math.round(v*10)/10)+'%'; }
   function roas(v){ if(v==null||isNaN(v)) return '\u2014'; return (Math.round(v*100)/100)+'\xD7'; }
   function num(v){ if(v==null||isNaN(v)) return '\u2014'; return Number(v).toLocaleString(); }
@@ -87,6 +90,7 @@ var DASH_JS = `
 
   function render(d){
     setText('brandName', d.brandName || 'Live results');
+    if(d.currency) CUR=d.currency;
     setText('k_rev', money(d.roi.revenueCents));
     setText('k_profit', money(d.roi.profitCents));
     setText('k_roi', pct(d.roi.roiPct));

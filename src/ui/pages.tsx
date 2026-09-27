@@ -6,6 +6,8 @@ import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
 import { PLANS } from "../billing/plans";
+import { CURRENCIES } from "../measure/currency";
+var CURRENCY_NAME: Record<string, string> = { USD: "US dollar (USD)", EUR: "Euro (EUR)", GBP: "British pound (GBP)", EGP: "Egyptian pound (EGP)", SAR: "Saudi riyal (SAR)", AED: "UAE dirham (AED)", QAR: "Qatari riyal (QAR)" };
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { IMPLEMENTED_PLATFORMS } from "../publish/connector";
 
@@ -715,7 +717,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         try{
           var t=await fetch('/api/metrics/trend?days=30'); if(t.ok){ var s=((await t.json()).series)||[], c=0;
             s.forEach(function(p){ c+=Number(p.revenue_cents)||0; });
-            if(c>0){ document.getElementById('moneyVal').textContent='$'+Math.round(c/100).toLocaleString('en-US');
+            if(c>0){ document.getElementById('moneyVal').textContent=pmMoney(c);
               document.getElementById('moneyLine').hidden=false; } }
         }catch(e){}
       })();
@@ -1873,8 +1875,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function syncScroll(id){
         const r=await fetch('/api/studio/posts/'+id+'/sync-scroll',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});
-        if(r.ok){ var rev=((Number(j.synced&&j.synced.revenue_cents)||0)/100).toFixed(2);
-          alert('Synced: $'+rev+' revenue from Scroll \u2014 see the ROI board'); await load(); return; }
+        if(r.ok){ alert('Synced '+pmMoney(Number(j.synced&&j.synced.revenue_cents)||0)+' of revenue from Scroll. See ROI.'); await load(); return; }
         alert(j.error||'Could not sync Scroll sales'); }
       async function scheduleAt(id){
         const val=document.getElementById('sch_'+id).value;
@@ -2347,7 +2348,8 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         if(rev>0){
           document.getElementById('dbLine').textContent='Your posts made '+money(rev)+'.';
           var q=document.getElementById('dbQuiet');
-          q.textContent=spd>0?('On '+money(spd)+' of spend, $'+(rev/spd).toFixed(2)+' came back for every $1.'):'With no spend recorded.';
+          // A ratio, so it holds in any currency: "3.27 came back for every 1 spent".
+          q.textContent=spd>0?('On '+money(spd)+' of spend, '+(rev/spd).toFixed(2)+' came back for every 1 spent.'):'With no spend recorded.';
           q.hidden=false;
         } else {
           document.getElementById('dbLine').textContent='What the marketing made';
@@ -2371,8 +2373,8 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           +'<div class="grid">'
           +'<div><label>Impressions</label><input type="number" min="0" id="imp_'+esc(p.id)+'"></div>'
           +'<div><label>Clicks</label><input type="number" min="0" id="clk_'+esc(p.id)+'"></div>'
-          +'<div><label>Spend $</label><input type="number" min="0" step="0.01" id="spd_'+esc(p.id)+'"></div>'
-          +'<div><label>Revenue $</label><input type="number" min="0" step="0.01" id="rev_'+esc(p.id)+'"></div>'
+          +'<div><label>Spend ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="spd_'+esc(p.id)+'"></div>'
+          +'<div><label>Revenue ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="rev_'+esc(p.id)+'"></div>'
           +'<div><label>Likes</label><input type="number" min="0" id="lik_'+esc(p.id)+'"></div>'
           +'<div><label>Comments</label><input type="number" min="0" id="cmt_'+esc(p.id)+'"></div>'
           +'<div><label>Shares</label><input type="number" min="0" id="shr_'+esc(p.id)+'"></div>'
@@ -2869,6 +2871,19 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         </div>
       </div>
     </div>
+    <div id="curCard" class="card" style="display:none">
+      <h3>Reporting currency</h3>
+      <p style="margin-top:0;color:var(--ink-3);max-width:62ch">
+        {"Every figure in this account is shown in this currency, and your store's sales must arrive in it. Changing it relabels the figures you already have; it does not convert them."}
+      </p>
+      <div class="pm-row" style="gap:8px;align-items:center">
+        <select id="s_currency" aria-label="Reporting currency" style="width:auto;margin:0">
+          {CURRENCIES.map((c) => <option value={c}>{CURRENCY_NAME[c]}</option>)}
+        </select>
+        <button type="button" class="btn" onclick="saveCurrency()">Save</button>
+      </div>
+      <p id="curMsg" class="pm-note" aria-live="polite" style="margin:8px 0 0" />
+    </div>
     <div class="card">
       <h3>Change password</h3>
       <p style="margin-top:0;color:var(--ink-3)">Enter your current password, then a new one (at least 8 characters).</p>
@@ -2906,8 +2921,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </p>
       <label style="font-size:13px;color:var(--ink-3)">Require approval above</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <span style="font-size:18px;color:var(--ink-3)">{"$"}</span>
-        <input id="s_budgetThreshold" aria-label="Budget change that needs approval, in dollars" type="number" min="0" step="0.01" placeholder="0.00" onchange="saveBudgetThreshold()" style="max-width:180px;margin:0" />
+        <span style="font-size:15px;color:var(--ink-3)" data-cur>USD</span>
+        <input id="s_budgetThreshold" aria-label="Budget change that needs approval" type="number" min="0" step="0.01" placeholder="0.00" onchange="saveBudgetThreshold()" style="max-width:180px;margin:0" />
       </div>
       <p style="font-size:12px;color:var(--ink-3);margin:6px 0 0">
         {"Leave at "}
@@ -3028,7 +3043,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
     <div id="salesCard" class="card" style="display:none">
       <h3>Sales from your store</h3>
       <p style="margin-top:0;color:var(--ink-3);max-width:62ch">
-        {"Your store tells mrkd about each paid order, and the revenue lands on the post whose short link brought the buyer. No typing sales in by hand. Needs click tracking on, and amounts in US dollars."}
+        {"Your store tells mrkd about each paid order, and the revenue lands on the post whose short link brought the buyer. No typing sales in by hand. Needs click tracking on, and orders in this account's reporting currency."}
       </p>
       <p id="salesState" class="pm-note" aria-live="polite" style="margin:10px 0 0" />
       <div id="salesNew" hidden style="margin-top:12px">
@@ -3053,7 +3068,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
             <li>Order attribution must be on (WooCommerce, Settings, Advanced, Features).</li>
           </ol>
         </details>
-        <p class="pm-note" style="margin:10px 0 0">{"Any other system can send JSON with order_id, amount (in dollars) and the landing URL or code."}</p>
+        <p class="pm-note" style="margin:10px 0 0">{"Any other system can send JSON with order_id, amount (in your reporting currency) and the landing URL or code."}</p>
       </div>
       <div class="pm-row" style="gap:8px;margin-top:12px">
         <button type="button" class="btn btn-accent" id="salesMake" onclick="makeSalesHook(this)">Create webhook URL</button>
@@ -3254,6 +3269,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           document.getElementById('dashShareCard').style.display='block';
           document.getElementById('calFeedCard').style.display='block';
           document.getElementById('salesCard').style.display='block';
+          document.getElementById('curCard').style.display='block';
+          document.getElementById('s_currency').value=pmCurrency;
           loadSalesHook();
           loadCalFeed();
           document.getElementById('wlCard').style.display='block';
@@ -3318,7 +3335,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           await loadBudgetThreshold();
           return;
         }
-        msg.textContent=cents>0?'Saved \u2014 budgets above $'+(cents/100).toFixed(2)+' now need approval.':'Saved \u2014 budget approval is off.';
+        msg.textContent=cents>0?'Saved. Budgets above '+pmMoney(cents)+' now need approval.':'Saved. Budget approval is off.';
         await loadBudgetThreshold();
       }
       // NOTIFICATION PREFERENCES. Every role, always visible: this is about one person's
@@ -3402,6 +3419,14 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         document.getElementById('calUrl').value=url;
         document.getElementById('calNoLink').style.display='none';
         document.getElementById('calHasLink').style.display='block';
+      }
+      async function saveCurrency(){
+        var sel=document.getElementById('s_currency'), msg=document.getElementById('curMsg');
+        if(sel.value===pmCurrency){ msg.textContent='No change.'; return; }
+        if(!confirm('Show every figure in '+sel.value+'? Existing numbers are relabelled, not converted.')){ sel.value=pmCurrency; return; }
+        var r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({currency:sel.value})});
+        if(!r.ok){ msg.textContent=(await r.json().catch(function(){return {};})).error||'Could not save.'; sel.value=pmCurrency; return; }
+        location.reload();
       }
       // --- Sales webhook: only its existence is readable; the URL shows once. ---
       function paintSalesHook(on){
@@ -4491,7 +4516,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
             <input name="goal" placeholder="e.g. awareness, sales" style="margin:2px 0" />
           </div>
           <div style="flex:1;min-width:120px">
-            <label>{"Budget ($)"}</label>
+            <label>Budget (<span data-cur>USD</span>)</label>
             <input name="budget" type="number" min="0" step="0.01" placeholder="0.00" style="margin:2px 0" />
           </div>
         </div>

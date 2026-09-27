@@ -1,4 +1,5 @@
 import { planLimits } from "../billing/enforce";
+import { CURRENCIES, isCurrency } from "../measure/currency";
 import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { MAX_BUDGET_CENTS, formatCents, isCentsInput } from "../approval/budget";
@@ -6,7 +7,7 @@ import { MAX_APPROVALS_REQUIRED } from "../approval/policy";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
 import { auditAsUser } from "../db/audit-actor";
-import { setUtm, getSettings, setApprovalPolicy, setBudgetThreshold, setSocialApproval, setLinkTracking } from "../db/settings";
+import { setUtm, getSettings, setApprovalPolicy, setBudgetThreshold, setSocialApproval, setLinkTracking, setCurrency } from "../db/settings";
 
 // src/routes/settings.ts
 export var settingsRoutes = new Hono<AppEnv>();
@@ -50,7 +51,19 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
       return c.json({ error: "utm_medium must be 1-30 characters: letters, digits, - or _" }, 400);
     utmMedium = raw;
   }
+  if (body.currency !== void 0 && !isCurrency(body.currency))
+    return c.json({ error: `currency must be one of ${CURRENCIES.join(", ")}` }, 400);
   const before = await getSettings(c.env.DB, accountId).catch(() => null);
+  // Relabels every figure; it does not convert them. Recorded so the audit trail
+  // explains why last month's numbers changed their symbol.
+  if (body.currency !== void 0 && before?.currency !== body.currency) {
+    await setCurrency(c.env.DB, accountId, body.currency);
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "settings.currency_changed", entity_type: "account", entity_id: accountId,
+      summary: `Reporting currency ${before?.currency ?? "USD"} \u2192 ${body.currency} (figures relabelled, not converted)`,
+      meta: { from: before?.currency ?? null, to: body.currency }
+    });
+  }
   const dialSent = body.social_requires_approval !== void 0;
   const to = !!body.social_requires_approval;
   if (dialSent) await setSocialApproval(c.env.DB, accountId, to);

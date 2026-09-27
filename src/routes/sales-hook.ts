@@ -1,4 +1,5 @@
 import type { AppEnv } from "../types";
+import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
 import { parseOrder, recordSale, salesTokenHash } from "../measure/sales";
 import { isValidCode } from "../publish/tracking";
@@ -29,7 +30,7 @@ salesHookRoutes.post(
       if (/^webhook_id=/.test(text)) return c.json({ ok: true, ping: true });
       return c.json({ error: "send the order as JSON" }, 400);
     }
-    const order = parseOrder(body);
+    const order = parseOrder(body, await accountCurrency(c.env.DB, accountId));
     if (!order.ok) {
       const bad = order as { status: number; error: string };
       if (bad.status === 202) return c.json({ ok: true, recorded: false, reason: bad.error }, 202);
