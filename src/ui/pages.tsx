@@ -2666,8 +2666,8 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         var movable=st==='scheduled';
         return st==='failed'
           ? '<a class="'+cls+'" href="/app#post-'+esc(it.id)+'" title="'+esc('Publishing failed. Open in Studio to see why and retry: '+it.snippet)+'">'+inner+'</a>'
-          : '<div class="'+cls+(movable?' movable':'')+'"'+(movable?' draggable="true" data-id="'+esc(it.id)+'" data-when="'+esc(String(it.when))+'"':'')
-            +' title="'+esc(it.snippet+(movable?' (drag to another day to reschedule)':''))+'">'+inner+'</div>';
+          : '<div class="'+cls+(movable?' movable':'')+'"'+(movable?' draggable="true" tabindex="0" data-id="'+esc(it.id)+'" data-when="'+esc(String(it.when))+'" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"':'')
+            +' title="'+esc(it.snippet+(movable?' (drag to another day, or Alt+Left/Right, to reschedule)':''))+'">'+inner+'</div>';
       }
       var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
       var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -2743,14 +2743,28 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         var cell=dragged&&e.target.closest&&e.target.closest('.cal-cell[data-day]'); if(!cell) return;
         e.preventDefault(); cell.classList.remove('drop');
         var parts=cell.dataset.day.split('-').map(Number), old=new Date(dragged.when);
-        var when=new Date(parts[0],parts[1],parts[2],old.getHours(),old.getMinutes()).getTime();
         var id=dragged.id; dragged.el.classList.remove('dragging'); dragged=null;
-        if(new Date(when).toDateString()===old.toDateString()) return;
-        if(when<Date.now()){ alert('That day has passed. Pick today or later.'); return; }
-        var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({when:when})});
-        if(!r.ok){ var j=await r.json().catch(function(){return {};}); alert(r.status===403?'Only approvers can reschedule posts.':(j.error||'Could not reschedule.')); return; }
-        await loadItems();
+        await moveTo(id, old, new Date(parts[0],parts[1],parts[2],old.getHours(),old.getMinutes()));
       });
+      // Keyboard path: Alt+Left/Right moves a focused scheduled post one day.
+      grid.addEventListener('keydown',async function(e){
+        if(!e.altKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')) return;
+        var c=e.target.closest&&e.target.closest('.cal-chip.movable'); if(!c) return;
+        e.preventDefault();
+        var old=new Date(Number(c.dataset.when)), next=new Date(old); next.setDate(old.getDate()+(e.key==='ArrowRight'?1:-1));
+        var id=c.dataset.id;
+        if(await moveTo(id, old, next)){ var again=grid.querySelector('.cal-chip.movable[data-id="'+CSS.escape(id)+'"]'); if(again) again.focus(); }
+      });
+      async function moveTo(id, old, next){
+        var when=next.getTime();
+        if(next.toDateString()===old.toDateString()) return false;
+        if(when<Date.now()){ alert('That day has passed. Pick today or later.'); return false; }
+        var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({when:when})});
+        if(!r.ok){ var j=await r.json().catch(function(){return {};}); alert(r.status===403?'Only approvers can reschedule posts.':(j.error||'Could not reschedule.')); return false; }
+        if(next.getMonth()!==view.getMonth()){ view=new Date(next.getFullYear(),next.getMonth(),1); }
+        await loadItems();
+        return true;
+      }
       document.getElementById('calGrid').addEventListener('click',function(e){
         var b=e.target.closest('.cal-more'); if(!b) return;
         var c=b.closest('.cal-cell'); var open=c.classList.toggle('open');
