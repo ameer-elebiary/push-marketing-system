@@ -54,8 +54,8 @@ var BigShard = ({ cls }: { cls: string }) => <svg class={"lp-bsh " + cls} aria-h
 // The ledger and desk below are EXAMPLES, labelled as such on the page: the
 // product promise is that nothing is modelled, so the page must not pretend either.
 var LEDGER = [
-  { body: "Weekend plans? Start them here. New single-origin just dropped.", ch: "Telegram", at: 4, w: 100, v: "$260" },
-  { body: "Your laptop, our Wi-Fi and a flat white.", ch: "Telegram", at: 4, w: 35, v: "$90" },
+  { body: "Weekend plans? Start them here. New single-origin just dropped.", ch: "Telegram", at: 4, w: 100, v: "$260", note: "spent $40" },
+  { body: "Your laptop, our Wi-Fi and a flat white.", ch: "Telegram", at: 4, w: 35, v: "$90", note: "spent $30" },
   { body: "We roast Monday, it's on your desk Wednesday.", ch: "Bluesky", at: 4, w: 23, v: "$60", note: "spent $80", loss: true },
   { body: "POV: the cafe that lets you stay all day.", ch: "Mastodon", at: 3, w: 0, v: "–" }
 ];
@@ -76,7 +76,8 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
           box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2)}
         .lp-ledger .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
         .lp-ledger .hd h3{margin:0;font-size:16px}
-        .lp-ledger .ex{font-size:12.5px;font-weight:600;color:var(--ink-3)}
+        .lp-ex{display:inline-block;background:var(--accent-wash);color:var(--accent-ink);font-size:12.5px;font-weight:650;
+          padding:3px 10px;border-radius:980px;white-space:nowrap}
         .lp-row{display:grid;grid-template-columns:1fr minmax(60px,110px) 64px;gap:14px;align-items:center;padding:13px 0;border-top:1px solid var(--hairline-2)}
         .lp-row .t{font-size:14.5px;line-height:1.35;color:var(--ink)}
         .lp-row .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;font-size:12.5px;color:var(--ink-3)}
@@ -98,6 +99,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-bsh{width:44px;height:48px;display:block}
         .lp-bsh.first{fill:none;stroke:#fff;stroke-width:1.5px}
         .lp-bsh.on{fill:#4C9BFF}
+        .lp-bsh.review{fill:var(--warn)}
         .lp-bsteps b{display:block;font-size:18px;margin-top:14px}
         .lp-bsteps span{display:block;font-size:14.5px;color:#9DA9C4;margin-top:6px;line-height:1.5}
         .lp-desk-band{padding-bottom:0}
@@ -124,16 +126,8 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-post{background:var(--glass-2);border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.6;margin:0}
         .lp-post .h{display:block;font-size:12.5px;font-weight:600;color:var(--ink-3);margin-bottom:8px}
         .lp-post[dir="rtl"]{text-align:right}
-        /* Comparison. A table, drawn as a table, with only our own column tinted. */
-        .lp-cmp{border-radius:var(--r-panel);overflow:hidden;background:var(--glass-1);
-            box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-1);margin-top:38px}
-        .lp-cmp .row{display:grid;grid-template-columns:1.05fr 1fr 1fr;border-top:1px solid var(--hairline-2)}
-        .lp-cmp .row:first-child{border-top:0}
-        .lp-cmp .cell{padding:15px 20px;font-size:14.5px;color:var(--ink-2)}
-        .lp-cmp .head{font-size:12.5px;font-weight:600;color:var(--ink-3)}
-        .lp-cmp .lbl{font-weight:600;color:var(--ink)}
-        .lp-cmp .ps{background:var(--accent-wash);color:var(--ink);font-weight:560}
-        .lp-cmp .head.ps{color:var(--accent-ink)}
+        .lp-for{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,64px);margin-top:30px}
+        .lp-for-h{margin:0;font-size:18px}
         .lp-start-band .pm-wrap{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(28px,5vw,64px);align-items:center}
         .lp-checks{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:11px}
         .lp-checks li{display:flex;gap:11px;align-items:flex-start;color:var(--ink-2);font-size:15px}
@@ -144,7 +138,8 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
             width:100%;max-width:440px;margin-left:auto}
         .lp-start .submit{width:100%;margin-top:14px}
         .lp-toggle{margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)}
-        .lp-toggle a{color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none}
+        .lp-toggle a,.lp-link{color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none}
+        .lp-link{font:inherit;font-weight:600;background:none;border:0;padding:0;min-height:0;box-shadow:none}
         @media (max-width:860px){
           .lp-hero{padding-bottom:0}
           .lp-mark{position:static;display:block;height:220px;margin:36px -70px -30px auto}
@@ -154,10 +149,11 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
           .lp-rail{display:none}
           .lp-deskg{grid-template-columns:1fr}
           .lp-start{margin:0 auto}
-          .lp-cmp .cell{padding:12px 14px;font-size:13.5px}
+          .lp-for{grid-template-columns:1fr}
         }
         @media (max-width:520px){
           .mk-how{display:none}
+          .lp-mark{height:120px;margin:26px -36px -18px auto}
           .lp-pair{grid-template-columns:1fr}
           .lp-row{grid-template-columns:1fr 64px}
           .lp-bar{display:none}
@@ -179,11 +175,11 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         <div>
           <h2 class="mk-h2">{"Every post, with what it earned."}</h2>
           <p class="mk-lede" style="margin-top:14px">
-            {"Spend and revenue per post, recorded by you or reported by the channel. Nothing is modelled, so the number you show your boss or your client is the real one."}
+            {"Spend and revenue you record per post, clicks from your tracked links, reactions from the channel. Nothing is modelled, so the number you show your boss or your client is the real one."}
           </p>
         </div>
         <div class="lp-ledger" role="img" aria-label="Example: a week of posts and what each earned, $410 on $150 of spend">
-          <div class="hd"><h3>This week</h3><span class="ex">Example</span></div>
+          <div class="hd"><h3>An example week</h3><span class="lp-ex">Example</span></div>
           {LEDGER.map((r) => <div class="lp-row" aria-hidden="true">
             <div>
               <div class="t">{r.body}</div>
@@ -199,10 +195,10 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
     <section id="how" class="lp-steps">
       <div class="pm-wrap">
         <h2 class="mk-h2">{"Four steps. Every post, every time."}</h2>
-        <p class="mk-lede">{"The middle stroke of our m marks where each post is, on every screen. You always know what waits on whom."}</p>
+        <p class="mk-lede">{"Every post shows where it is and who it is waiting on, on every screen. Nothing slips, nothing goes out unapproved."}</p>
         <ol class="lp-bsteps">
           <li><BigShard cls="first" /><b>Draft</b><span>{"Written in your brand's voice, from your website or your notes."}</span></li>
-          <li><BigShard cls="on" /><b>In review</b><span>{"Nothing goes out until the right person approves it."}</span></li>
+          <li><BigShard cls="review" /><b>In review</b><span>{"Nothing goes out until the right person approves it."}</span></li>
           <li><BigShard cls="on" /><b>Scheduled</b><span>{"Out on time, on the channels you connect."}</span></li>
           <li><BigShard cls="on" /><b>Live</b><span>{"Measured in money, post by post."}</span></li>
         </ol>
@@ -219,15 +215,16 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
             <div class="g">Measure</div><div class="it">ROI</div><div class="it">Campaigns</div>
           </div>
           <div class="lp-desk" aria-hidden="true">
+            <span class="lp-ex" style="margin-bottom:12px">An example morning</span>
             <p class="h">{"2 posts need you."}<span>{"Posts earned $1,030 in 30 days."}</span></p>
             <div class="lp-deskg">
               <div class="lp-card"><h4>Needs you</h4>
-                <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"POV: the cafe that lets you stay all day."}</span><span class="w">13 min waiting</span></div>
-                <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"Your laptop, our Wi-Fi and a flat white."}</span><span class="w">1h waiting</span></div>
+                <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"Friday is filter coffee day."}</span><span class="w">13 min waiting</span></div>
+                <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"Rainy morning? The corner seats are free."}</span><span class="w">1h waiting</span></div>
               </div>
               <div class="lp-card"><h4>What earned</h4>
                 <div class="lp-li"><span class="tx">{"Weekend plans? Start them here."}</span><span class="v">$260</span></div>
-                <div class="lp-li"><span class="tx">{"We roast Monday."}</span><span class="v">$210</span></div>
+                <div class="lp-li"><span class="tx">{"The Ethiopia roast is back."}</span><span class="v">$210</span></div>
                 <div class="lp-li"><span class="tx">{"Your laptop, our Wi-Fi."}</span><span class="v">$90</span></div>
               </div>
             </div>
@@ -250,36 +247,48 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
     <section class="mk-band tint">
       <div class="pm-wrap">
         <h2 class="mk-h2">Built for in-house teams and agencies</h2>
-        <div class="lp-cmp">
-          <div class="row">
-            <div class="cell head">{"\xA0"}</div>
-            <div class="cell head ps">In-house teams</div>
-            <div class="cell head ps">Agencies</div>
+        <div class="lp-for">
+          <div>
+            <h3 class="lp-for-h">In-house teams</h3>
+            <ul class="lp-checks">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"Every brand you own, under one login"}
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"You decide who signs off, and when"}
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"Revenue per post, for leadership"}
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"An audit trail of every change"}
+              </li>
+            </ul>
           </div>
-          <div class="row">
-            <div class="cell lbl">Brands</div>
-            <div class="cell">Every brand you own, one login</div>
-            <div class="cell">Each client in its own brand workspace</div>
-          </div>
-          <div class="row">
-            <div class="cell lbl">Approvals</div>
-            <div class="cell">Set who signs off, and when</div>
-            <div class="cell">Reviewer roles across your team</div>
-          </div>
-          <div class="row">
-            <div class="cell lbl">Reporting</div>
-            <div class="cell">Live ROI for leadership</div>
-            <div class="cell">White-labelled reports and client dashboards</div>
-          </div>
-          <div class="row">
-            <div class="cell lbl">Accountability</div>
-            <div class="cell">An audit log of every change</div>
-            <div class="cell">Your branding on everything the client sees</div>
-          </div>
-          <div class="row">
-            <div class="cell lbl">Knowledge</div>
-            <div class="cell">Brand knowledge that stays with you</div>
-            <div class="cell">Export your data whenever you need to</div>
+          <div>
+            <h3 class="lp-for-h">Agencies</h3>
+            <ul class="lp-checks">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"Each client in its own brand workspace"}
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"Reviewer roles across your team"}
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"White-labelled reports and client dashboards"}
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                {"Export a client's data whenever you need to"}
+              </li>
+            </ul>
           </div>
         </div>
       </div>
@@ -326,7 +335,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
             </p>
             <p class="lp-toggle">
               {"Already have an account? "}
-              <a onclick="toggleAuth()">Log in</a>
+              <button type="button" class="lp-link" onclick="toggleAuth()">Log in</button>
             </p>
           </div>
           <div id="loginBox" style="display:none">
@@ -344,7 +353,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
             </form>
             <p class="lp-toggle">
               {"New here? "}
-              <a onclick="toggleAuth()">Create an account</a>
+              <button type="button" class="lp-link" onclick="toggleAuth()">Create an account</button>
             </p>
           </div>
         </div>
@@ -363,6 +372,18 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
       function showLogin(){ var s=document.getElementById('signupBox'), l=document.getElementById('loginBox');
         l.style.display='block'; s.style.display='none'; }
     ` }} />
+</Layout>;
+export var NotFound = () => <Layout title={`Page not found \u2014 ${PRODUCT_NAME}`} wide chrome={<MarketingNav home="/" />}>
+  <section class="mk-band">
+    <div class="pm-wrap" style="max-width:720px">
+      <h1 class="mk-h2">{"This page isn't here."}<span style="display:block;color:#767E8C">{"The link may be old, or mistyped."}</span></h1>
+      <div class="pm-row" style="gap:10px;margin-top:28px">
+        <a class="btn btn-lg btn-accent" href="/app">Go to Studio</a>
+        <a class="btn btn-lg" href="/">Home</a>
+      </div>
+    </div>
+  </section>
+  <Footer />
 </Layout>;
 export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} description="Simple plans for solo brands to full agencies. Start free." wide chrome={<MarketingNav home="/" />}>
   <div class="lp">

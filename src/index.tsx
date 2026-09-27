@@ -52,7 +52,7 @@ import { teamRoutes } from "./routes/team";
 import { PublicDashboardPage } from "./ui/dashboard-public";
 import { HqPage } from "./ui/hq";
 import { Dpa, LegalIndex, Privacy, Terms } from "./ui/legal";
-import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing, Login, Notifications, Pricing, Queue, Research, Reset, Settings, Team, UnsubscribePage } from "./ui/pages";
+import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing, Login, NotFound, Notifications, Pricing, Queue, Research, Reset, Settings, Team, UnsubscribePage } from "./ui/pages";
 import { setNotifyPrefs } from "./db/notifications";
 import { verifyUnsubscribeToken } from "./notify/unsubscribe";
 import { PublicReport } from "./ui/report";
@@ -86,6 +86,8 @@ async function onAppError(err, c) {
   return c.json({ error: "internal error" }, 500);
 }
 app.onError(onAppError);
+// A person gets a page with a way back; an API caller gets JSON, like every other error.
+app.notFound((c) => c.req.path.startsWith("/api/") ? c.json({ error: "not found" }, 404) : c.html(<NotFound />, 404));
 app.use("*", securityHeaders);
 app.get("/.well-known/security.txt", (c) => {
   const body = securityTxt(c.env.SECURITY_CONTACT);
