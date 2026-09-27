@@ -346,7 +346,7 @@ studioRoutes.get("/activation", requireRole("viewer"), async (c) => {
     { key: "facts", label: "Teach it your voice", done: hasFacts },
     { key: "generate", label: "Generate posts", done: hasGenerated },
     { key: "publish", label: "Approve & publish one", done: hasPublished },
-    { key: "results", label: "Record the results", done: hasResults }
+    { key: "results", label: "Connect your store or record results", done: hasResults }
   ];
   const complete = steps.filter((s) => s.done).length;
   return c.json({ steps, complete, total: steps.length });

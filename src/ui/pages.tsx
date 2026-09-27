@@ -1101,7 +1101,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // Each activation step deep-links to where it actually gets done. The map is a
       // CLIENT constant keyed by the step's stable key \u2014 never a value spliced from the
       // API \u2014 so a target can never carry injected markup.
-      var ACT_TARGET={brand:'#teachCard',facts:'#teachCard',generate:'#genCard',publish:'/queue',results:'/dashboard'};
+      var ACT_TARGET={brand:'#teachCard',facts:'#teachCard',generate:'#genCard',publish:'/queue',results:'/settings#s-attribution'};
       // Guided once, not nagged forever: a dismissal is remembered per browser so a
       // power user who closed the checklist doesn't see it every visit.
       function actDismissed(){ try{ return localStorage.getItem('pushOnboardDone')==='1'; }catch(e){ return false; } }
