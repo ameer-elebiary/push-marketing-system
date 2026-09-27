@@ -3070,6 +3070,15 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         </details>
         <p class="pm-note" style="margin:10px 0 0">{"Any other system can send JSON with order_id, amount (in your reporting currency) and the landing URL or code."}</p>
       </div>
+      <div id="salesSign" hidden style="margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline-2)">
+        <label for="salesSecret">Signing secret (recommended). With it, only orders your store signed are counted, even if the URL leaks.</label>
+        <p class="pm-note" style="margin:0 0 6px">{"Shopify shows it under the webhook list (\u201cYour webhooks will be signed with\u2026\u201d). In WooCommerce, type any long secret into the webhook's Secret field and paste the same one here."}</p>
+        <div class="pm-row" style="gap:8px;align-items:center">
+          <input id="salesSecret" type="password" autocomplete="off" style="flex:1;min-width:220px;margin:0" />
+          <button type="button" class="btn btn-sm" onclick="saveSalesSecret()">Save secret</button>
+          <button type="button" class="btn btn-sm btn-quiet" id="salesSecretOff" hidden onclick="removeSalesSecret()">Remove</button>
+        </div>
+      </div>
       <div class="pm-row" style="gap:8px;margin-top:12px">
         <button type="button" class="btn btn-accent" id="salesMake" onclick="makeSalesHook(this)">Create webhook URL</button>
         <button type="button" class="btn" id="salesOff" hidden onclick="salesHookOff()">Turn off</button>
@@ -3429,15 +3438,18 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         location.reload();
       }
       // --- Sales webhook: only its existence is readable; the URL shows once. ---
+      var __salesSigned=false;
       function paintSalesHook(on){
         document.getElementById('salesState').textContent=on
-          ? 'On. Orders your store sends are matched to posts. The URL was shown when it was made; replace it to see a new one.'
+          ? 'On'+(__salesSigned?', signed':', not signed yet')+'. Orders your store sends are matched to posts. The URL was shown when it was made; replace it to see a new one.'
           : 'Off.';
+        document.getElementById('salesSign').hidden=!on;
+        document.getElementById('salesSecretOff').hidden=!__salesSigned;
         document.getElementById('salesMake').textContent=on?'Replace URL':'Create webhook URL';
         document.getElementById('salesOff').hidden=!on;
       }
       async function loadSalesHook(){
-        try{ const r=await fetch('/api/account/sales-webhook'); if(r.ok) paintSalesHook((await r.json()).enabled); }catch(e){}
+        try{ const r=await fetch('/api/account/sales-webhook'); if(r.ok){ const j=await r.json(); __salesSigned=!!j.signed; paintSalesHook(j.enabled); } }catch(e){}
       }
       async function makeSalesHook(btn){
         var replacing=btn.textContent==='Replace URL';
@@ -3457,7 +3469,19 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         const r=await fetch('/api/account/sales-webhook',{method:'DELETE'});
         if(!r.ok){ alert('Could not turn it off'); return; }
         document.getElementById('salesNew').hidden=true; document.getElementById('salesUrl').value='';
-        paintSalesHook(false);
+        __salesSigned=false; paintSalesHook(false);
+      }
+      async function saveSalesSecret(){
+        var i=document.getElementById('salesSecret');
+        const r=await fetch('/api/account/sales-webhook/secret',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({secret:i.value})});
+        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save the secret'); return; }
+        i.value=''; __salesSigned=true; paintSalesHook(true);
+      }
+      async function removeSalesSecret(){
+        if(!confirm('Remove the signing secret? The URL alone will be accepted again.')) return;
+        const r=await fetch('/api/account/sales-webhook/secret',{method:'DELETE'});
+        if(!r.ok){ alert('Could not remove it'); return; }
+        __salesSigned=false; paintSalesHook(true);
       }
       function copySalesUrl(){ var i=document.getElementById('salesUrl'); i.select(); try{ navigator.clipboard.writeText(i.value); }catch(e){} }
       async function loadCalFeed(){

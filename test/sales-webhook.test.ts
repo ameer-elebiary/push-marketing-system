@@ -93,3 +93,31 @@ describe("POST /hooks/sales/:token", () => {
     expect((await hook.req("POST", path, { ...order, id: 9002 }, shop)).status).toBe(404);
   });
 });
+
+describe("signed sales", () => {
+  it("once a signing secret is set, only correctly signed orders count", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "telegram", "g", ["Buy https://shop.example"]);
+    const post = w.db.sqlite.prepare("SELECT id FROM posts WHERE account_id = ?").get(a.accountId) as any;
+    w.db.sqlite.prepare("INSERT INTO tracked_links (code, account_id, post_id, url, clicks, created_at) VALUES (?,?,?,?,0,?)")
+      .run(CODE, a.accountId, post.id, "https://shop.example", Date.now());
+    const path = new URL((await a.b.req("POST", "/api/account/sales-webhook")).json.url).pathname;
+    const secret = "shpss_" + "k".repeat(32);
+    expect((await a.b.req("PUT", "/api/account/sales-webhook/secret", { secret })).status).toBe(200);
+    expect((await a.b.req("GET", "/api/account/sales-webhook")).json).toEqual({ enabled: true, signed: true });
+    // Stored encrypted, not in the clear.
+    expect(JSON.stringify(w.db.sqlite.prepare("SELECT * FROM settings").all())).not.toContain(secret);
+
+    const order = { id: 1, total_price: "10.00", currency: "USD", financial_status: "paid", landing_site: `/?utm_content=${CODE}` };
+    const raw = JSON.stringify(order);
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw)))));
+    const hook = w.browser();
+    expect((await hook.req("POST", path, order)).status).toBe(401);
+    expect((await hook.req("POST", path, order, { "x-shopify-hmac-sha256": btoa("forged") })).status).toBe(401);
+    const ok = await hook.req("POST", path, order, { "x-shopify-hmac-sha256": sig });
+    expect([ok.status, ok.json.result]).toEqual([200, "recorded"]);
+  });
+});

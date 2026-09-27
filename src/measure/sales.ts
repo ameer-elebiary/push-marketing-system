@@ -134,6 +134,19 @@ export function withLinkCode(url: string, code: string): string {
   }
 }
 
+/**
+ * Check a webhook signature: base64 HMAC-SHA256 of the raw body, which is what
+ * Shopify (X-Shopify-Hmac-Sha256) and WooCommerce (X-WC-Webhook-Signature) send.
+ * crypto.subtle.verify compares in constant time.
+ */
+export async function validSignature(secret: string, rawBody: string, signatureB64: string | undefined | null) {
+  if (!secret || !signatureB64) return false;
+  let sig: Uint8Array;
+  try { sig = Uint8Array.from(atob(signatureB64.trim()), (ch) => ch.charCodeAt(0)); } catch { return false; }
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  return await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(rawBody));
+}
+
 export async function salesTokenHash(token: string) {
   return await sha256Hex("sales:" + token);
 }

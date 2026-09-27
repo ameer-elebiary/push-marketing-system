@@ -1,4 +1,5 @@
 import type { AppEnv } from "../types";
+import { encryptSecret } from "../crypto/secrets";
 import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
@@ -125,8 +126,29 @@ accountRoutes.delete("/calendar-feed", requireRole("admin"), async (c) => {
 // The sales webhook. Only the hash is stored, so the URL can be shown once: when
 // it is made (or replaced). GET says only whether one exists.
 accountRoutes.get("/sales-webhook", requireRole("admin"), async (c) => {
-  const r = await c.env.DB.prepare("SELECT sales_token_hash FROM settings WHERE account_id = ?").bind(c.get("accountId")).first();
-  return c.json({ enabled: !!r?.sales_token_hash });
+  const r = await c.env.DB.prepare("SELECT sales_token_hash, sales_signing_secret_enc FROM settings WHERE account_id = ?").bind(c.get("accountId")).first();
+  return c.json({ enabled: !!r?.sales_token_hash, signed: !!r?.sales_signing_secret_enc });
+});
+// The store's signing secret. Write-only: it is encrypted at rest and never sent back.
+accountRoutes.put("/sales-webhook/secret", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  const body = await c.req.json().catch(() => ({}));
+  const secret = typeof body?.secret === "string" ? body.secret.trim() : "";
+  if (secret.length < 16 || secret.length > 256) return c.json({ error: "paste the store's signing secret (16 to 256 characters)" }, 400);
+  if (!c.env.CREDENTIALS_KEY) return c.json({ error: "secret storage is not configured (CREDENTIALS_KEY)" }, 503);
+  await c.env.DB.prepare("UPDATE settings SET sales_signing_secret_enc = ? WHERE account_id = ?").bind(await encryptSecret(secret, c.env.CREDENTIALS_KEY), accountId).run();
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "sales_webhook.signing_set", entity_type: "account", entity_id: accountId, summary: "Set the store's webhook signing secret (unsigned sales are now refused)"
+  });
+  return c.json({ ok: true, signed: true });
+});
+accountRoutes.delete("/sales-webhook/secret", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  await c.env.DB.prepare("UPDATE settings SET sales_signing_secret_enc = NULL WHERE account_id = ?").bind(accountId).run();
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "sales_webhook.signing_removed", entity_type: "account", entity_id: accountId, summary: "Removed the webhook signing secret (the URL alone is accepted again)"
+  });
+  return c.json({ ok: true, signed: false });
 });
 accountRoutes.post("/sales-webhook", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");
@@ -145,7 +167,7 @@ accountRoutes.post("/sales-webhook", requireRole("admin"), async (c) => {
 });
 accountRoutes.delete("/sales-webhook", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");
-  await c.env.DB.prepare("UPDATE settings SET sales_token_hash = NULL WHERE account_id = ?").bind(accountId).run();
+  await c.env.DB.prepare("UPDATE settings SET sales_token_hash = NULL, sales_signing_secret_enc = NULL WHERE account_id = ?").bind(accountId).run();
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
     action: "sales_webhook.revoked", entity_type: "account", entity_id: accountId, summary: "Turned off the sales webhook"
   });

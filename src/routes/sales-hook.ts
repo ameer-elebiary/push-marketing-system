@@ -1,6 +1,7 @@
 import type { AppEnv } from "../types";
 import { Hono } from "hono";
-import { parseOrder, recordSale, salesTokenHash } from "../measure/sales";
+import { parseOrder, recordSale, salesTokenHash, validSignature } from "../measure/sales";
+import { decryptSecret } from "../crypto/secrets";
 import { isValidCode } from "../publish/tracking";
 import { checkRate, rateLimited } from "../mw/ratelimit";
 import { accountCurrency } from "../measure/currency";
@@ -20,7 +21,7 @@ salesHookRoutes.post("/:token", async (c) => {
   const token = c.req.param("token");
   // Format first, then the token itself: nothing is spent on a guess.
   if (!/^[0-9a-f]{48}$/.test(token)) return c.json({ error: "not found" }, 404);
-  const row = await c.env.DB.prepare("SELECT account_id FROM settings WHERE sales_token_hash = ?").bind(await salesTokenHash(token)).first();
+  const row = await c.env.DB.prepare("SELECT account_id, sales_signing_secret_enc FROM settings WHERE sales_token_hash = ?").bind(await salesTokenHash(token)).first();
   if (!row) return c.json({ error: "not found" }, 404);
   const accountId = String(row.account_id);
   // Per account, and generous: a flash sale must not trip it (a 429 counts as a failure).
@@ -30,9 +31,17 @@ salesHookRoutes.post("/:token", async (c) => {
   const text = await c.req.text();
   let body: any = null;
   try { body = JSON.parse(text); } catch {
-    // WooCommerce pings a new webhook with a form body (webhook_id=...). Say yes.
+    // WooCommerce pings a new webhook with a form body (webhook_id=...). Say yes:
+    // it records nothing, so it needs no signature.
     if (/^webhook_id=/.test(text)) return c.json({ ok: true, ping: true });
     return c.json({ error: "send the order as JSON" }, 400);
+  }
+  // With a signing secret set, the URL alone is not enough: every sale must be
+  // signed by the store (or, for other systems, X-Mrkd-Signature, same scheme).
+  if (row.sales_signing_secret_enc) {
+    const secret = await decryptSecret(String(row.sales_signing_secret_enc), c.env.CREDENTIALS_KEY).catch(() => "");
+    const sig = c.req.header("x-shopify-hmac-sha256") ?? c.req.header("x-wc-webhook-signature") ?? c.req.header("x-mrkd-signature");
+    if (!await validSignature(secret, text, sig)) return c.json({ error: "signature does not match" }, 401);
   }
   const order = parseOrder(body, await accountCurrency(c.env.DB, accountId), {
     "x-shopify-shop-domain": c.req.header("x-shopify-shop-domain"),
