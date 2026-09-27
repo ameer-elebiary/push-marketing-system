@@ -4,11 +4,11 @@ import { CREDIT_LINE, PARENT_NAME, PRODUCT_NAME } from "../brand/identity";
 export function inviteEmail(opts) {
   const subject = `You've been invited to ${opts.accountName} on ${PRODUCT_NAME}`;
   const html = wrap(`
-    <h1 style="margin:0 0 12px">You're invited</h1>
+    ${emailTitle("You're invited")}
     <p>You've been added as <b>${escapeHtml(opts.role)}</b> to <b>${escapeHtml(opts.accountName)}</b> on ${PRODUCT_NAME}.</p>
     <p>${opts.existing ? `Log in to ${PRODUCT_NAME} with this email address, then accept. Your password does not change.` : "Set your password and join:"}</p>
-    <p><a href="${opts.inviteUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Accept invite</a></p>
-    <p style="color:#667">This link works once and expires in 7 days.</p>
+    ${emailButton(opts.inviteUrl, "Accept the invite")}
+    <p style="color:#636B7A">This link works once and expires in 7 days.</p>
   `);
   const text = `You've been invited to ${opts.accountName} as ${opts.role}.${opts.existing ? " Log in with this email address, then accept." : ""} Accept: ${opts.inviteUrl} (works once, expires in 7 days).`;
   return { subject, html, text };
@@ -16,9 +16,10 @@ export function inviteEmail(opts) {
 export function welcomeEmail(opts) {
   const subject = `Welcome to ${PRODUCT_NAME}`;
   const html = wrap(`
-    <h1 style="margin:0 0 12px">Welcome, ${escapeHtml(opts.accountName)}</h1>
-    <p>Your workspace is ready. Set up your brand (or import it from your website), and ${PRODUCT_NAME} will produce, publish and measure your content.</p>
-    <p><a href="${opts.appUrl}" style="display:inline-block;background:#1B2A44;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open your studio</a></p>
+    ${emailTitle(`Welcome, ${escapeHtml(opts.accountName)}`)}
+    <p>Your workspace is ready. Paste your website and ${PRODUCT_NAME} drafts your brand's voice and audience in about 30 seconds. Then it writes your posts, gets them approved and published, and shows what each one earned.</p>
+    ${emailButton(opts.appUrl, "Open your Studio")}
+    <p style="color:#636B7A">Want to look around first? Open Help, then Sample workspace: a finished brand with its posts, approvals and numbers.</p>
   `);
   const text = `Welcome to ${PRODUCT_NAME}. Open your studio: ${opts.appUrl}`;
   return { subject, html, text };
@@ -27,11 +28,11 @@ export function passwordResetEmail(opts) {
   const mins = Math.max(1, Math.round(Number(opts.expiresMinutes) || 0));
   const subject = `Reset your ${PRODUCT_NAME} password`;
   const html = wrap(`
-    <h1 style="margin:0 0 12px">Reset your password</h1>
+    ${emailTitle("Reset your password")}
     <p>Someone asked for a password reset on your ${PRODUCT_NAME} account. If that was you, set a new password here:</p>
-    <p><a href="${opts.resetUrl}" style="display:inline-block;background:#1B2A44;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Set a new password</a></p>
-    <p style="color:#667">This link works once and expires in ${mins} minutes.</p>
-    <p style="color:#667">If you didn't ask for this, ignore this email \u2014 nothing has changed, and your password stays exactly as it is.</p>
+    ${emailButton(opts.resetUrl, "Set a new password")}
+    <p style="color:#636B7A">This link works once and expires in ${mins} minutes.</p>
+    <p style="color:#636B7A">If you didn't ask for this, ignore this email \u2014 nothing has changed, and your password stays exactly as it is.</p>
   `);
   const text = `Reset your ${PRODUCT_NAME} password: ${opts.resetUrl}
 
@@ -41,37 +42,64 @@ If you didn't ask for this, ignore this email \u2014 nothing has changed and you
   return { subject, html, text };
 }
 export function rejectionEmail(opts) {
-  const subject = `Your ${opts.platform} post was rejected`;
-  const note = opts.note ? `<p style="background:#faf0f1;border-left:3px solid #A6404E;border-radius:0 10px 10px 0;padding:12px 14px;margin:0 0 16px;white-space:pre-wrap">${escapeHtml(opts.note)}</p>` : `<p style="color:#667">No note was left with the rejection.</p>`;
+  const subject = `Your ${platformName(opts.platform)} post was rejected`;
+  const note = opts.note ? emailNote(opts.note, "bad") : `<p style="color:#636B7A">No note was left with the rejection.</p>`;
   const html = wrap(`
-    <h1 style="margin:0 0 12px">Your ${escapeHtml(opts.platform)} post was rejected</h1>
+    ${emailTitle(`Your ${escapeHtml(platformName(opts.platform))} post was rejected`)}
     <p>A reviewer sent this one back. Here's what they said:</p>
     ${note}
     <p>Edit it and submit it again whenever you're ready.</p>
-    <p><a href="${opts.appUrl}" style="display:inline-block;background:#1B2A44;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open the post</a></p>
+    ${emailButton(opts.appUrl, "Open the post")}
   `);
-  const text = `Your ${opts.platform} post was rejected.${opts.note ? ` Note: ${opts.note}` : ""} Edit and resubmit: ${opts.appUrl}`;
+  const text = `Your ${platformName(opts.platform)} post was rejected.${opts.note ? ` Note: ${opts.note}` : ""} Edit and resubmit: ${opts.appUrl}`;
   return { subject, html, text };
 }
 export function approvalEmail(opts) {
-  const subject = `Your ${opts.platform} post was approved`;
-  const note = opts.note ? `<p style="background:#f1f7f2;border-left:3px solid #2e7d32;border-radius:0 10px 10px 0;padding:12px 14px;margin:0 0 16px;white-space:pre-wrap">${escapeHtml(opts.note)}</p>` : "";
+  const subject = `Your ${platformName(opts.platform)} post was approved`;
+  const note = opts.note ? emailNote(opts.note, "ok") : "";
   const html = wrap(`
-    <h1 style="margin:0 0 12px">Your ${escapeHtml(opts.platform)} post was approved</h1>
+    ${emailTitle(`Your ${escapeHtml(platformName(opts.platform))} post was approved`)}
     <p>It's cleared review and is ready to go out.</p>
     ${note}
-    <p><a href="${opts.appUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open the post</a></p>
+    ${emailButton(opts.appUrl, "Open the post")}
   `);
-  const text = `Your ${opts.platform} post was approved.${opts.note ? ` Note: ${opts.note}` : ""} ${opts.appUrl}`;
+  const text = `Your ${platformName(opts.platform)} post was approved.${opts.note ? ` Note: ${opts.note}` : ""} ${opts.appUrl}`;
   return { subject, html, text };
 }
-function escapeHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// Channel slugs are data; people read names.
+var PLATFORM_NAMES = { telegram: "Telegram", bluesky: "Bluesky", mastodon: "Mastodon", discord: "Discord", slack: "Slack",
+  instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads" };
+export function platformName(p) {
+  return Object.prototype.hasOwnProperty.call(PLATFORM_NAMES, p) ? PLATFORM_NAMES[p] : String(p ?? "");
+}
+export function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+// One look for every email, in the product's language: white page, the name in
+// cobalt, one cobalt button, graphite text. Mail clients cannot load the product
+// font or the shard, so the frame keeps to system fonts and plain blocks.
+var INK = "#0B0D12", INK2 = "#394050", INK3 = "#636B7A", COBALT = "#0071E3", LINE = "#E3E6EB";
+export function emailButton(url, label) {
+  return `<p style="margin:22px 0"><a href="${url}" style="display:inline-block;background:${COBALT};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${label}</a></p>`;
+}
+// A quoted note (a reviewer's words): a tinted block, no side stripe.
+export function emailNote(text, tone = "neutral") {
+  const bg = tone === "bad" ? "#FCEBEE" : tone === "ok" ? "#E7F4EC" : "#F4F5F7";
+  return `<p style="background:${bg};border-radius:10px;padding:12px 14px;margin:0 0 16px;white-space:pre-wrap;color:${INK}">${escapeHtml(text)}</p>`;
+}
+export function emailFrame(inner, opts: { context?: string; footerNote?: string } = {}) {
+  return `<div style="background:#F4F5F7;padding:24px 12px">
+  <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:540px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid ${LINE};color:${INK2};font-size:15px;line-height:1.55">
+    <div style="padding:20px 24px 0;font-weight:800;font-size:18px;letter-spacing:-0.02em;color:${COBALT}">${PRODUCT_NAME}${opts.context ? `<span style="color:${INK3};font-weight:600;font-size:13px;letter-spacing:0"> &middot; ${escapeHtml(opts.context)}</span>` : ""}</div>
+    <div style="padding:12px 24px 22px">${inner}</div>
+    ${opts.footerNote ? `<div style="padding:0 24px 16px;color:${INK3};font-size:12.5px">${opts.footerNote}</div>` : ""}
+    <div style="padding:14px 24px;border-top:1px solid ${LINE};color:${INK3};font-size:12px">${PRODUCT_NAME} &middot; ${CREDIT_LINE} ${PARENT_NAME}</div>
+  </div>
+</div>`;
+}
+export function emailTitle(text) {
+  return `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:${INK}">${text}</h1>`;
 }
 function wrap(inner) {
-  return `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1729">
-    <div style="background:#1B2A44;color:#fff;padding:16px 20px;border-radius:0 0 14px 14px;font-weight:700">${PRODUCT_NAME}</div>
-    <div style="padding:20px">${inner}</div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 ${CREDIT_LINE} ${PARENT_NAME}</div>
-  </div>`;
+  return emailFrame(inner);
 }

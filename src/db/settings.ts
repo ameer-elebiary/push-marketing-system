@@ -4,7 +4,7 @@ import { PRODUCT_NAME } from "../brand/identity";
 
 // src/db/settings.ts
 var DEFAULT_BRAND_NAME = PRODUCT_NAME;
-var DEFAULT_ACCENT = "#1B2A44";
+var DEFAULT_ACCENT = "#0071E3";
 export async function getSettings(db, accountId) {
   const row = await db.prepare("SELECT * FROM settings WHERE account_id = ?").bind(accountId).first();
   const policy = normalizePolicy({

@@ -6,7 +6,7 @@ import { APPROVAL_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { unsubscribeHeaders, unsubscribeUrl } from "../notify/unsubscribe";
 import { snippet } from "../notify/workflow";
-import { CREDIT_LINE, PARENT_NAME, PRODUCT_NAME } from "../brand/identity";
+import { emailButton, emailFrame, emailTitle, escapeHtml, platformName } from "../email/templates";
 
 // src/digest/approvals.ts
 var MAX_EXAMPLES = 3;
@@ -44,29 +44,24 @@ function approvalDigestEmail(d, queueUrl, unsubUrl = null) {
   const noun = d.pending === 1 ? "post is" : "posts are";
   const subject = `${d.pending} ${noun} waiting for your review`;
   const oldest = humanWait(d.oldestWaitMs);
+  // Amber for the wait: in the product it means "waiting on a person".
   const rows = d.examples.map((e) => `
-    <li style="margin:0 0 10px">
-      <b>${escapeHtml3(e.platform)}</b> <span style="color:#889">\xB7 waiting ${escapeHtml3(humanWait(e.waitMs))}</span><br>
-      <span style="color:#445">${escapeHtml3(e.snippet)}</span>
+    <li style="margin:0 0 10px;list-style:none;background:#F4F5F7;border-radius:10px;padding:10px 12px">
+      <b style="color:#0B0D12">${escapeHtml(platformName(e.platform))}</b> <span style="color:#B45F06;font-weight:600">&middot; waiting ${escapeHtml(humanWait(e.waitMs))}</span><br>
+      <span>${escapeHtml(e.snippet)}</span>
     </li>`).join("");
-  const more = d.pending > d.examples.length ? `<p style="color:#667">\u2026and ${d.pending - d.examples.length} more.</p>` : "";
-  const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1729">
-    <div style="background:#1B2A44;color:#fff;padding:16px 20px;border-radius:0 0 14px 14px;font-weight:700">Review queue \u2014 ${escapeHtml3(d.accountName)}</div>
-    <div style="padding:20px">
-      <h1 style="margin:0 0 12px;font-size:20px">${d.pending} ${noun} waiting for you</h1>
-      <p>The longest has been waiting <b>${escapeHtml3(oldest)}</b>.</p>
-      <ul style="padding-left:18px;margin:0 0 16px">${rows}</ul>
-      ${more}
-      <p><a href="${queueUrl}" style="display:inline-block;background:#E0703C;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open the review queue</a></p>
-      <p style="color:#889;font-size:12px">Don't want these? ${unsubUrl ? `<a href="${unsubUrl}" style="color:#889">Unsubscribe</a> \u2014 one click, no login.` : "Turn them off in Settings \u2192 Notifications."}</p>
-    </div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 ${CREDIT_LINE} ${PARENT_NAME}</div>
-  </div>`;
-  const text = `${d.pending} ${noun} waiting for your review in ${d.accountName}. The longest has been waiting ${oldest}. Open the queue: ${queueUrl}`;
+  const more = d.pending > d.examples.length ? `<p style="color:#636B7A">And ${d.pending - d.examples.length} more.</p>` : "";
+  const html = emailFrame(`
+    ${emailTitle(`${d.pending} ${noun} waiting for you.`)}
+    <p style="margin:0 0 14px">The oldest has waited <b style="color:#B45F06">${escapeHtml(oldest)}</b>.</p>
+    <ul style="padding:0;margin:0 0 6px">${rows}</ul>
+    ${more}
+    ${emailButton(queueUrl, "Open Review")}`, {
+    context: d.accountName,
+    footerNote: unsubUrl ? `Don't want these? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : "Turn these off in Settings, under Notifications."
+  });
+  const text = `${d.pending} ${noun} waiting for your review in ${d.accountName}. The oldest has waited ${oldest}. Open Review: ${queueUrl}`;
   return { subject, html, text };
-}
-function escapeHtml3(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 var APPROVAL_BATCH = 100;
 async function approvalTick(env, appOrigin, nowMs2, open) {

@@ -191,7 +191,7 @@ whitelabelRoutes.post("/", requireRole("admin"), async (c) => {
       fields.accent = null;
     } else {
       const accent = String(body.accent).trim();
-      if (!HEX.test(accent)) return c.json({ error: "accent must be a hex color like #1B2A44" }, 400);
+      if (!HEX.test(accent)) return c.json({ error: "accent must be a hex color like #0071E3" }, 400);
       fields.accent = accent;
     }
   }

@@ -263,7 +263,7 @@ app.get("/forgot", (c) => c.html(<Forgot />));
 app.get("/reset", (c) => c.html(<Reset />));
 app.get("/r/:token", async (c) => {
   const r = await getReportByToken(c.env.DB, c.req.param("token"));
-  if (!r || !r.share_token) return c.html('<!doctype html><meta charset=utf-8><title>Report not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#1B2A44"><h1>Report not found</h1><p style="color:#5b6472">This share link is invalid or has been revoked.</p></body>', 404);
+  if (!r || !r.share_token) return c.html('<!doctype html><meta charset=utf-8><title>Report not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#0B0D12"><h1>Report not found</h1><p style="color:#5b6472">This share link is invalid or has been revoked.</p></body>', 404);
   let data = {};
   try {
     data = JSON.parse(r.content);
@@ -324,7 +324,7 @@ app.get("/cal/:token{.+\\.ics}", async (c) => {
 });
 app.get("/d/:token", async (c) => {
   const accountId = await getAccountByDashboardToken(c.env.DB, c.req.param("token"));
-  if (!accountId) return c.html('<!doctype html><meta charset=utf-8><title>Dashboard not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#1B2A44"><h1>Dashboard not found</h1><p style="color:#5b6472">This link is invalid or has been revoked.</p></body>', 404);
+  if (!accountId) return c.html('<!doctype html><meta charset=utf-8><title>Dashboard not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#0B0D12"><h1>Dashboard not found</h1><p style="color:#5b6472">This link is invalid or has been revoked.</p></body>', 404);
   const branding = await getBranding(c.env.DB, accountId);
   return c.html(<PublicDashboardPage token={c.req.param("token")} branding={branding} />);
 });

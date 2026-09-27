@@ -7,7 +7,8 @@ import { WEEKLY_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { audienceByPlatform } from "../measure/audience";
 import { summarize, summarizeByPost } from "../measure/roi";
-import { CREDIT_LINE, PARENT_NAME, PRODUCT_NAME } from "../brand/identity";
+import { PRODUCT_NAME } from "../brand/identity";
+import { emailButton, emailFrame, emailTitle, escapeHtml } from "../email/templates";
 import { getNotifyPrefs } from "../db/notifications";
 import { unsubscribeHeaders, unsubscribeUrl } from "../notify/unsubscribe";
 
@@ -34,26 +35,26 @@ async function buildDigest(env: Env, accountId, accountName) {
   };
 }
 function digestEmail(d, appUrl, unsubUrl = null) {
-  const money = (c) => "$" + (c / 100).toFixed(2);
-  const roi = d.roiPct == null ? "\u2014" : Math.round(d.roiPct) + "%";
-  const subject = `Your week on ${PRODUCT_NAME} \u2014 ${money(d.revenueCents)} revenue, ${roi} ROI`;
-  const top = d.topPost ? `<p><b>Top post</b> (${money(d.topPost.revenueCents)}): ${escapeHtml2(d.topPost.body)}</p>` : "";
-  const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:0 auto;color:#0f1729">
-    <div style="background:#1B2A44;color:#fff;padding:16px 20px;border-radius:0 0 14px 14px;font-weight:700">Your week \u2014 ${escapeHtml2(d.accountName)}</div>
-    <div style="padding:20px">
-      <p><b>Revenue:</b> ${money(d.revenueCents)} &nbsp; <b>Spend:</b> ${money(d.spendCents)} &nbsp; <b>Profit:</b> ${money(d.profitCents)} &nbsp; <b>ROI:</b> ${roi}</p>
-      <p><b>Followers:</b> ${d.totalFollowers.toLocaleString()}</p>
-      ${top}
-      <p><a href="${appUrl}" style="display:inline-block;background:#0071E3;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px">Open your dashboard</a></p>
-      ${unsubUrl ? `<p style="color:#889;font-size:12px">Don't want this every week? <a href="${unsubUrl}" style="color:#889">Unsubscribe</a> \u2014 one click, no login.</p>` : ""}
-    </div>
-    <div style="padding:12px 20px;color:#889;font-size:12px">${PRODUCT_NAME} \u2014 ${CREDIT_LINE} ${PARENT_NAME}</div>
-  </div>`;
-  const text = `Your week \u2014 ${d.accountName}. Revenue ${money(d.revenueCents)}, Profit ${money(d.profitCents)}, ROI ${roi}, Followers ${d.totalFollowers}. ${appUrl}${unsubUrl ? `\n\nUnsubscribe: ${unsubUrl}` : ""}`;
+  // Whole dollars with separators, cents only under $100: the app's own format.
+  const money = (c) => { const v = (Number(c) || 0) / 100, a = Math.abs(v), cents = a < 100 && Math.round(a * 100) % 100 !== 0;
+    return (v < 0 ? "-$" : "$") + a.toLocaleString("en-US", cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }); };
+  const roi = d.roiPct == null ? "\u2014" : Math.round(d.roiPct).toLocaleString("en-US") + "%";
+  const subject = `Your week on ${PRODUCT_NAME}: ${money(d.revenueCents)} earned, ${roi} return`;
+  const cell = (k, v, color = "#0B0D12") => `<td style="padding:10px 12px;background:#F4F5F7;border-radius:10px"><div style="font-size:12.5px;color:#636B7A;font-weight:600">${k}</div><div style="font-size:20px;font-weight:700;color:${color}">${v}</div></td>`;
+  const top = d.topPost ? `<p style="margin:18px 0 6px;font-weight:600;color:#0B0D12">Top post, ${money(d.topPost.revenueCents)}</p><p style="margin:0;background:#F4F5F7;border-radius:10px;padding:12px 14px">${escapeHtml(d.topPost.body)}</p>` : "";
+  const html = emailFrame(`
+    ${emailTitle(`Your posts made ${money(d.revenueCents)} this week.`)}
+    <table role="presentation" cellspacing="6" cellpadding="0" style="width:100%;margin:0 -6px"><tr>
+      ${cell("Spend", money(d.spendCents))}${cell("Profit", money(d.profitCents), d.profitCents < 0 ? "#C8102E" : "#0B0D12")}${cell("Return", roi, "#0057B8")}
+    </tr></table>
+    <p style="margin:14px 0 0">Followers across your channels: <b style="color:#0B0D12">${d.totalFollowers.toLocaleString("en-US")}</b></p>
+    ${top}
+    ${emailButton(appUrl, "Open ROI")}`, {
+    context: d.accountName,
+    footerNote: unsubUrl ? `Don't want this every week? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : ""
+  });
+  const text = `Your week on ${PRODUCT_NAME} (${d.accountName}): ${money(d.revenueCents)} earned on ${money(d.spendCents)} spend, profit ${money(d.profitCents)}, return ${roi}. Followers ${d.totalFollowers}. ${appUrl}${unsubUrl ? `\n\nUnsubscribe: ${unsubUrl}` : ""}`;
   return { subject, html, text };
-}
-function escapeHtml2(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 var WEEKLY_BATCH = 25;
 async function weeklyTick(env, appOrigin, open) {
