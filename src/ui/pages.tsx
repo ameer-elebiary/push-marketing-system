@@ -368,7 +368,6 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         .lp-price-hero{text-align:center}
-        .lp-price-hero .pm-eyebrow{margin-bottom:14px}
         .lp-price-hero h1{max-width:19ch;margin:0 auto}
         .lp-price-hero p{margin:16px auto 0}
         .lp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:46px;align-items:stretch}
@@ -379,10 +378,8 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
             box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1);position:relative;
             transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
         .lp-plan:hover{transform:translateY(-2px);box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-2)}
-        /* The popular plan earns its emphasis from ELEVATION and an accent top rule, not a
-           gradient wash \u2014 the same way every feature surface signals itself. */
-        .lp-plan.pop{border-top:2px solid var(--accent);
-            box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-2)}
+        /* The recommended plan: elevation and a cobalt hairline, no stripe. */
+        .lp-plan.pop{box-shadow:inset 0 0 0 1.5px var(--accent),var(--shadow-2)}
         .lp-plan .pop-tag{position:absolute;top:14px;right:16px;background:var(--accent);color:var(--accent-on);
             font-weight:620;font-size:12px;
             padding:4px 9px;border-radius:var(--r-chip);white-space:nowrap;
@@ -390,7 +387,7 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
         .lp-plan .pname{font-size:14px;font-weight:650;color:var(--ink-3);margin:0}
         .lp-plan .pprice{font-size:clamp(30px,3.4vw,38px);font-weight:700;letter-spacing:-.035em;
             margin:12px 0 22px;line-height:1;font-variant-numeric:tabular-nums}
-        .lp-plan ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px;flex:1}
+        .lp-plan ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px;flex:1;align-content:start}
         .lp-plan li{display:flex;gap:10px;align-items:flex-start;color:var(--ink-2);font-size:14.5px}
         .lp-plan li svg{flex:none;width:17px;height:17px;color:var(--accent-ink);margin-top:3px}
         .lp-plan .cta{margin-top:auto;width:100%}
@@ -400,10 +397,9 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
       ` }} />
     <section class="mk-band tint lp-price-hero">
       <div class="pm-wrap">
-        <span class="pm-eyebrow">Pricing</span>
-        <h1 class="mk-h2">Simple pricing. Start free, upgrade when it pays for itself.</h1>
+        <h1 class="mk-h2">Start free. Upgrade when it pays for itself.</h1>
         <p class="mk-lede" style="max-width:52ch">
-          {"Solo brand or full agency \u2014 same engine, higher limits as you grow. No card to start."}
+          {"One brand or a whole agency: the same product, with higher limits as you grow. No card to start, and every account comes with a sample brand to look around."}
         </p>
       </div>
     </section>
@@ -421,7 +417,7 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
     <section class="mk-band paper lp-trust">
       <div class="pm-wrap">
         <h2 class="mk-h2" style="max-width:24ch;margin-left:auto;margin-right:auto">No lock-in. Cancel anytime. Your data stays yours.</h2>
-        <p>{"All plans run on the same engine \u2014 higher tiers just lift the limits."}</p>
+        <p>{"Paid plans add click tracking on your links. Beyond that, higher plans only lift the limits."}</p>
         <p>Start free and upgrade in-app from Settings whenever a plan pays for itself.</p>
       </div>
     </section>
@@ -430,7 +426,9 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
   <ConsentBanner />
   <script dangerouslySetInnerHTML={{ __html: `
       (function(){
-        var POP = { starter: 1, pro: 1 };
+        // One recommendation, stated as a recommendation: there is no sales data to
+        // call anything "most popular", and saying so would be the page pretending.
+        var POP = { starter: 1 };
         function lim(n){ return n === -1 ? 'Unlimited' : String(n); }
         function feature(label){
           return '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' + label + '</li>';
@@ -440,16 +438,18 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
           var brands = L.brands === -1 ? 'Unlimited brands' : esc(lim(L.brands)) + ' brand' + (L.brands === 1 ? '' : 's');
           var members = esc(lim(L.members)) + ' team member' + (L.members === 1 ? '' : 's');
           var conns = L.connections === -1 ? 'Unlimited channels' : esc(lim(L.connections)) + ' channel' + (L.connections === 1 ? '' : 's');
-          var gens = esc(lim(L.generationsPerMonth)) + ' generations/mo';
+          // Usage counts drafted posts (incrUsage adds one per post), so say that.
+          var gens = esc(L.generationsPerMonth === -1 ? 'Unlimited' : Number(L.generationsPerMonth).toLocaleString('en-US')) + ' AI-drafted posts a month';
           var pop = POP[p.key];
           var isFree = p.key === 'free';
           var ctaLabel = isFree ? 'Start free' : 'Start free, upgrade in-app';
-          var ctaClass = (pop || isFree) ? 'btn-accent' : '';
+          var ctaClass = pop ? 'btn-accent' : '';
           return '<div class="lp-plan' + (pop ? ' pop' : '') + '">' +
-            (pop ? '<span class="pop-tag">Most popular</span>' : '') +
+            (pop ? '<span class="pop-tag">Recommended</span>' : '') +
             '<p class="pname">' + esc(p.name) + '</p>' +
             '<div class="pprice">' + esc(p.priceLabel) + '</div>' +
-            '<ul>' + feature(brands) + feature(gens) + feature(members) + feature(conns) + '</ul>' +
+            // Click tracking is refused on free (settings route, 402), so it is listed only where it works.
+            '<ul>' + feature(brands) + feature(gens) + feature(members) + feature(conns) + (isFree ? '' : feature('Click tracking on your links')) + '</ul>' +
             '<a class="btn btn-lg cta ' + ctaClass + '" href="/#start">' + ctaLabel + '</a>' +
           '</div>';
         }
