@@ -96,7 +96,7 @@ components:
 
 ## Overview
 
-mrkd is a daily tool for marketers, agencies and owners in Egypt, Saudi Arabia and the Gulf. Its promise is revenue, not reach, so every screen leads with the job that needs doing and the money the posts made.
+mrkd is a daily tool for marketers, agencies and owners, starting in Egypt, Saudi Arabia and the Gulf and built to go global. Its promise is revenue, not reach, so every screen leads with the job that needs doing and the money the posts made.
 
 The look is a light instrument: white panels on a cool grey ground, graphite text, and one colour, cobalt, taken from the logo. The logo is a lowercase m made of three strokes. The **middle stroke, called the shard,** is the only accent shape anywhere in the product. It is cut from the mark's own path (`SHARD_D` in `src/brand/assets.ts`, rendered once per page as the `#pm-sh` sprite), so it can never drift from the logo.
 

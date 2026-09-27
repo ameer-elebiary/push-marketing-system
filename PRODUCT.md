@@ -15,7 +15,7 @@ Four groups use mrkd day to day, all doing the same core job: turn a brief into 
 - Owners with no marketer, who want the posts written and measured for them.
 - PUSH Holding's own team, running its clients' marketing.
 
-Most are in Egypt, Saudi Arabia and the Gulf.
+Wave 1 is Egypt, Saudi Arabia and the Gulf; the product is built to go global after that. Public copy speaks to any market and treats Arabic as a strength, not the whole pitch.
 
 ## Product Purpose
 

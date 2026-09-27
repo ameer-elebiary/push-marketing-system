@@ -1,6 +1,6 @@
 import { raw } from "hono/html";
 import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark } from "./design";
-import { MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
+import { MARK_INNER, MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
 import { CONTENT_LANGUAGES } from "../brain/assembler";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
@@ -18,6 +18,7 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
       <Wordmark />
     </a>
     <div class="pm-row" style="gap:4px">
+      <a class="btn btn-sm btn-quiet mk-how" href={home ? "/#how" : "#how"}>How it works</a>
       <a class="btn btn-sm btn-quiet" href="/pricing">Pricing</a>
       <a class="btn btn-sm btn-quiet" href={home ? "/app" : "#start"} onclick={home ? void 0 : "showLogin()"}>Log in</a>
       <a class="btn btn-sm btn-accent" href={home ? "/#start" : "#start"}>Start free</a>
@@ -44,41 +45,88 @@ var PlatformOptions = ({ plain }: { plain?: any }) => <>
   ))}
 </>;
 
-export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGLINE}`} description={`${PRODUCT_NAME} learns your brand, produces on-brand content, publishes it across your channels, and reports what it earned \u2014 in revenue, not reach.`} wide chrome={<MarketingNav />}>
+// Four step shards, the same markup pmSteps() writes in the app, rendered on the server.
+var STEP_LABEL = ["", "Draft", "In review", "Scheduled", "Live"];
+var Steps = ({ at, label }: { at: number; label?: string }) => <span class="pm-steps" data-at={String(at)}>
+  <span aria-hidden="true">{raw('<svg><use href="#pm-sh"/></svg>'.repeat(4))}</span>{label ?? STEP_LABEL[at]}
+</span>;
+var BigShard = ({ cls }: { cls: string }) => <svg class={"lp-bsh " + cls} aria-hidden="true">{raw('<use href="#pm-sh"/>')}</svg>;
+// The ledger and desk below are EXAMPLES, labelled as such on the page: the
+// product promise is that nothing is modelled, so the page must not pretend either.
+var LEDGER = [
+  { body: "Weekend plans? Start them here. New single-origin just dropped.", ch: "Telegram", at: 4, w: 100, v: "$260" },
+  { body: "Your laptop, our Wi-Fi and a flat white.", ch: "Telegram", at: 4, w: 35, v: "$90" },
+  { body: "We roast Monday, it's on your desk Wednesday.", ch: "Bluesky", at: 4, w: 23, v: "$60", note: "spent $80", loss: true },
+  { body: "POV: the cafe that lets you stay all day.", ch: "Mastodon", at: 3, w: 0, v: "–" }
+];
+
+export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE}`} description={`${PRODUCT_NAME} writes your posts, gets them approved and published, and shows what each one earned — revenue, not reach.`} wide chrome={<MarketingNav />}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
-        .lp-hero .pm-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(32px,5vw,68px);align-items:center}
-        .lp-kick{margin:30px 0 0;font-size:14px;color:var(--ink-3);max-width:44ch}
-        /* The proof card. A SOLID raised surface in the instrument language \u2014 depth from
-           a hairline, an inset highlight and an ambient shadow, never a backdrop blur. */
-        .lp-visual{background:var(--glass-1);
-            border-radius:var(--r-panel);padding:clamp(22px,2.6vw,30px);
-            box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-2);border-top:2px solid var(--accent)}
-        .lp-bars{display:flex;align-items:flex-end;gap:10px;height:132px;margin:18px 0 20px}
-        .lp-bars i{flex:1;border-radius:7px 7px 4px 4px;background:var(--hover-bg);box-shadow:inset 0 0 0 1px var(--hairline-2)}
-        .lp-bars i.hi{background:var(--accent);box-shadow:0 6px 18px -6px rgba(227,179,65,.55)}
-        .lp-flow{display:flex;align-items:baseline;gap:9px;font-size:17px;font-weight:600;
-            letter-spacing:-.018em;margin:0 0 6px}
-        .lp-flow .arw{color:var(--accent-ink)}
-        .lp-roi{font-size:clamp(34px,4.6vw,46px);font-weight:700;letter-spacing:-.035em;line-height:1;
-            font-variant-numeric:tabular-nums}
-        .lp-roi span{font-size:15px;font-weight:600;letter-spacing:.02em;color:var(--accent-ink);margin-left:6px}
-        .lp-statement{font-size:clamp(19px,2.5vw,25px);color:var(--ink-2);max-width:50ch;margin:0;line-height:1.4}
-        .lp-statement strong{color:var(--ink);font-weight:640}
-        .lp-step{padding:24px 22px}
-        .lp-num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;
-            border-radius:10px;background:var(--navy);color:#fff;font-weight:660;font-size:13px;
-            margin-bottom:15px;box-shadow:var(--spec),0 3px 9px -3px rgba(16,24,40,.6)}
-        .lp-step h3{margin:0 0 6px}
-        .lp-step p{margin:0;font-size:14px;color:var(--ink-2)}
-        .lp-pillar{padding:28px 26px}
-        .lp-pillar .ico{width:26px;height:26px;color:var(--accent-ink);margin-bottom:18px;display:block}
-        .lp-pillar h3{margin:0 0 8px;font-size:18px;letter-spacing:-.02em}
-        .lp-pillar p{margin:0;font-size:14.5px;color:var(--ink-2)}
-        /* Comparison. A table, drawn as a table, with only our own column tinted \u2014
-           one place to look. */
+        /* Direction D: the mark opens, the ledger proves, the steps explain, the desk shows. */
+        .lp-hero{position:relative;overflow:hidden;padding:clamp(56px,8vw,104px) 0 clamp(120px,14vw,190px)}
+        .lp-hero .pm-wrap{position:relative;z-index:2}
+        .lp-display{font-size:clamp(58px,11vw,126px);font-weight:900;line-height:.92;letter-spacing:-.055em;margin:0;max-width:9ch}
+        .lp-display .q{display:block;color:#767E8C}
+        .lp-hero .mk-sub{margin:28px 0 30px;max-width:36ch}
+        /* Sized off the viewport and pinned to the right edge, so it never runs under the headline. */
+        .lp-mark{position:absolute;z-index:1;right:-6vw;bottom:-40px;height:min(36vw,560px);color:var(--accent)}
+        .lp-proof .pm-wrap{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(32px,5vw,64px);align-items:center}
+        .lp-ledger{background:var(--glass-1);border-radius:var(--r-panel);padding:clamp(18px,2.4vw,26px);
+          box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2)}
+        .lp-ledger .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+        .lp-ledger .hd h3{margin:0;font-size:16px}
+        .lp-ledger .ex{font-size:12.5px;font-weight:600;color:var(--ink-3)}
+        .lp-row{display:grid;grid-template-columns:1fr minmax(60px,110px) 64px;gap:14px;align-items:center;padding:13px 0;border-top:1px solid var(--hairline-2)}
+        .lp-row .t{font-size:14.5px;line-height:1.35;color:var(--ink)}
+        .lp-row .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;font-size:12.5px;color:var(--ink-3)}
+        .lp-bar{height:7px;border-radius:4px;background:var(--hairline-2);overflow:hidden}
+        .lp-bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+        .lp-row .v{font-size:17px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+        .lp-row .v.loss{color:var(--bad)}
+        .lp-row .v.none{color:#767E8C}
+        .lp-ledger .ft{display:flex;justify-content:space-between;align-items:baseline;padding-top:14px;border-top:1px solid var(--hairline);
+          font-size:14px;color:var(--ink-2)}
+        .lp-ledger .ft b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
+        /* The steps band: navy, cut along the m's own rising edge (37.8 degrees). */
+        .lp-steps{background:var(--navy);color:#fff;padding:clamp(110px,12vw,150px) 0 clamp(60px,8vw,88px);
+          clip-path:polygon(0 clamp(56px,7vw,92px),100% 0,100% 100%,0 100%)}
+        .lp-steps .mk-h2{color:#fff;max-width:18ch}
+        .lp-steps .mk-lede{color:#9DA9C4;margin-top:14px;max-width:46ch}
+        .lp-bsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:42px;padding:0;list-style:none}
+        .lp-bsteps li{border-top:1px solid var(--navy-line,#1B2741);padding-top:20px}
+        .lp-bsh{width:44px;height:48px;display:block}
+        .lp-bsh.first{fill:none;stroke:#fff;stroke-width:1.5px}
+        .lp-bsh.on{fill:#4C9BFF}
+        .lp-bsteps b{display:block;font-size:18px;margin-top:14px}
+        .lp-bsteps span{display:block;font-size:14.5px;color:#9DA9C4;margin-top:6px;line-height:1.5}
+        .lp-desk-band{padding-bottom:0}
+        .lp-shot{margin-top:40px;background:var(--glass-1);border-radius:16px 16px 0 0;overflow:hidden;
+          box-shadow:inset 0 0 0 1px var(--hairline),0 -24px 60px -44px rgba(11,13,18,.4);display:grid;grid-template-columns:200px 1fr;min-height:420px}
+        .lp-rail{border-right:1px solid var(--hairline-2);padding:20px 14px;font-size:13px}
+        .lp-rail .pm-word{height:16px;color:var(--accent);margin:0 0 18px 6px;display:block;width:auto}
+        .lp-rail .g{font-size:12px;color:var(--ink-3);margin:14px 6px 6px}
+        .lp-rail .it{padding:7px 8px;border-radius:8px;color:var(--ink-2)}
+        .lp-rail .it.on{background:var(--glass-2);color:var(--ink);font-weight:650}
+        .lp-rail .c{float:right;background:var(--accent);color:#fff;border-radius:5px;font-size:11px;padding:0 6px}
+        .lp-desk{background:var(--ground);padding:clamp(20px,2.6vw,30px)}
+        .lp-desk .h{font-size:clamp(24px,2.8vw,34px);font-weight:900;letter-spacing:-.04em;line-height:1.05;margin:0}
+        .lp-desk .h span{display:block;color:#767E8C}
+        .lp-deskg{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:20px}
+        .lp-card{background:var(--glass-1);border-radius:12px;box-shadow:inset 0 0 0 1px var(--hairline);padding:14px 16px}
+        .lp-card h4{margin:0 0 6px;font-size:14px}
+        .lp-li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--hairline-2);font-size:13px;color:var(--ink)}
+        .lp-li .tx{flex:1;min-width:0}
+        .lp-li .w{color:var(--warn);font-size:12px;font-weight:600;white-space:nowrap}
+        .lp-li .v{font-weight:700;font-variant-numeric:tabular-nums}
+        .lp-lang .pm-wrap{display:grid;grid-template-columns:1fr 1.2fr;gap:clamp(28px,5vw,56px);align-items:center}
+        .lp-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+        .lp-post{background:var(--glass-2);border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.6;margin:0}
+        .lp-post .h{display:block;font-size:12.5px;font-weight:600;color:var(--ink-3);margin-bottom:8px}
+        .lp-post[dir="rtl"]{text-align:right}
+        /* Comparison. A table, drawn as a table, with only our own column tinted. */
         .lp-cmp{border-radius:var(--r-panel);overflow:hidden;background:var(--glass-1);
-            box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1);margin-top:38px}
+            box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-1);margin-top:38px}
         .lp-cmp .row{display:grid;grid-template-columns:1.05fr 1fr 1fr;border-top:1px solid var(--hairline-2)}
         .lp-cmp .row:first-child{border-top:0}
         .lp-cmp .cell{padding:15px 20px;font-size:14.5px;color:var(--ink-2)}
@@ -92,163 +140,110 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGL
         .lp-checks svg{flex:none;width:18px;height:18px;color:var(--accent-ink);margin-top:2px}
         .lp-start{background:var(--glass-1);
             border-radius:var(--r-panel);padding:clamp(24px,3vw,34px);
-            box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-2);
+            box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2);
             width:100%;max-width:440px;margin-left:auto}
         .lp-start .submit{width:100%;margin-top:14px}
         .lp-toggle{margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)}
         .lp-toggle a{color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none}
         @media (max-width:860px){
-          .lp-hero .pm-wrap{grid-template-columns:1fr}
-          .lp-visual{order:2}
-          .lp-start-band .pm-wrap{grid-template-columns:1fr}
+          .lp-hero{padding-bottom:0}
+          .lp-mark{position:static;display:block;height:220px;margin:36px -70px -30px auto}
+          .lp-proof .pm-wrap,.lp-lang .pm-wrap,.lp-start-band .pm-wrap{grid-template-columns:1fr}
+          .lp-bsteps{grid-template-columns:repeat(2,minmax(0,1fr))}
+          .lp-shot{grid-template-columns:1fr}
+          .lp-rail{display:none}
+          .lp-deskg{grid-template-columns:1fr}
           .lp-start{margin:0 auto}
           .lp-cmp .cell{padding:12px 14px;font-size:13.5px}
         }
+        @media (max-width:520px){
+          .mk-how{display:none}
+          .lp-pair{grid-template-columns:1fr}
+          .lp-row{grid-template-columns:1fr 64px}
+          .lp-bar{display:none}
+        }
       ` }} />
-    <section id="top" class="mk-band tint lp-hero">
+    <section id="top" class="lp-hero">
+      <div class="pm-wrap">
+        <h1 class="lp-display">{"Revenue,"}<span class="q">{"not reach."}</span></h1>
+        <p class="mk-sub">{`${PRODUCT_NAME} writes your posts, gets them approved and published, and shows what each one earned.`}</p>
+        <div class="pm-row" style="gap:10px">
+          <a class="btn btn-lg btn-accent" href="#start">Start free</a>
+          <a class="btn btn-lg" href="#how">See how it works</a>
+        </div>
+      </div>
+      <svg class="lp-mark" viewBox={MARK_VIEWBOX} aria-hidden="true">{raw(MARK_INNER)}</svg>
+    </section>
+    <section class="mk-band paper lp-proof">
       <div class="pm-wrap">
         <div>
-          <span class="pm-eyebrow">{"Marketing operations platform"}</span>
-          <h1 class="mk-display">
-            {"Marketing you can measure."}
-            <br />
-            {"From brief to revenue."}
-          </h1>
-          <p class="mk-sub">
-            {`${PRODUCT_NAME} learns your brand, produces on-brand content, publishes it across your channels, and reports what it earned \u2014 in revenue, not reach.`}
-          </p>
-          <div class="pm-row" style="gap:10px">
-            <a class="btn btn-lg btn-accent" href="#start">Start free</a>
-            <a class="btn btn-lg" href="#how">See how it works</a>
-          </div>
-          <p class="lp-kick">Set up each brand once. Manage every brand from one login.</p>
-        </div>
-        <div class="lp-visual" aria-hidden="true">
-          <span class="pm-eyebrow" style="margin-bottom:4px">Example</span>
-          <h3>Return on this month's spend</h3>
-          <div class="lp-bars">
-            <i style="height:38%" />
-            <i style="height:56%" />
-            <i style="height:47%" />
-            <i style="height:72%" />
-            <i class="hi" style="height:100%" />
-            <i style="height:64%" />
-          </div>
-          <div class="pm-inset">
-            <div class="pm-meta" style="margin-bottom:8px">Example campaign</div>
-            <div class="lp-flow">
-              {"Spent $40 "}
-              <span class="arw">{"\u2192"}</span>
-              {" Made $220"}
-            </div>
-            <div class="lp-roi">
-              {"450%"}
-              <span>ROI</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="mk-band">
-      <div class="pm-wrap">
-        <h2 class="mk-h2" style="max-width:19ch">{"Most marketing spend can't be traced."}</h2>
-        <p class="lp-statement">
-          {"Reports show reach and engagement, rarely "}
-          <strong>revenue</strong>
-          {`. Most tools handle one step and leave the rest to your team. ${PRODUCT_NAME} connects the whole process `}
-          <strong>and</strong>
-          {" ties it to the numbers leadership asks for."}
-        </p>
-      </div>
-    </section>
-    <section id="how" class="mk-band tint">
-      <div class="pm-wrap">
-        <h2 class="mk-h2">How it works</h2>
-        <p class="mk-lede">{"From your website to published, measured campaigns \u2014 in four steps."}</p>
-        <div class="mk-grid-3">
-          <div class="pm-panel lp-step">
-            <span class="lp-num">1</span>
-            <h3>Set up your brand</h3>
-            <p>
-              {"Import from your website and it captures your voice, audience and offer \u2014 or enter them yourself."}
-            </p>
-          </div>
-          <div class="pm-panel lp-step">
-            <span class="lp-num">2</span>
-            <h3>Produce content</h3>
-            <p>
-              On-brand copy, images and short video for each channel, ready for your team to review.
-            </p>
-          </div>
-          <div class="pm-panel lp-step">
-            <span class="lp-num">3</span>
-            <h3>Publish or schedule</h3>
-            <p>
-              Publish automatically or require sign-off first. Your team sets the approval rules.
-            </p>
-          </div>
-          <div class="pm-panel lp-step">
-            <span class="lp-num">4</span>
-            <h3>Measure the return</h3>
-            <p>
-              Spend, revenue and ROI for every post and campaign. Each result informs the next round.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="mk-band">
-      <div class="pm-wrap">
-        <h2 class="mk-h2">One system, end to end</h2>
-        <p class="mk-lede">Replace a stack of disconnected tools with a single workflow your whole team works in.</p>
-        <div class="mk-grid-3">
-          <div class="pm-panel lp-pillar">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10" /></svg>
-            <h3>The full workflow</h3>
-            <p>
-              {"Brand knowledge, content, approvals, scheduling and publishing \u2014 in one place, with a full audit trail."}
-            </p>
-          </div>
-          <div class="pm-panel lp-pillar">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
-            <h3>Proves the return</h3>
-            <p>
-              Live ROI and ROAS reporting. Every dollar of spend is traceable to the revenue it produced.
-            </p>
-          </div>
-          <div class="pm-panel lp-pillar">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a9 9 0 1 0 9 9" />
-              <path d="M21 4v5h-5" />
-              <path d="M14.6 12a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0" />
-            </svg>
-            <h3>Improves with use</h3>
-            <p>
-              {"A brand knowledge base that learns from your team's edits and your best-performing posts."}
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="mk-band ink">
-      <div class="pm-wrap" style="display:flex;gap:44px;align-items:center;flex-wrap:wrap">
-        <div style="flex:1;min-width:280px">
-          <h2 class="mk-h2">Reported in revenue.</h2>
-          <p class="mk-lede">
-            {`${PRODUCT_NAME} connects spend to revenue, so every report answers the question leadership actually asks.`}
+          <h2 class="mk-h2">{"Every post, with what it earned."}</h2>
+          <p class="mk-lede" style="margin-top:14px">
+            {"Spend and revenue per post, recorded by you or reported by the channel. Nothing is modelled, so the number you show your boss or your client is the real one."}
           </p>
         </div>
-        <div style="min-width:250px;background:rgba(255,255,255,.06);border-radius:var(--r-inner);padding:20px 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)">
-          <div class="pm-meta" style="margin-bottom:8px;color:#8F9CB3">Example campaign</div>
-          <div class="lp-flow" style="color:#fff">
-            {"Spent $40 "}
-            <span class="arw" style="color:var(--accent)">{"\u2192"}</span>
-            {" Made $220"}
+        <div class="lp-ledger" role="img" aria-label="Example: a week of posts and what each earned, $410 on $150 of spend">
+          <div class="hd"><h3>This week</h3><span class="ex">Example</span></div>
+          {LEDGER.map((r) => <div class="lp-row" aria-hidden="true">
+            <div>
+              <div class="t">{r.body}</div>
+              <div class="m">{r.ch}<Steps at={r.at} label={r.note ? `${STEP_LABEL[r.at]}, ${r.note}` : undefined} /></div>
+            </div>
+            <div class="lp-bar">{r.w ? <i style={`width:${r.w}%`} /> : null}</div>
+            <div class={"v" + (r.loss ? " loss" : "") + (r.w ? "" : " none")}>{r.v}</div>
+          </div>)}
+          <div class="ft" aria-hidden="true"><span>Earned on $150 of spend</span><b>$410</b></div>
+        </div>
+      </div>
+    </section>
+    <section id="how" class="lp-steps">
+      <div class="pm-wrap">
+        <h2 class="mk-h2">{"Four steps. Every post, every time."}</h2>
+        <p class="mk-lede">{"The middle stroke of our m marks where each post is, on every screen. You always know what waits on whom."}</p>
+        <ol class="lp-bsteps">
+          <li><BigShard cls="first" /><b>Draft</b><span>{"Written in your brand's voice, from your website or your notes."}</span></li>
+          <li><BigShard cls="on" /><b>In review</b><span>{"Nothing goes out until the right person approves it."}</span></li>
+          <li><BigShard cls="on" /><b>Scheduled</b><span>{"Out on time, on the channels you connect."}</span></li>
+          <li><BigShard cls="on" /><b>Live</b><span>{"Measured in money, post by post."}</span></li>
+        </ol>
+      </div>
+    </section>
+    <section class="mk-band lp-desk-band">
+      <div class="pm-wrap">
+        <h2 class="mk-h2">{"Your team's desk, every morning."}</h2>
+        <p class="mk-lede" style="margin-top:14px">{"It opens on what needs you and what the posts earned. One login runs every brand you manage."}</p>
+        <div class="lp-shot" role="img" aria-label="Example of the Studio screen: 2 posts need you, posts earned $1,030 in 30 days">
+          <div class="lp-rail" aria-hidden="true">
+            <Wordmark />
+            <div class="g">Create</div><div class="it on">Studio</div><div class="it">Review <span class="c">2</span></div><div class="it">Calendar</div><div class="it">Research</div>
+            <div class="g">Measure</div><div class="it">ROI</div><div class="it">Campaigns</div>
           </div>
-          <div class="lp-roi" style="color:#fff">
-            {"450%"}
-            <span style="color:var(--accent)">ROI</span>
+          <div class="lp-desk" aria-hidden="true">
+            <p class="h">{"2 posts need you."}<span>{"Posts earned $1,030 in 30 days."}</span></p>
+            <div class="lp-deskg">
+              <div class="lp-card"><h4>Needs you</h4>
+                <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"POV: the cafe that lets you stay all day."}</span><span class="w">13 min waiting</span></div>
+                <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"Your laptop, our Wi-Fi and a flat white."}</span><span class="w">1h waiting</span></div>
+              </div>
+              <div class="lp-card"><h4>What earned</h4>
+                <div class="lp-li"><span class="tx">{"Weekend plans? Start them here."}</span><span class="v">$260</span></div>
+                <div class="lp-li"><span class="tx">{"We roast Monday."}</span><span class="v">$210</span></div>
+                <div class="lp-li"><span class="tx">{"Your laptop, our Wi-Fi."}</span><span class="v">$90</span></div>
+              </div>
+            </div>
           </div>
+        </div>
+      </div>
+    </section>
+    <section class="mk-band paper lp-lang">
+      <div class="pm-wrap">
+        <div>
+          <h2 class="mk-h2">{"Writes in your customers' language."}</h2>
+          <p class="mk-lede" style="margin-top:14px">{"Set once per brand. English and Arabic today, in Egyptian, Saudi or Modern Standard register. More languages as we grow."}</p>
+        </div>
+        <div class="lp-pair">
+          <p class="lp-post"><span class="h">{"English \xB7 Telegram"}</span>{"Weekend plans? Start them here. New single-origin just dropped."}</p>
+          <p class="lp-post" lang="ar" dir="rtl"><span class="h">{"مصري \xB7 تيليجرام"}</span><span>{"خطط الويك إند؟ ابدأها من عندنا. لسه واصلنا بن سينجل أوريجن جديد."}</span></p>
         </div>
       </div>
     </section>
@@ -292,20 +287,20 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} \u2014 ${PRODUCT_TAGL
     <section id="start" class="mk-band paper lp-start-band">
       <div class="pm-wrap">
         <div>
-          <h2 class="mk-h2">Get started in minutes.</h2>
-          <p class="mk-lede">Free to start. See results before you choose a plan.</p>
+          <h2 class="mk-h2">See it with a real brand first.</h2>
+          <p class="mk-lede">Free to start. Your account comes with a sample workspace: a finished brand with its posts, approvals and numbers.</p>
           <ul class="lp-checks">
             <li>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              {"Learns your brand from your website"}
+              {"Look around the sample brand before you set up your own"}
             </li>
             <li>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              {"Writes, designs, and publishes on-brand"}
+              {"Learns your brand from your website in about 30 seconds"}
             </li>
             <li>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              {"Reports ROI in revenue, live"}
+              {"Measures every post in money, not likes"}
             </li>
           </ul>
         </div>
