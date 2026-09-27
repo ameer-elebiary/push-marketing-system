@@ -34,10 +34,10 @@ unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
 --accent-on:#FFFFFF;
 --accent-wash:#EEF5FE;
 --accent-soft:#D6E7FB;
---step-done:#7FB0EE;
---step-todo:#AEB6C3;
+--step-done:#5E97E0;
+--step-todo:#8A93A3;
 --ok:#0A7C4A;      --ok-wash:#E7F4EC;
---warn:#B45F06;    --warn-wash:#FDF1E3;
+--warn:#9C5000;    --warn-wash:#FDF1E3;
 --bad:#C8102E;     --bad-wash:#FCEBEE;
 --info:#0071E3;    --info-wash:#EEF5FE;
 --ink:#0B0D12;
@@ -73,7 +73,9 @@ html{scrollbar-color:#C9CED6 transparent;scrollbar-width:thin}
 :root{--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
+@media (max-width:900px){html{scroll-padding-top:120px}}
+html:has(#pm-consent:not([hidden])){scroll-padding-bottom:96px}
 body{
 margin:0;font-family:var(--font);color:var(--ink);background:var(--ground);
 font-size:15px;line-height:1.53;letter-spacing:-.002em;
@@ -166,7 +168,7 @@ flex:1 1 auto;min-width:0;max-width:100%}
 .pm-grp{display:none}
 .pm-tab[aria-current="page"]>.pm-sh{display:none}
 .pm-nav-end{flex-direction:row;margin:0 0 0 auto;padding:0;border:0}
-.pm-nav-end .lbl{display:none}
+.pm-nav-end .lbl{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pm-nav-end select{max-width:128px}
 .pm-help-list{bottom:auto;top:calc(100% + 6px);left:auto;right:0}
 }`;
@@ -453,6 +455,7 @@ var CSS_SKELETON = `.pm-skel{animation:pm-breathe 1.9s var(--ease) infinite}
 .pm-skel-row .pm-skel-line:nth-child(2){width:100%}
 .pm-skel-row .pm-skel-line:nth-child(3){width:68%}
 tr.pm-skel td{padding:13px 10px;border-bottom:1px solid var(--hairline-2)}
+.pm-auth-h{font-size:clamp(20px,2.2vw,24px);line-height:1.2;letter-spacing:-.02em;margin:0 0 6px}
 .pm-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
 clip-path:inset(50%);white-space:nowrap;border:0}`;
 var CSS_A11Y = `.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
@@ -746,6 +749,20 @@ document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
   document.querySelectorAll('details.pm-help[open]').forEach(function(d){ d.open=false; var s=d.querySelector('summary'); if(s) s.focus(); });
 });
+// A <label> followed by its control but without for= names nothing for a screen
+// reader. Tie each one to the control right after it (or inside it), once, here.
+function pmTieLabels(root){
+  var n=0, d=root||document;
+  if(!d||typeof d.querySelectorAll!=='function') return;
+  d.querySelectorAll('label:not([for])').forEach(function(l){
+    if(l.querySelector('input,select,textarea')) return;
+    var c=l.nextElementSibling;
+    if(!c||!/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) return;
+    if(!c.id) c.id='pmf'+(++n)+'_'+Math.random().toString(36).slice(2,7);
+    l.setAttribute('for',c.id);
+  });
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ pmTieLabels(); }); else pmTieLabels();
 function pmSampleBar(a){
   if(!a||!a.sample) return;
   var main=document.getElementById('main'); if(!main||document.getElementById('pmSample')) return;
@@ -1042,7 +1059,7 @@ export var TopNav = ({ current }: TopNavProps) => {
             <a href="/#how">How mrkd works<small>The loop from brief to revenue.</small></a>
           </div>
         </details>
-        <a class="btn btn-sm btn-quiet" href="/notifications" aria-label="Notifications">
+        <a class="btn btn-sm btn-quiet" href="/notifications">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 8-3 8h18s-3-1-3-8" />
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />

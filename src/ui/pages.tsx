@@ -85,7 +85,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
         .lp-row .v{font-size:17px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
         .lp-row .v.loss{color:var(--bad)}
-        .lp-row .v.none{color:#767E8C}
+        .lp-row .v.none{color:var(--ink-3)}
         .lp-ledger .ft{display:flex;justify-content:space-between;align-items:baseline;padding-top:14px;border-top:1px solid var(--hairline);
           font-size:14px;color:var(--ink-2)}
         .lp-ledger .ft b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
@@ -116,7 +116,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-desk .h span{display:block;color:#767E8C}
         .lp-deskg{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:20px}
         .lp-card{background:var(--glass-1);border-radius:12px;box-shadow:inset 0 0 0 1px var(--hairline);padding:14px 16px}
-        .lp-card h4{margin:0 0 6px;font-size:14px}
+        .lp-card h3{margin:0 0 6px;font-size:14px}
         .lp-li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--hairline-2);font-size:13px;color:var(--ink)}
         .lp-li .tx{flex:1;min-width:0}
         .lp-li .w{color:var(--warn);font-size:12px;font-weight:600;white-space:nowrap}
@@ -218,11 +218,11 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
             <span class="lp-ex" style="margin-bottom:12px">An example morning</span>
             <p class="h">{"2 posts need you."}<span>{"Posts earned $1,030 in 30 days."}</span></p>
             <div class="lp-deskg">
-              <div class="lp-card"><h4>Needs you</h4>
+              <div class="lp-card"><h3>Needs you</h3>
                 <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"Friday is filter coffee day."}</span><span class="w">13 min waiting</span></div>
                 <div class="lp-li"><Steps at={2} label="" /><span class="tx">{"Rainy morning? The corner seats are free."}</span><span class="w">1h waiting</span></div>
               </div>
-              <div class="lp-card"><h4>What earned</h4>
+              <div class="lp-card"><h3>What earned</h3>
                 <div class="lp-li"><span class="tx">{"Weekend plans? Start them here."}</span><span class="v">$260</span></div>
                 <div class="lp-li"><span class="tx">{"The Ethiopia roast is back."}</span><span class="v">$210</span></div>
                 <div class="lp-li"><span class="tx">{"Your laptop, our Wi-Fi."}</span><span class="v">$90</span></div>
@@ -368,7 +368,8 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         const r=await fetch(f.action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
         if(r.ok) location.href='/app'; else alert((await r.json()).error||'error'); return false; }
       function toggleAuth(){ var s=document.getElementById('signupBox'), l=document.getElementById('loginBox');
-        var showLogin=(l.style.display==='none'); l.style.display=showLogin?'block':'none'; s.style.display=showLogin?'none':'block'; }
+        var showLogin=(l.style.display==='none'); l.style.display=showLogin?'block':'none'; s.style.display=showLogin?'none':'block';
+        var f=(showLogin?l:s).querySelector('input'); if(f) f.focus(); }
       function showLogin(){ var s=document.getElementById('signupBox'), l=document.getElementById('loginBox');
         l.style.display='block'; s.style.display='none'; }
     ` }} />
@@ -426,7 +427,7 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
     </section>
     <section class="mk-band" style="padding-top:0">
       <div class="pm-wrap">
-        <div id="planGrid" class="lp-grid" aria-live="polite">
+        <div id="planGrid" class="lp-grid">
           <noscript>
             {"Enable JavaScript to see live plans, or start free at "}
             <a href="/#start">the signup page</a>
@@ -1457,6 +1458,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           __threadOpen[pid]=!__threadOpen[pid];
           var box=document.getElementById('cmt_'+pid);
           if(box) box.style.display=__threadOpen[pid]?'block':'none';
+          toggle.setAttribute('aria-expanded',String(!!__threadOpen[pid]));
           if(__threadOpen[pid]&&!__threads[pid]){ paintThread(pid); loadThread(pid); }
           return;
         }
@@ -1590,7 +1592,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // error above and fixed its cause. Approver+, failed posts only.
           +retryButton(p)
           // Review rounds. Collapsed by default so the list stays skimmable.
-          +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(p.id)+'">Comments</button>'
+          +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(p.id)+'" aria-controls="cmt_'+esc(p.id)+'" aria-expanded="'+(__threadOpen[p.id]?'true':'false')+'">Comments</button>'
           +'<span class="pm-spacer"></span>'
           +(p.status==='published'?''
             :'<input type="datetime-local" id="sch_'+esc(p.id)+'" aria-label="When to publish" style="width:auto;margin:0">'
@@ -2555,7 +2557,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       .cal-cell{background:var(--glass-1);border-radius:var(--r-inner);padding:7px;min-height:104px;min-width:0;
         display:flex;flex-direction:column;gap:4px;box-shadow:inset 0 0 0 1px var(--hairline-2)}
       .cal-cell.blank{background:transparent;box-shadow:none}
-      .cal-cell.past .cal-daynum{color:#767E8C;font-weight:600}
+      .cal-cell.past .cal-daynum{color:var(--ink-3);font-weight:500}
       .cal-cell.today{background:var(--accent-wash);box-shadow:inset 0 0 0 1.5px var(--accent)}
       .cal-daynum{font-size:12.5px;font-weight:700;color:var(--ink-3);font-variant-numeric:tabular-nums;padding:1px 2px}
       .cal-daynum b{display:none;font-weight:600}
@@ -2570,7 +2572,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       .cal-chip.failed{background:var(--bad-wash)}
       .cal-chip.failed .s{color:var(--bad)}
       .cal-more{font:inherit;font-size:12px;font-weight:600;color:var(--accent-ink);background:none;border:0;
-        padding:2px;text-align:left;cursor:pointer}
+        padding:5px 6px;min-height:26px;text-align:left;cursor:pointer}
       .cal-cell:not(.open) .cal-x{display:none}
       .cal-month{margin:0;min-width:186px;text-align:center;font-variant-numeric:tabular-nums}
       /* Phones: a seven-column month cannot hold a post. Show the days that have
@@ -2590,7 +2592,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
     <div class="pm-hd" style="align-items:center">
       <div class="pm-row" style="gap:8px">
         <button type="button" class="btn btn-sm" id="prevMonth" aria-label="Previous month">Previous</button>
-        <h2 id="monthLabel" class="cal-month">{"\u2014"}</h2>
+        <h2 id="monthLabel" class="cal-month" aria-live="polite">{"\u2014"}</h2>
         <button type="button" class="btn btn-sm" id="nextMonth" aria-label="Next month">Next</button>
       </div>
       <div class="cal-legend">
@@ -2893,7 +2895,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <label style="font-size:13px;color:var(--ink-3)">Require approval above</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span style="font-size:18px;color:var(--ink-3)">{"$"}</span>
-        <input id="s_budgetThreshold" type="number" min="0" step="0.01" placeholder="0.00" onchange="saveBudgetThreshold()" style="max-width:180px;margin:0" />
+        <input id="s_budgetThreshold" aria-label="Budget change that needs approval, in dollars" type="number" min="0" step="0.01" placeholder="0.00" onchange="saveBudgetThreshold()" style="max-width:180px;margin:0" />
       </div>
       <p style="font-size:12px;color:var(--ink-3);margin:6px 0 0">
         {"Leave at "}
@@ -2965,8 +2967,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <input name="brand_name" id="wl_name" maxlength={60} placeholder="e.g. Acme Agency" />
         <label>Accent color</label>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <input type="color" id="wl_accent_picker" value="var(--ink)" onchange="document.getElementById('wl_accent').value=this.value" style="width:52px;height:38px;padding:2px" />
-          <input name="accent" id="wl_accent" placeholder="var(--ink)" style="max-width:140px;font-family:monospace" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)) document.getElementById('wl_accent_picker').value=this.value" />
+          <input type="color" id="wl_accent_picker" aria-label="Pick the accent colour" value="#0071E3" onchange="document.getElementById('wl_accent').value=this.value" style="width:52px;height:38px;padding:2px" />
+          <input name="accent" id="wl_accent" aria-label="Accent colour, as a hex code" placeholder="#0071E3" style="max-width:140px;font-family:monospace" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)) document.getElementById('wl_accent_picker').value=this.value" />
         </div>
         <button type="submit" id="wlBtn" style="margin-top:12px">Save branding</button>
       </form>
@@ -2979,7 +2981,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           <button type="button" onclick="removeWlLogo()" style="background:var(--bad);vertical-align:middle">Remove</button>
         </div>
         <form onsubmit="return uploadWlLogo(this)">
-          <input type="file" name="logo" accept="image/*" required />
+          <input type="file" name="logo" accept="image/*" required aria-label="Logo image" />
           <button type="submit" id="wlLogoBtn">Upload logo</button>
         </form>
       </div>
@@ -3139,7 +3141,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <strong id="dz_name">{"\u2014"}</strong>
         {" below."}
       </p>
-      <input id="dzConfirm" placeholder="account name" style="max-width:320px" oninput="dzGate()" />
+      <input id="dzConfirm" aria-label="Type the account name to confirm" placeholder="account name" style="max-width:320px" oninput="dzGate()" />
       <div>
         <button type="button" class="btn btn-danger" id="dzBtn" onclick="deleteAccount()" disabled>Delete account permanently</button>
       </div>
@@ -3724,7 +3726,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
 export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Invitation</span>
-    <h2 id="joinTitle">Set your password to join</h2>
+    <h1 id="joinTitle" class="pm-auth-h">Set your password to join</h1>
     <div id="joinExisting" style="display:none">
       <p class="pm-sub" style="margin-bottom:16px">
         {"You're invited to "}<b id="joinAccount" />{". You already have a login with this email: log in as that address, and your password stays the same."}
@@ -3825,7 +3827,7 @@ export var UnsubscribePage = ({ ok, kind, confirm }: { ok: any; kind?: any; conf
 export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Welcome back</span>
-    <h2>Log in to your workspace</h2>
+    <h1 class="pm-auth-h">Log in to your workspace</h1>
     <form method="post" action="/auth/login" onsubmit="return doLogin(this)">
       <label for="login-email">Email</label>
       <input id="login-email" type="email" name="email" required placeholder="you@company.com" />
@@ -3874,7 +3876,7 @@ export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
 export var Forgot = () => <Layout title={`Reset your password \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Password reset</span>
-    <h2>Forgot your password?</h2>
+    <h1 class="pm-auth-h">Forgot your password?</h1>
     <div id="fpForm">
       <p class="pm-sub" style="margin-bottom:16px">Enter your email and we'll send you a link to set a new one.</p>
       <form onsubmit="return requestReset(this)">
@@ -3913,7 +3915,7 @@ export var Forgot = () => <Layout title={`Reset your password \u2014 ${PRODUCT_N
 export var Reset = () => <Layout title={`Set a new password \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Password reset</span>
-    <h2>Set a new password</h2>
+    <h1 class="pm-auth-h">Set a new password</h1>
     <div id="rsForm">
       <p class="pm-sub" style="margin-bottom:16px">Choose a new password for your account.</p>
       <form onsubmit="return submitReset(this)">
@@ -4013,7 +4015,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
           <input type="checkbox" id="mktSearch" style="margin:0;width:auto" />
           {" No links? Search the web instead"}
         </label>
-        <div class="rs-go"><button type="button" class="btn btn-accent" id="mktBtn" onclick="buildMarket()">Build market report</button><p id="mktNote" class="rs-note" /></div>
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="mktBtn" onclick="buildMarket()">Build market report</button><p id="mktNote" class="rs-note" aria-live="polite" /></div>
         <div id="marketReport" />
       </div>
       <div class="rs-tool" id="tool-competitor" role="tabpanel" aria-labelledby="tab-competitor" hidden>
@@ -4023,7 +4025,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
           <input id="compUrl" aria-label="Competitor URL" placeholder="https://competitor.com" style="flex:1;min-width:220px;margin:0" />
           <button type="button" class="btn btn-accent" id="compBtn" onclick="analyze()">Read their site</button>
         </div>
-        <p id="compNote" class="rs-note" style="margin-top:8px" />
+        <p id="compNote" class="rs-note" aria-live="polite" style="margin-top:8px" />
         <div id="compReport" />
       </div>
       <div class="rs-tool" id="tool-benchmark" role="tabpanel" aria-labelledby="tab-benchmark" hidden>
@@ -4031,21 +4033,21 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         <p class="rs-what">Your recorded numbers (followers, return, click rate) next to industry figures. Add sources to ground them; without sources, industry figures are marked as estimates.</p>
         <input id="bmTopic" aria-label="Industry" placeholder={"Industry, e.g. specialty coffee in Riyadh"} />
         <textarea id="bmUrls" aria-label="Industry source URLs" placeholder={"Industry source URLs, one per line"} rows={3} />
-        <div class="rs-go"><button type="button" class="btn btn-accent" id="bmBtn" onclick="buildBenchmark()">Compare my numbers</button><p id="bmNote" class="rs-note" /></div>
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="bmBtn" onclick="buildBenchmark()">Compare my numbers</button><p id="bmNote" class="rs-note" aria-live="polite" /></div>
         <div id="benchmarkReport" />
       </div>
       <div class="rs-tool" id="tool-personas" role="tabpanel" aria-labelledby="tab-personas" hidden>
         <h2>Buyer personas</h2>
         <p class="rs-what">Two to four buyers, built from what this brand's brain knows about its audience, voice and offers.</p>
         <textarea id="perNotes" aria-label="Notes" placeholder={"Optional: anything to steer them, e.g. focus on B2B caf\xE9 owners"} rows={3} />
-        <div class="rs-go"><button type="button" class="btn btn-accent" id="perBtn" onclick="buildPersonas()">Build personas</button><p id="perNote" class="rs-note" /></div>
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="perBtn" onclick="buildPersonas()">Build personas</button><p id="perNote" class="rs-note" aria-live="polite" /></div>
         <div id="personasReport" />
       </div>
       <div class="rs-tool" id="tool-strategy" role="tabpanel" aria-labelledby="tab-strategy" hidden>
         <h2>Content strategy</h2>
         <p class="rs-what">Positioning, content pillars, cadence and a starter calendar, from the brand brain and the posts that earned the most. Each calendar idea opens in Studio.</p>
         <textarea id="stratNotes" aria-label="Goals" placeholder={"Optional: goals to steer it, e.g. push weekend brunch"} rows={3} />
-        <div class="rs-go"><button type="button" class="btn btn-accent" id="stratBtn" onclick="buildStrategy()">Build strategy</button><p id="stratNote" class="rs-note" /></div>
+        <div class="rs-go"><button type="button" class="btn btn-accent" id="stratBtn" onclick="buildStrategy()">Build strategy</button><p id="stratNote" class="rs-note" aria-live="polite" /></div>
         <div id="strategyReport" />
       </div>
     </section>
@@ -4691,6 +4693,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
         <select id="qBrand" onchange="loadQueue()" style="width:auto;margin:0" aria-label="Filter by brand"><option value="">All brands</option></select>
       </>}>
       <div id="queueList"><Skeleton rows={3} /></div>
+      <p id="qStatus" class="pm-sr" role="status" aria-live="polite" />
       <p id="qReadOnly" class="pm-note" style="display:none">{"You have read-only access \u2014 an approver decides on these."}</p>
     </Panel>
     <Panel id="budgetCard" style="display:none" title="Budgets" sub="The new amount is not spent against until it is approved." actions={<span id="bCount" class="pm-meta" />}><div id="budgetList" /></Panel>
@@ -4893,6 +4896,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
             +'. This budget still needs '+out.approval.remaining+' more before it takes effect.');
         }
         await loadQueue();
+        afterDecision(decision);
       }
       // The headline is the queue in one sentence: how much waits, and for how long.
       function headline(){
@@ -4931,7 +4935,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
             // the design module grows the body in place. The id is the SAME one on
             // both elements, so the control and the region it controls agree.
             +'<div class="pm-clamp">'
-              +'<div class="pm-clamp-body" data-clamp-body id="qb_'+esc(it.id)+'">'+esc(it.body)+'</div>'
+              +'<div class="pm-clamp-body" data-clamp-body dir="auto"'+(/[\u0600-\u06FF]/.test(it.body||'')?' lang="ar"':'')+' id="qb_'+esc(it.id)+'">'+esc(it.body)+'</div>'
               +clampToggle('qb_'+it.id)
             +'</div>'
             +'<div class="pm-meta" style="margin-top:9px">'+esc(submitterLabel(it))+'</div>'
@@ -4950,7 +4954,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
             // cannot cast \u2014 a courtesy only; the API 403s either way.
             +(__canReview
               ? '<div class="q-verdict">'
-                +'<input id="qnote_'+esc(it.id)+'" placeholder="Note (optional). The writer sees it.">'
+                +'<input id="qnote_'+esc(it.id)+'" aria-label="Note to the writer (optional)" placeholder="Note (optional). The writer sees it.">'
                 +'<button type="button" class="qDecide" data-post-id="'+esc(it.id)+'" data-decision="approved"'+blockAttr(it)+'>Approve</button>'
                 +'<button type="button" class="qDecide" data-post-id="'+esc(it.id)+'" data-decision="rejected">Reject</button>'
                 +'</div>'
@@ -4958,7 +4962,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
             // Review rounds: the conversation that produced (or is producing) the
             // decision, right where the decision gets made.
             +'<div style="margin-top:8px">'
-              +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(it.id)+'">Comments</button>'
+              +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(it.id)+'" aria-controls="cmt_'+esc(it.id)+'" aria-expanded="'+(__threadOpen[it.id]?'true':'false')+'">Comments</button>'
               +'<div id="cmt_'+esc(it.id)+'" style="'+(__threadOpen[it.id]?'':'display:none')+'">'
               +(__threadOpen[it.id]?threadHtml(it.id):'')+'</div>'
             +'</div>'
@@ -5050,6 +5054,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
           __threadOpen[pid]=!__threadOpen[pid];
           var box=document.getElementById('cmt_'+pid);
           if(box) box.style.display=__threadOpen[pid]?'block':'none';
+          toggle.setAttribute('aria-expanded',String(!!__threadOpen[pid]));
           if(__threadOpen[pid]&&!__threads[pid]){ paintThread(pid); loadThread(pid); }
           return;
         }
@@ -5069,6 +5074,15 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
         ev.preventDefault();
         if(t.dataset.postId) sendComment(t.dataset.postId,t);
       });
+      // The clicked row is gone after a decision, and focus with it. Say what
+      // happened, and put focus on the next thing to decide (or the headline).
+      function afterDecision(decision){
+        var left=__items.length+__budgets.length;
+        document.getElementById('qStatus').textContent=(decision==='approved'?'Approved. ':'Rejected. ')+(left?left+' left.':'Nothing left to review.');
+        var next=document.querySelector('#queueList .qDecide[data-decision="approved"]:not([disabled]), #budgetList .bDecide[data-decision="approved"]:not([disabled])');
+        if(!next){ next=document.getElementById('qLine'); next.setAttribute('tabindex','-1'); }
+        next.focus();
+      }
       async function decide(id,decision){
         var noteEl=document.getElementById('qnote_'+id);
         var note=noteEl?(noteEl.value||'').trim():'';
@@ -5090,6 +5104,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
         // than rely on it disappearing.
         delete __threads[id];
         await loadQueue();
+        afterDecision(decision);
       }
       loadRole(); loadBrandList(); loadQueue();
     ` }} />

@@ -7,8 +7,8 @@ colors:
   cobalt-ink: "#0057B8"
   cobalt-wash: "#EEF5FE"
   cobalt-soft: "#D6E7FB"
-  step-done: "#7FB0EE"
-  step-todo: "#AEB6C3"
+  step-done: "#5E97E0"
+  step-todo: "#8A93A3"
   ink: "#0B0D12"
   ink-2: "#394050"
   ink-3: "#636B7A"
@@ -27,7 +27,7 @@ colors:
   cobalt-edge: "#CFE0F6"
   ink-quiet: "#767E8C"
   ok: "#0A7C4A"
-  warn: "#B45F06"
+  warn: "#9C5000"
   bad: "#C8102E"
 typography:
   display:
@@ -105,7 +105,7 @@ The approved reference screen is `.impeccable/review/desktop.png`. Product facts
 ## Colors
 
 - **Cobalt `#0071E3`** is the only accent. It marks actions, the current place, and the one figure a screen is about. Use `cobalt-ink #0057B8` for cobalt text on white.
-- **Amber `#B45F06`** has exactly one meaning: a post is waiting on a person.
+- **Amber `#9C5000`** has exactly one meaning: a post is waiting on a person.
 - **Green `#0A7C4A`** marks money earned and good results. **Red `#C8102E`** marks failures only.
 - **Navy `#081226`** is reserved for a single block per screen where the AI speaks (Brand brain), with one large cobalt shard behind it.
 - Text is graphite (`ink`, `ink-2`, `ink-3`), never tinted grey on colour. Secondary text on navy uses `#9DA9C4`.
