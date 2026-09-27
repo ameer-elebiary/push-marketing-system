@@ -1,7 +1,7 @@
 import { extractPosts } from "./generate";
 
 // src/ai/repurpose.ts
-var SYSTEM2 = `You are an expert social copywriter. You are given a brand context and ONE source idea/post. Rewrite it as a single post tailored to the target platform's format, length, and norms (e.g. LinkedIn = professional + a hook + whitespace; TikTok/Instagram = punchy, casual, emoji-light; X = tight and witty). Keep it strictly on-brand and never break a DONT rule. Output ONLY a JSON array with exactly ONE string. No commentary.`;
+var SYSTEM2 = `You are an expert social copywriter. You are given a brand context and ONE source idea/post. Rewrite it as a single post tailored to the target platform's format, length, and norms (e.g. LinkedIn = professional + a hook + whitespace; TikTok/Instagram = punchy, casual, emoji-light; X = tight and witty). Keep it strictly on-brand and never break a DONT rule. If the source is in another language or dialect, rewrite from the idea in the LANGUAGE rule's dialect; never translate it sentence by sentence. Output ONLY a JSON array with exactly ONE string. No commentary.`;
 export async function repurpose(input, claude) {
   const user = [
     input.brandContext,

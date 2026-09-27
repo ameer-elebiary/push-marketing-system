@@ -36,3 +36,15 @@ describe("isContentLanguage", () => {
     for (const bad of ["ar", "AR-EG", "", null, 3, "__proto__"]) expect(isContentLanguage(bad), String(bad)).toBe(false);
   });
 });
+
+describe("Arabic briefs, per the Arabic content review", () => {
+  it("every Arabic register carries the culture rules; English does not", async () => {
+    const { assembleBrainContext, marketForLanguage } = await import("../src/brain/assembler");
+    for (const l of ["ar-eg", "ar-sa", "ar-msa", "bilingual"]) expect(assembleBrainContext("Acme", [], l)).toContain("CULTURE:");
+    expect(assembleBrainContext("Acme", [], "en")).not.toContain("CULTURE:");
+    expect(assembleBrainContext("Acme", [], "ar-sa")).toContain("شامل الضريبة");
+    expect(assembleBrainContext("Acme", [], "bilingual")).toMatch(/never Egyptian slang/);
+    expect([marketForLanguage("ar-eg"), marketForLanguage("ar-sa"), marketForLanguage("ar-msa"), marketForLanguage("en")])
+      .toEqual(["egypt", "saudi", "pan_arab", undefined]);
+  });
+});

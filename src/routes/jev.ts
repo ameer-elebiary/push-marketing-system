@@ -6,7 +6,7 @@ import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
-import { assembleBrainContext } from "../brain/assembler";
+import { assembleBrainContext, marketForLanguage } from "../brain/assembler";
 import { listFacts, resolveActiveBrand } from "../db/brands";
 import { getPost } from "../db/posts";
 import { contentCheck, jevFor } from "../jev/content-check";
@@ -38,12 +38,16 @@ jevRoutes.post("/content-check", requireRole("viewer"), rateLimit({ limit: 300, 
   if (!copy.trim()) return c.json({ error: "copy is required" }, 400);
 
   let brandBrief = typeof body.brand_brief === "string" ? body.brand_brief.trim() : "";
+  let brandMarket: string | undefined;
   if (!brandBrief) {
     const brand = await resolveActiveBrand(c.env.DB, accountId);
     if (!brand) return c.json({ error: "no brand — complete onboarding first" }, 400);
     brandBrief = assembleBrainContext(brand.name, await listFacts(c.env.DB, accountId, brand.id), brand.language);
+    brandMarket = marketForLanguage(brand.language);
   }
-  const targetMarket = typeof body.target_market === "string" && MARKETS.includes(body.target_market) ? body.target_market : undefined;
+  // No market passed: judge the copy against the brand's own dialect, not pan-Arab,
+  // where plain MSA passes for an Egyptian café.
+  const targetMarket = typeof body.target_market === "string" && MARKETS.includes(body.target_market) ? body.target_market : brandMarket;
   const brief = typeof body.brief === "string" ? body.brief : undefined;
 
   const result = await contentCheck(c.env, { copy, brand_brief: brandBrief, intended_platform: platform || undefined, target_market: targetMarket, brief });

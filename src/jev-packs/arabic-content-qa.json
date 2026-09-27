@@ -5,7 +5,7 @@
   "questions": {
     "dialect_matches_market": {
       "type": "noul",
-      "instructions": "Does the Arabic in `copy` match what the `target_market` audience expects? Egypt: Egyptian colloquial or MSA with Egyptian vocabulary. Saudi/Gulf/UAE: Gulf colloquial or MSA with Gulf vocabulary. Pan-Arab: neutral MSA.",
+      "instructions": "Does the Arabic in `copy` match what the `target_market` audience expects? Egypt: Egyptian colloquial; MSA with a few slang words sprinkled in is false. Saudi/Gulf/UAE: Gulf colloquial (light MSA only for formal brands such as banks); any Egyptian word or form is false. Pan-Arab: neutral MSA.",
       "criteria": {
         "true": "Vocabulary, spelling, idioms, and colloquial forms fit the target market, or it is neutral MSA where MSA is appropriate",
         "false": "Uses another region's dialect words or idioms, Levantine or Maghrebi forms for an Egyptian or Gulf market, or Egyptian slang for a Gulf audience"
