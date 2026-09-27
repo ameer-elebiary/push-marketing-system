@@ -141,3 +141,23 @@ describe("revenue sources and Scroll totals", () => {
     expect([r.n, r.rev]).toEqual([1, 7000]);
   });
 });
+
+describe("sale notifications", () => {
+  it("one notification per post per day for owners, updated as sales add up", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "telegram", "g", ["Buy beans"]);
+    const post = w.db.sqlite.prepare("SELECT id FROM posts WHERE account_id = ?").get(a.accountId) as any;
+    w.db.sqlite.prepare("INSERT INTO tracked_links (code, account_id, post_id, url, clicks, created_at) VALUES (?,?,?,?,0,?)")
+      .run(CODE, a.accountId, post.id, "https://shop.example", Date.now());
+    const path = new URL((await a.b.req("POST", "/api/account/sales-webhook")).json.url).pathname;
+    const hook = w.browser();
+    await hook.req("POST", path, { order_id: "o1", amount: 20, code: CODE });
+    await hook.req("POST", path, { order_id: "o2", amount: 30, code: CODE });
+    const rows = w.db.sqlite.prepare("SELECT kind, title, read_at FROM notifications WHERE account_id = ? AND user_id = ?").all(a.accountId, a.userId) as any[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "sale.recorded", read_at: null });
+    expect(rows[0].title).toBe("2 sales, $50 today, from your Telegram post");
+  });
+});

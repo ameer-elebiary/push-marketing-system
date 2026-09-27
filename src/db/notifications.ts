@@ -24,6 +24,27 @@ export async function notify(db, entry) {
   } catch {
   }
 }
+/**
+ * One sale notification per person, per post, per day, updated as sales add up:
+ * a busy store must not bury the bell under one line per order. Owners and
+ * admins only; re-marked unread whenever the total grows.
+ */
+export async function notifySales(db, accountId: string, postId: string, title: string, body: string | null, now = Date.now()) {
+  const day = new Date(now).toISOString().slice(0, 10);
+  const { results } = await db.prepare(
+    "SELECT user_id FROM memberships WHERE account_id = ? AND role IN ('owner','admin')"
+  ).bind(accountId).all();
+  for (const r of results || []) {
+    try {
+      await db.prepare(
+        `INSERT INTO notifications (id,account_id,user_id,kind,entity_type,entity_id,title,body,read_at,created_at)
+         VALUES (?,?,?,'sale.recorded','post',?,?,?,NULL,?)
+         ON CONFLICT(id) DO UPDATE SET title = excluded.title, body = excluded.body, read_at = NULL, created_at = excluded.created_at`
+      ).bind(`sale:${r.user_id}:${postId}:${day}`, accountId, r.user_id, postId, title, body, now).run();
+    } catch {
+    }
+  }
+}
 function clampLimit(raw2) {
   const requested = Math.trunc(Number(raw2));
   return Number.isFinite(requested) && requested > 0 ? Math.min(requested, MAX_LIMIT2) : DEFAULT_LIMIT2;

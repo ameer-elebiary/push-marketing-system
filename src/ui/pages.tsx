@@ -5243,7 +5243,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
     ` }} />
 </Layout>;
 export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_NAME}`} chrome={<TopNav />}>
-  <PageHead eyebrow="Notifications" title="What's happened" lede={"Decisions on your posts, and anything waiting on you. These are yours alone \u2014 nobody else sees them."} />
+  <PageHead eyebrow="Notifications" title="What's happened" lede={"Sales your posts brought in, decisions on your posts, and anything waiting on you. These are yours alone; nobody else sees them."} />
   <Panel title="Your notifications" sub="Newest first. Every one links straight to the thing it is about." actions={<>
       <span id="nCount" class="pm-meta" />
       <label class="pm-row" style="gap:7px;font-size:13px;color:var(--ink)">
@@ -5265,9 +5265,15 @@ export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_
       // Where a notification points. A post decision deep-links to the post itself;
       // a submission points at the queue, which is where it gets actioned.
       function linkFor(n){
+        if(n.kind==='sale.recorded') return '/dashboard';
         if(n.entity_type!=='post'||!n.entity_id) return '/app';
         return n.kind==='post.submitted' ? '/queue' : '/app#post-'+encodeURIComponent(n.entity_id);
       }
+      // People read words, not event codes.
+      var KIND_LABEL={'sale.recorded':'Sale','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
+        'post.commented':'Comment','post.publish_abandoned':'Publishing failed','post.approved':'Approved','post.rejected':'Rejected',
+        'campaign.budget_approval_needed':'Budget needs approval','campaign.budget_submitted':'Budget submitted','join':'Joined'};
+      function kindLabel(k){ return Object.prototype.hasOwnProperty.call(KIND_LABEL,k)?KIND_LABEL[k]:'Update'; }
       async function loadNotifs(){
         try{
           var unread=document.getElementById('nUnreadOnly').checked;
@@ -5285,16 +5291,16 @@ export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_
           // esc() on EVERY interpolated value, including the ones going into href="\u2026"
           // and the onclick id \u2014 a bare quote, not a tag, is what breaks an attribute.
           return '<div class="pm-item" style="'+(n.read_at?'opacity:.58':'')+'">'
-            +'<div class="pm-meta">'+esc(whenLabel(n.created_at))+' \xB7 '+esc(n.kind)+'</div>'
+            +'<div class="pm-meta">'+esc(whenLabel(n.created_at))+' \xB7 '+esc(kindLabel(n.kind))+'</div>'
             +'<div style="font-weight:600;margin:5px 0 2px">'
               +(n.read_at?'':'<span class="pill pill-accent" style="margin-right:7px">new</span>')
               +esc(n.title)+'</div>'
             +(n.body?'<div class="muted" style="white-space:pre-wrap;margin:0 0 8px;font-size:14px">'+esc(n.body)+'</div>':'')
-            +'<a class="btn btn-sm" href="'+esc(linkFor(n))+'">View \u2192</a>'
+            +'<a class="btn btn-sm" href="'+esc(linkFor(n))+'">'+(n.kind==='sale.recorded'?'Open ROI':'View')+'</a>'
             +(n.read_at?'':' <button type="button" class="btn btn-sm btn-quiet nmark" data-id="'+esc(n.id)+'">Mark read</button>')
             +'</div>';
         }).join('') || (__nLoaded
-          ? '<div class="pm-empty"><strong>Nothing yet</strong>Decisions on your posts will show up here.</div>'
+          ? '<div class="pm-empty"><strong>Nothing yet</strong>Sales and decisions on your posts will show up here.</div>'
           // Still loading is not the same statement as "nothing yet", and the gate is
           // the only thing that can tell them apart.
           : skelHtml(3));
