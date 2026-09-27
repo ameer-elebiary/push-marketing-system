@@ -1,4 +1,5 @@
 import { createContext, useContext } from "hono/jsx";
+import { raw } from "hono/html";
 import { DESIGN_CSS, ShardSprite, UI_JS } from "./design";
 import { APP_ORIGIN, PRODUCT_NAME } from "../brand/identity";
 
@@ -13,18 +14,21 @@ export var PageAccount = createContext<string | null>(null);
 type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any };
 
 // src/ui/layout.tsx
-var OG_IMAGE = `${APP_ORIGIN}/og.png`;
+// Versioned: /og.png is cached as immutable, so a new image needs a new URL.
+var OG_IMAGE = `${APP_ORIGIN}/og.png?v=2`;
 export var Layout = ({ title, description, wide, chrome, children }: LayoutProps) => {
   const accountId = useContext(PageAccount);
-  return (
-  // Light everywhere: white and graphite with one cobalt, the approved direction
+  return (<>
+  {/* Without a doctype every page rendered in quirks mode. */}
+  {raw("<!doctype html>")}
+  {/* Light everywhere: white and graphite with one cobalt, the approved direction
   // (see DESIGN.md). Pinned so a reader's OS dark preference does not flip the app
-  // into a theme that has not been designed yet.
+  // into a theme that has not been designed yet. */}
   <html lang="en" data-theme="light">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <meta name="color-scheme" content="light dark" />
+      <meta name="color-scheme" content="light" />
       <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
       <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
       <link rel="apple-touch-icon" href="/icon-180.png" />
@@ -56,5 +60,5 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
       <main id="main" class={wide ? "pm-main" : "pm-main pm-wrap"}>{children}</main>
     </body>
   </html>
-  );
+  </>);
 };
