@@ -571,8 +571,9 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
   if (typeof body === "string" && body !== existing.body && existing.status === "published")
     return c.json({ error: "this post is live; duplicate it to change the words" }, 409);
   if (typeof body === "string" && body !== existing.body) {
+    if (!await updateBody(c.env.DB, accountId, id, body))
+      return c.json({ error: "this post is live; duplicate it to change the words" }, 409);
     await recordCorrection(c.env.DB, accountId, existing.brand_id, id, existing.body, body);
-    await updateBody(c.env.DB, accountId, id, body);
     // An approval is of the words that were approved. Changing them on an
     // approved or scheduled post used to leave it approved and queued, and the
     // cron published text nobody had reviewed. Back to draft, votes cleared,

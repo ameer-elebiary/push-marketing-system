@@ -4082,6 +4082,9 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         e.preventDefault(); showTool(TOOLS[(cur+(e.key==='ArrowRight'?1:TOOLS.length-1))%TOOLS.length], true);
       });
       showTool((location.hash||'').slice(1));
+      // Model-cited links: only http(s) becomes a link. A javascript: "source" planted
+      // by a fetched page would otherwise run on click, on this origin.
+      function safeHref(u){ try{ var x=new URL(String(u)); return (x.protocol==='http:'||x.protocol==='https:')?x.href:''; }catch(e){ return ''; } }
       function list(title,items){
         if(!items||!items.length) return '';
         return '<div style="flex:1;min-width:200px"><h3 style="margin:0 0 7px;font-size:14px">'+esc(title)+'</h3>'
@@ -4108,12 +4111,13 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
             +'<ul style="margin:0;padding-left:18px;color:var(--ink-2);font-size:13px;line-height:1.6">'
             +rep.citations.map(function(c){
                 var host=c.source; try{host=new URL(c.source).hostname;}catch(e){}
-                return '<li>'+esc(c.claim)+' \u2014 <a href="'+encodeURI(c.source)+'" target="_blank" rel="noopener" style="color:var(--accent-ink)">'+esc(host)+'</a></li>';
+                var href=safeHref(c.source);
+                return '<li>'+esc(c.claim)+' \u2014 '+(href?'<a href="'+esc(href)+'" target="_blank" rel="noopener" style="color:var(--accent-ink)">'+esc(host)+'</a>':esc(host))+'</li>';
               }).join('')+'</ul></div>';
         } else if(rep.sources&&rep.sources.length){
           cites='<div style="margin-top:14px"><h3 style="margin:0 0 6px;font-size:15px">Sources</h3>'
             +'<ul style="margin:0;padding-left:18px;color:var(--ink-2);font-size:13px;line-height:1.6">'
-            +rep.sources.map(function(s){ var host=s; try{host=new URL(s).hostname;}catch(e){} return '<li><a href="'+encodeURI(s)+'" target="_blank" rel="noopener" style="color:var(--accent-ink)">'+esc(host)+'</a></li>'; }).join('')+'</ul></div>';
+            +rep.sources.filter(safeHref).map(function(s){ var host=s; try{host=new URL(s).hostname;}catch(e){} return '<li><a href="'+esc(safeHref(s))+'" target="_blank" rel="noopener" style="color:var(--accent-ink)">'+esc(host)+'</a></li>'; }).join('')+'</ul></div>';
         }
         return '<div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">'
           +'<h3 style="margin:0 0 4px;font-size:18px">'+esc(rep.topic||'Market report')+'</h3>'
@@ -4143,9 +4147,9 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         if(!rep){ return '<p style="color:var(--ink-3)">Nothing to show.</p>'; }
         var rows=(rep.rows||[]).map(function(r){
           var typ;
-          if(r.grounded&&r.source){
+          if(r.grounded&&safeHref(r.source)){
             var host=r.source; try{host=new URL(r.source).hostname;}catch(e){}
-            typ=esc(r.typical)+' <a href="'+encodeURI(r.source)+'" target="_blank" rel="noopener" style="color:var(--accent-ink);font-size:12px">('+esc(host)+')</a>';
+            typ=esc(r.typical)+' <a href="'+esc(safeHref(r.source))+'" target="_blank" rel="noopener" style="color:var(--accent-ink);font-size:12px">('+esc(host)+')</a>';
           } else {
             typ=esc(r.typical)+' <span style="font-size:11px;font-weight:600;color:var(--warn);background:var(--warn-wash);border-radius:8px;padding:1px 7px;margin-left:4px">estimate \u2014 no source</span>';
           }

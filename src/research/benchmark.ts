@@ -1,3 +1,4 @@
+import { safeHttpUrl } from "./url";
 import { extractJsonObject } from "../ai/json";
 
 // src/research/benchmark.ts
@@ -28,7 +29,8 @@ function sanitizeBenchmark(o) {
       verdict: str(r.verdict),
       grounded
     } as { metric: string; yours: string; typical: string; verdict: string; grounded: boolean; source?: string; note?: string };
-    if (grounded && typeof r.source === "string" && r.source) row.source = r.source.slice(0, 400);
+    const src = safeHttpUrl(r.source);
+    if (grounded && src) row.source = src.slice(0, 400);
     if (typeof r.note === "string" && r.note) row.note = r.note.slice(0, 400);
     return row;
   });

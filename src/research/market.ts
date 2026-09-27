@@ -1,3 +1,4 @@
+import { safeHttpUrl } from "./url";
 import { htmlToText, validateUrl } from "../brain/importer";
 import { extractJsonObject } from "../ai/json";
 
@@ -38,7 +39,7 @@ export async function marketFromSources(topic, urls, model, fetchImpl = fetch) {
 function sanitize2(topic, o, sourceUrls) {
   const str = (v) => typeof v === "string" ? v.slice(0, 1500) : "";
   const arr = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 12).map((x) => x.slice(0, 400)) : [];
-  const cites = Array.isArray(o.citations) ? o.citations.filter((c) => c && typeof c.claim === "string" && typeof c.source === "string").slice(0, 20).map((c) => ({ claim: c.claim.slice(0, 400), source: c.source.slice(0, 400) })) : [];
+  const cites = Array.isArray(o.citations) ? o.citations.filter((c) => c && typeof c.claim === "string" && safeHttpUrl(c.source)).slice(0, 20).map((c) => ({ claim: c.claim.slice(0, 400), source: safeHttpUrl(c.source).slice(0, 400) })) : [];
   return {
     topic,
     overview: str(o.overview),

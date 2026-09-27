@@ -61,8 +61,11 @@ export async function listPosts(db, accountId) {
 export async function getPost(db, accountId, postId) {
   return await db.prepare("SELECT * FROM posts WHERE id = ? AND account_id = ?").bind(postId, accountId).first();
 }
+// Refuses a Live post in the same statement, so a publish landing between the
+// route's read and this write cannot let the words change after they went out.
 export async function updateBody(db, accountId, postId, body) {
-  await db.prepare("UPDATE posts SET body = ? WHERE id = ? AND account_id = ?").bind(body, postId, accountId).run();
+  const r = await db.prepare("UPDATE posts SET body = ? WHERE id = ? AND account_id = ? AND status <> 'published'").bind(body, postId, accountId).run();
+  return (r.meta?.changes ?? 0) === 1;
 }
 export async function setVideoKey(db, accountId, postId, key) {
   await db.prepare("UPDATE posts SET video_key = ? WHERE id = ? AND account_id = ?").bind(key, postId, accountId).run();
@@ -75,7 +78,7 @@ export async function setImageKey(db, accountId, postId, key, alt = null) {
 /** Off the schedule and back to draft, with its approval votes gone. */
 export async function revertToDraft(db, accountId, postId) {
   await db.batch([
-    db.prepare("UPDATE posts SET status = 'draft', scheduled_at = NULL WHERE id = ? AND account_id = ?").bind(postId, accountId),
+    db.prepare("UPDATE posts SET status = 'draft', scheduled_at = NULL WHERE id = ? AND account_id = ? AND status <> 'published'").bind(postId, accountId),
     db.prepare("DELETE FROM post_approvals WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
   ]);
 }

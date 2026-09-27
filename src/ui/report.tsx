@@ -1,4 +1,5 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
+import { safeHttpUrl } from "../research/url";
 import { DESIGN_CSS } from "./design";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
 
@@ -31,7 +32,8 @@ var Bullets = ({ items }: BulletsProps) => {
   return <ul>{arr.map((x) => <li>{String(x)}</li>)}</ul>;
 };
 var SourceList = ({ sources }: SourceListProps) => {
-  const arr = Array.isArray(sources) ? sources.map(String).filter(Boolean) : [];
+  // Only http(s): reports saved before the server filtered sources may hold anything.
+  const arr = Array.isArray(sources) ? sources.map(safeHttpUrl).filter(Boolean) : [];
   if (!arr.length) return null;
   return <ul class="src">{arr.map((s) => <li><a href={s} target="_blank" rel="noopener nofollow">{hostOf(s)}</a></li>)}</ul>;
 };
@@ -58,7 +60,7 @@ var MarketBody = ({ d }: MarketBodyProps) => {
         {citations.map((c) => <li>
           {String(c.claim)}
           {" \u2014 "}
-          <a href={String(c.source)} target="_blank" rel="noopener nofollow">{hostOf(String(c.source))}</a>
+          {safeHttpUrl(c.source) ? <a href={safeHttpUrl(c.source)} target="_blank" rel="noopener nofollow">{hostOf(String(c.source))}</a> : <span>{hostOf(String(c.source))}</span>}
         </li>)}
       </ul>
     </Section2> : Array.isArray(d.sources) && d.sources.length ? <Section2 title="Sources"><SourceList sources={d.sources} /></Section2> : null}
@@ -110,9 +112,9 @@ var BenchmarkBody = ({ d }: BenchmarkBodyProps) => {
             <td>{String(r.yours ?? "")}</td>
             <td>
               {String(r.typical ?? "")}
-              {r.grounded && r.source ? <>
+              {r.grounded && safeHttpUrl(r.source) ? <>
                 {" "}
-                <a href={String(r.source)} target="_blank" rel="noopener nofollow" class="src-link">
+                <a href={safeHttpUrl(r.source)} target="_blank" rel="noopener nofollow" class="src-link">
                   {"("}
                   {hostOf(String(r.source))}
                   {")"}
