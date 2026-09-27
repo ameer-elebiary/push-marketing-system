@@ -266,7 +266,7 @@ background:var(--hover-bg);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--h
 var CSS_DATA = `.pm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table.pm-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 table.pm-tbl th{text-align:left;padding:8px 10px;color:var(--ink-3);
-font-family:var(--font-mono);font-size:10.5px;font-weight:600;
+font-size:12.5px;font-weight:600;
 border-bottom:1px solid var(--hairline-strong);white-space:nowrap}
 table.pm-tbl td{padding:11px 10px;border-bottom:1px solid var(--hairline-2);
 color:var(--ink);vertical-align:top}
@@ -318,7 +318,7 @@ color:var(--accent-ink);margin-top:10px}
    The gain is the one accent; the base spend is quiet ink. Solid fills, not a gradient. */
 .pm-bar{display:flex;height:13px;border-radius:var(--r-chip);overflow:hidden;
 background:var(--hover-bg);box-shadow:inset 0 0 0 1px var(--hairline-2)}
-.pm-bar i{display:block;height:100%;transition:width var(--dur) var(--ease)}
+.pm-bar i{display:block;height:100%}
 .pm-bar .base{background:var(--ink-3)}
 .pm-bar .gain{background:var(--accent)}
 .pm-bar-key{display:flex;gap:18px;margin-top:11px;font-size:12px;color:var(--ink-3);flex-wrap:wrap}
@@ -394,8 +394,7 @@ font-weight:600;color:var(--ink);white-space:nowrap}
 .pm-usage-row .lbl .inf{color:var(--ink-3);font-weight:510}
 .pm-meter{display:block;height:8px;border-radius:var(--r-chip);overflow:hidden;margin-top:6px;
 background:var(--hover-bg);box-shadow:inset 0 0 0 1px var(--hairline-2)}
-.pm-meter i{display:block;height:100%;background:var(--accent);border-radius:var(--r-chip);
-transition:width var(--dur) var(--ease)}
+.pm-meter i{display:block;height:100%;background:var(--accent);border-radius:var(--r-chip)}
 .pm-meter.near i{background:var(--warn)}
 .pm-meter.full i{background:var(--bad)}
 
@@ -416,8 +415,7 @@ var CSS_DISCLOSURE = `.pm-clamp{position:relative}
 .pm-clamp-body{font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;
 max-height:7.5em;overflow:hidden;
 -webkit-mask-image:linear-gradient(180deg,#000 74%,transparent);
-mask-image:linear-gradient(180deg,#000 74%,transparent);
-transition:max-height var(--dur) var(--ease)}
+mask-image:linear-gradient(180deg,#000 74%,transparent)}
 .pm-clamp[data-expanded] .pm-clamp-body{-webkit-mask-image:none;mask-image:none}
 /* A textarea is an EDITOR, not a read-only body: it keeps its own scrollbar and its
    drag handle, so the toggle moves its height rather than masking it away. */
@@ -499,7 +497,7 @@ letter-spacing:-.02em;color:var(--ink);font-size:15px}
 .pm-foot-brand small{color:var(--ink-3);font-size:12.5px}
 .pm-foot-nav{display:flex;gap:clamp(28px,5vw,64px);flex-wrap:wrap}
 .pm-foot-col{display:grid;gap:9px;align-content:start}
-.pm-foot-col .h{font-family:var(--font-mono);font-size:10.5px;font-weight:600;
+.pm-foot-col .h{font-size:12.5px;font-weight:650;
 color:var(--ink-3)}
 .pm-foot-col a{color:var(--ink-2);text-decoration:none;font-size:13.5px}
 .pm-foot-col a:hover{color:var(--ink)}
@@ -535,7 +533,7 @@ padding:13px clamp(16px,3.2vw,32px)}
 .pm-consent[hidden]{display:none}
 .pm-consent-in{max-width:1120px;margin:0 auto;display:flex;gap:16px;align-items:center;
 justify-content:space-between;flex-wrap:wrap}
-.pm-consent p{margin:0;font-size:12.5px;color:var(--ink-2);max-width:80ch;line-height:1.5}
+.pm-consent p{margin:0;font-size:12.5px;color:var(--ink-2);max-width:56ch;line-height:1.5}
 .pm-consent a{color:var(--accent-ink);font-weight:600;text-decoration:none}
 .pm-consent .acts{display:flex;gap:8px;align-items:center;flex-shrink:0}`;
 var CSS_LEGAL = `.lg{padding:clamp(32px,5vw,64px) 0 clamp(48px,7vw,88px)}
@@ -544,11 +542,13 @@ var CSS_LEGAL = `.lg{padding:clamp(32px,5vw,64px) 0 clamp(48px,7vw,88px)}
 border-radius:var(--r-card);padding:15px 17px;margin:22px 0 4px;
 box-shadow:inset 0 0 0 1px var(--warn)}
 .lg-draft svg{flex:none;width:20px;height:20px;color:var(--warn);margin-top:1px}
-.lg-draft p{margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.55}
+.lg-draft p{margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.55;max-width:66ch}
+.lg p,.lg li{max-width:62ch}
 .lg-draft b{color:var(--warn);font-weight:700}
-.lg-meta{font-family:var(--font-mono);font-size:12px;color:var(--ink-3);margin:16px 0 0;
+.lg-meta{font-size:12.5px;color:var(--ink-3);margin:16px 0 0;
 font-variant-numeric:tabular-nums}
 .lg-doc{margin-top:32px}
+.lg-doc p,.lg-doc li{max-width:60ch}
 .lg-doc h2{font-size:clamp(18px,2.3vw,22px);letter-spacing:-.02em;margin:36px 0 10px}
 .lg-doc h2:first-child{margin-top:0}
 .lg-doc h3{font-size:15.5px;margin:22px 0 8px;color:var(--ink)}
@@ -557,8 +557,8 @@ font-variant-numeric:tabular-nums}
 .lg-doc ul{margin:0 0 16px;padding-left:22px;display:grid;gap:7px}
 .lg-doc a{color:var(--accent-ink)}
 .lg-doc table{width:100%;border-collapse:collapse;margin:0 0 16px;font-size:14px}
-.lg-doc th{text-align:left;padding:8px 10px;color:var(--ink-3);font-family:var(--font-mono);
-font-size:10.5px;font-weight:600;
+.lg-doc th{text-align:left;padding:8px 10px;color:var(--ink-3);
+font-size:12.5px;font-weight:600;
 border-bottom:1px solid var(--hairline-strong)}
 .lg-doc td{padding:9px 10px;border-bottom:1px solid var(--hairline-2);color:var(--ink-2);
 vertical-align:top}
