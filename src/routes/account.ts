@@ -12,6 +12,7 @@ import { sendEmail } from "../email/send";
 import { assembleAccountExport } from "../export/account-export";
 import { rateLimit } from "../mw/ratelimit";
 import { PRODUCT_NAME } from "../brand/identity";
+import { salesTokenHash } from "../measure/sales";
 
 // src/routes/account.ts
 export var accountRoutes = new Hono<AppEnv>();
@@ -118,6 +119,35 @@ accountRoutes.delete("/calendar-feed", requireRole("admin"), async (c) => {
       summary: "Revoked the calendar feed link"
     });
   }
+  return c.json({ ok: true });
+});
+// The sales webhook. Only the hash is stored, so the URL can be shown once: when
+// it is made (or replaced). GET says only whether one exists.
+accountRoutes.get("/sales-webhook", requireRole("admin"), async (c) => {
+  const r = await c.env.DB.prepare("SELECT sales_token_hash FROM settings WHERE account_id = ?").bind(c.get("accountId")).first();
+  return c.json({ enabled: !!r?.sales_token_hash });
+});
+accountRoutes.post("/sales-webhook", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const had = await c.env.DB.prepare("SELECT sales_token_hash FROM settings WHERE account_id = ?").bind(accountId).first();
+  await c.env.DB.prepare("UPDATE settings SET sales_token_hash = ? WHERE account_id = ?").bind(await salesTokenHash(token), accountId).run();
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: had?.sales_token_hash ? "sales_webhook.replaced" : "sales_webhook.created",
+    entity_type: "account",
+    entity_id: accountId,
+    summary: had?.sales_token_hash ? "Replaced the sales webhook URL (the old one stopped working)" : "Created a sales webhook URL (a store can report orders to it)"
+  });
+  const origin = c.env.APP_ORIGIN || new URL(c.req.url).origin;
+  return c.json({ url: `${origin}/hooks/sales/${token}` });
+});
+accountRoutes.delete("/sales-webhook", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  await c.env.DB.prepare("UPDATE settings SET sales_token_hash = NULL WHERE account_id = ?").bind(accountId).run();
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "sales_webhook.revoked", entity_type: "account", entity_id: accountId, summary: "Turned off the sales webhook"
+  });
   return c.json({ ok: true });
 });
 accountRoutes.delete("/dashboard-share", requireRole("admin"), async (c) => {

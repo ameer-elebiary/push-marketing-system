@@ -3025,6 +3025,41 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </label>
       <p class="pm-note" id="trackMsg" aria-live="polite" style="margin:8px 0 0"></p>
     </div>
+    <div id="salesCard" class="card" style="display:none">
+      <h3>Sales from your store</h3>
+      <p style="margin-top:0;color:var(--ink-3);max-width:62ch">
+        {"Your store tells mrkd about each paid order, and the revenue lands on the post whose short link brought the buyer. No typing sales in by hand. Needs click tracking on, and amounts in US dollars."}
+      </p>
+      <p id="salesState" class="pm-note" aria-live="polite" style="margin:10px 0 0" />
+      <div id="salesNew" hidden style="margin-top:12px">
+        <label for="salesUrl">Webhook URL. Copy it now: it is shown once, and it works like a password.</label>
+        <div class="pm-row" style="gap:8px;align-items:center">
+          <input id="salesUrl" readonly class="mono" style="flex:1;min-width:240px;margin:0" onclick="this.select()" />
+          <button type="button" class="btn btn-sm" onclick="copySalesUrl()">Copy</button>
+        </div>
+        <details style="margin-top:12px">
+          <summary style="cursor:pointer;font-weight:600">Set it up in Shopify</summary>
+          <ol style="margin:8px 0 0;padding-left:20px;color:var(--ink-2);line-height:1.6">
+            <li>Settings, then Notifications, then Webhooks.</li>
+            <li>Create webhook. Event: Order payment. Format: JSON.</li>
+            <li>Paste the URL above and save.</li>
+          </ol>
+        </details>
+        <details style="margin-top:8px">
+          <summary style="cursor:pointer;font-weight:600">Set it up in WooCommerce</summary>
+          <ol style="margin:8px 0 0;padding-left:20px;color:var(--ink-2);line-height:1.6">
+            <li>WooCommerce, then Settings, then Advanced, then Webhooks, then Add webhook.</li>
+            <li>Status: Active. Topic: Order updated. Delivery URL: the URL above.</li>
+            <li>Order attribution must be on (WooCommerce, Settings, Advanced, Features).</li>
+          </ol>
+        </details>
+        <p class="pm-note" style="margin:10px 0 0">{"Any other system can send JSON with order_id, amount (in dollars) and the landing URL or code."}</p>
+      </div>
+      <div class="pm-row" style="gap:8px;margin-top:12px">
+        <button type="button" class="btn btn-accent" id="salesMake" onclick="makeSalesHook(this)">Create webhook URL</button>
+        <button type="button" class="btn" id="salesOff" hidden onclick="salesHookOff()">Turn off</button>
+      </div>
+    </div>
   </Section>
   <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Scheduling to a channel you have not connected is refused, not quietly dropped.">
     <div class="card">
@@ -3218,6 +3253,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(a.role==='admin'||a.role==='owner'){
           document.getElementById('dashShareCard').style.display='block';
           document.getElementById('calFeedCard').style.display='block';
+          document.getElementById('salesCard').style.display='block';
+          loadSalesHook();
           loadCalFeed();
           document.getElementById('wlCard').style.display='block';
           document.getElementById('approvalCard').style.display='block';
@@ -3366,6 +3403,38 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         document.getElementById('calNoLink').style.display='none';
         document.getElementById('calHasLink').style.display='block';
       }
+      // --- Sales webhook: only its existence is readable; the URL shows once. ---
+      function paintSalesHook(on){
+        document.getElementById('salesState').textContent=on
+          ? 'On. Orders your store sends are matched to posts. The URL was shown when it was made; replace it to see a new one.'
+          : 'Off.';
+        document.getElementById('salesMake').textContent=on?'Replace URL':'Create webhook URL';
+        document.getElementById('salesOff').hidden=!on;
+      }
+      async function loadSalesHook(){
+        try{ const r=await fetch('/api/account/sales-webhook'); if(r.ok) paintSalesHook((await r.json()).enabled); }catch(e){}
+      }
+      async function makeSalesHook(btn){
+        var replacing=btn.textContent==='Replace URL';
+        if(replacing&&!confirm('Replace the webhook URL? The old one stops working, so update your store with the new one.')) return;
+        btn.disabled=true;
+        try{
+          const r=await fetch('/api/account/sales-webhook',{method:'POST'});
+          if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not create the URL'); return; }
+          document.getElementById('salesUrl').value=(await r.json()).url;
+          document.getElementById('salesNew').hidden=false;
+          paintSalesHook(true);
+          document.getElementById('salesUrl').focus(); document.getElementById('salesUrl').select();
+        } finally { btn.disabled=false; }
+      }
+      async function salesHookOff(){
+        if(!confirm('Turn off the sales webhook? Orders your store sends will stop counting.')) return;
+        const r=await fetch('/api/account/sales-webhook',{method:'DELETE'});
+        if(!r.ok){ alert('Could not turn it off'); return; }
+        document.getElementById('salesNew').hidden=true; document.getElementById('salesUrl').value='';
+        paintSalesHook(false);
+      }
+      function copySalesUrl(){ var i=document.getElementById('salesUrl'); i.select(); try{ navigator.clipboard.writeText(i.value); }catch(e){} }
       async function loadCalFeed(){
         try{ const r=await fetch('/api/account/calendar-feed'); if(!r.ok) return; const j=await r.json(); if(j.url) showCalFeed(j.url); }catch(e){}
       }

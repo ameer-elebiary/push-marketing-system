@@ -53,6 +53,8 @@ import { PublicDashboardPage } from "./ui/dashboard-public";
 import { HqPage } from "./ui/hq";
 import { Dpa, LegalIndex, Privacy, Terms } from "./ui/legal";
 import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing, Login, NotFound, Notifications, Pricing, Queue, Research, Reset, Settings, Team, UnsubscribePage } from "./ui/pages";
+import { salesHookRoutes } from "./routes/sales-hook";
+import { withLinkCode } from "./measure/sales";
 import { setNotifyPrefs } from "./db/notifications";
 import { verifyUnsubscribeToken } from "./notify/unsubscribe";
 import { PublicReport } from "./ui/report";
@@ -113,6 +115,7 @@ app.route("/api/billing", billingRoutes);
 app.route("/api/audit", auditRoutes);
 app.route("/api/notifications", notificationRoutes);
 app.route("/api/jev", jevRoutes);
+app.route("/hooks/sales", salesHookRoutes);
 app.get("/api/me", requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(c.get("userId")).all();
   return c.json({ email: results[0]?.email });
@@ -303,7 +306,9 @@ app.get("/l/:code", async (c) => {
   // 302, not 301: a permanent redirect would be cached by the browser and
   // every later click would skip the count. Referrer policy comes from the
   // security middleware.
-  return new Response(null, { status: 302, headers: { location: String(link.url), "cache-control": "no-store" } });
+  // The destination carries the link's code (utm_content), so a store that keeps
+  // landing parameters on the order can report the sale back to this post.
+  return new Response(null, { status: 302, headers: { location: withLinkCode(String(link.url), String(link.code)), "cache-control": "no-store" } });
 });
 
 // The subscribable calendar. No login: calendar apps poll this on their own
