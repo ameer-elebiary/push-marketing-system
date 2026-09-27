@@ -121,3 +121,23 @@ describe("signed sales", () => {
     expect([ok.status, ok.json.result]).toEqual([200, "recorded"]);
   });
 });
+
+describe("revenue sources and Scroll totals", () => {
+  it("labels where each post's revenue came from", async () => {
+    const { revenueSources } = await import("../src/measure/roi");
+    expect(revenueSources([{ id: "so:1", revenue_cents: 100 }, { id: "abc", revenue_cents: 50 }, { id: "lt:x", revenue_cents: 0 }]).sort()).toEqual(["entered", "store"]);
+    expect(revenueSources([{ id: "sc:p", revenue_cents: 10 }])).toEqual(["scroll"]);
+  });
+  it("a second Scroll sync replaces the first instead of adding to it", async () => {
+    const { upsertScrollMetric } = await import("../src/db/metrics");
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "telegram", "g", ["x"]);
+    const post = w.db.sqlite.prepare("SELECT id FROM posts WHERE account_id = ?").get(a.accountId) as any;
+    await upsertScrollMetric(w.db, a.accountId, post.id, { revenue_cents: 5000, spend_cents: 1000 });
+    await upsertScrollMetric(w.db, a.accountId, post.id, { revenue_cents: 7000, spend_cents: 1200 });
+    const r = w.db.sqlite.prepare("SELECT COUNT(*) AS n, SUM(revenue_cents) AS rev FROM metrics WHERE post_id = ?").get(post.id) as any;
+    expect([r.n, r.rev]).toEqual([1, 7000]);
+  });
+});

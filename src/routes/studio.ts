@@ -21,7 +21,7 @@ import { addComment, deleteComment, getComment, listComments, normalizeCommentBo
 import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
 import { deleteMediaKeys } from "../db/media";
-import { listMetrics, recordMetric } from "../db/metrics";
+import { listMetrics, recordMetric, upsertScrollMetric } from "../db/metrics";
 import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft } from "../db/posts";
 import { getScrollPush, recordScrollPush } from "../db/scroll";
 import { getApprovalPolicy, getSettings } from "../db/settings";
@@ -926,7 +926,7 @@ studioRoutes.post("/posts/:id/sync-scroll", requireRole("editor"), async (c) => 
   } catch {
     return c.json({ error: "could not reach Scroll" }, 502);
   }
-  await recordMetric(c.env.DB, accountId, id, {
+  await upsertScrollMetric(c.env.DB, accountId, id, {
     revenue_cents: Number(eco.revenue_cents) || 0,
     spend_cents: Number(eco.spend_cents) || 0,
     impressions: Number(eco.impressions) || 0,

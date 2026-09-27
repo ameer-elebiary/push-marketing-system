@@ -6,7 +6,21 @@ export function summarizeByPost(metrics) {
     arr.push(m);
     byPost.set(m.post_id, arr);
   }
-  return [...byPost.entries()].map(([post_id, ms]) => ({ post_id, ...summarize(ms) }));
+  return [...byPost.entries()].map(([post_id, ms]) => ({ post_id, ...summarize(ms), revenue_sources: revenueSources(ms) }));
+}
+/**
+ * Where a post's revenue came from, read off the row ids: "so:" rows are orders
+ * a store reported, "sc:" rows are Scroll's totals, anything else was entered by
+ * a person. Shown beside the figure, so no number is ever unexplained.
+ */
+export function revenueSources(ms): Array<"store" | "scroll" | "entered"> {
+  const out = new Set<"store" | "scroll" | "entered">();
+  for (const m of ms) {
+    if (!(Number(m.revenue_cents) > 0)) continue;
+    const id = String(m.id ?? "");
+    out.add(id.startsWith("so:") ? "store" : id.startsWith("sc:") ? "scroll" : "entered");
+  }
+  return [...out];
 }
 export function summarizeByGroup(metrics, keyOf) {
   const byKey = new Map();

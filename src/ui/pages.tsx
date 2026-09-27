@@ -2417,7 +2417,10 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           const cls=(i===0?'best':'')+(loss?' loss':'');
           return '<tr class="'+cls.trim()+'">'
             +'<td>'+esc(p.snippet)+(i===0?' <span class="pill pill-accent">best</span>':'')
-              +(loss?' <span class="pill pill-bad">lost money</span>':'')+'</td>'
+              +(loss?' <span class="pill pill-bad">lost money</span>':'')
+              // Where the revenue figure came from, so no number is unexplained.
+              +((p.revenue_sources||[]).length?'<div class="pm-meta" style="margin-top:3px">Revenue: '+(p.revenue_sources||[]).map(function(s){ return s==='store'?'from your store':s==='scroll'?'from Scroll':'entered by your team'; }).join(', ')+'</div>':'')
+            +'</td>'
             +'<td><span class="pill">'+esc(pmPlat(p.platform))+'</span></td>'
             +'<td class="num">'+money(p.spend_cents)+'</td>'
             +'<td class="num">'+money(p.revenue_cents)+'</td>'
