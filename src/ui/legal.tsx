@@ -56,7 +56,7 @@ var LegalDoc = ({
 }: LegalDocProps) => <Layout title={`${title} \u2014 ${PRODUCT_NAME}`} description={desc} wide chrome={<LegalNav />}>
   <div class="lg">
     <div class="pm-wrap">
-      <span class="pm-eyebrow">{eyebrow}</span>
+      {/* No eyebrow: the title says what the page is. The prop stays for callers. */}
       <h1 class="pm-title">{title}</h1>
       <DraftBanner />
       <p class="lg-meta">
@@ -166,7 +166,7 @@ export var ConsentBanner = () => <div id="pm-consent" class="pm-consent" role="r
 </div>;
 export var LegalIndex = () => <LegalDoc title="Legal" eyebrow="Legal & compliance" desc={`${PRODUCT_NAME} \u2014 terms, privacy and data-processing documents.`}>
   <p>
-    {`These documents govern your use of the ${PRODUCT_NAME}. They are provided here as`}
+    {`These documents govern your use of ${PRODUCT_NAME}. They are provided here as`}
     {" "}
     <b>drafts</b>
     {" for the operator to finalise with counsel before launch."}
@@ -192,7 +192,7 @@ export var LegalIndex = () => <LegalDoc title="Legal" eyebrow="Legal & complianc
     </a>
   </div>
 </LegalDoc>;
-export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc={`The terms governing your use of the ${PRODUCT_NAME}.`}>
+export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc={`The terms governing your use of ${PRODUCT_NAME}.`}>
   <p>
     {"These Terms of Service (the "}
     <b>Terms</b>
@@ -203,7 +203,7 @@ export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc
     <b>we</b>
     {", "}
     <b>us</b>
-    {`), the operator of the ${PRODUCT_NAME} (the `}
+    {`), the operator of ${PRODUCT_NAME} (the `}
     <b>Service</b>
     {"). By creating an account or using the Service you agree to these Terms. If you do not agree, do not use the Service."}
   </p>
@@ -314,7 +314,7 @@ export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc
     {"."}
   </p>
 </LegalDoc>;
-export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc={`What personal data the ${PRODUCT_NAME} collects, how it is used, and your rights.`}>
+export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc={`What personal data ${PRODUCT_NAME} collects, how it is used, and your rights.`}>
   <p>
     {"This Privacy Policy explains how "}
     <Ph t="[COMPANY LEGAL NAME]" />
@@ -322,7 +322,7 @@ export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc
     <b>we</b>
     {", "}
     <b>us</b>
-    {`) handles personal data in the ${PRODUCT_NAME} (the `}
+    {`) handles personal data in ${PRODUCT_NAME} (the `}
     <b>Service</b>
     {"). It is written to be accurate to what the Service actually does. Where we act as a processor of personal data on your behalf, our "}
     <a href="/dpa">Data Processing Addendum</a>
@@ -484,7 +484,7 @@ export var Dpa = () => <LegalDoc title="Data Processing Addendum" eyebrow="Legal
     <Ph t="[COMPANY LEGAL NAME]" />
     {" and a customer ("}
     <b>you</b>
-    {`) for the ${PRODUCT_NAME}, and applies where we process personal data on your behalf. It is a `}
+    {`) for ${PRODUCT_NAME}, and applies where we process personal data on your behalf. It is a `}
     <b>draft stub</b>
     {" to be completed with counsel before it is offered to customers."}
   </p>
