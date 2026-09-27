@@ -28,6 +28,8 @@ async function buildDigest(env: Env, accountId, accountName) {
   return {
     accountName,
     currency: await accountCurrency(env.DB, accountId),
+    // Revenue the store reported itself (sales webhook rows), not typed in.
+    storeRevenueCents: metrics.reduce((a, m) => a + (String(m.id ?? "").startsWith("so:") ? Number(m.revenue_cents) || 0 : 0), 0),
     revenueCents: roi.revenue_cents,
     spendCents: roi.spend_cents,
     profitCents: roi.profit_cents,
@@ -48,6 +50,7 @@ function digestEmail(d, appUrl, unsubUrl = null) {
     <table role="presentation" cellspacing="6" cellpadding="0" style="width:100%;margin:0 -6px"><tr>
       ${cell("Spend", money(d.spendCents))}${cell("Profit", money(d.profitCents), d.profitCents < 0 ? "#C8102E" : "#0B0D12")}${cell("Return", roi, "#0057B8")}
     </tr></table>
+    ${d.storeRevenueCents > 0 ? `<p style="margin:14px 0 0">${money(d.storeRevenueCents)} of it came from orders your store reported, matched to the posts that brought the buyers.</p>` : ""}
     <p style="margin:14px 0 0">Followers across your channels: <b style="color:#0B0D12">${d.totalFollowers.toLocaleString("en-US")}</b></p>
     ${top}
     ${emailButton(appUrl, "Open ROI")}`, {
