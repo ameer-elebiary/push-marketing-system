@@ -2235,7 +2235,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
     <Panel title="Revenue vs spend over time" sub={"Every day in the last 30, money in against money out. The solid line is revenue; the dotted line is spend. A widening gap is widening profit \u2014 and it is drawn only from what you recorded."}><div id="trendBox" class="pm-spark"><Skeleton rows={2} /></div></Panel>
     <Panel title="Per-post performance" sub={"Which posts actually made money. Sorted by revenue \u2014 the best is marked, and anything that lost money is called out."}>
       <div class="pm-scroll">
-        <table class="pm-tbl">
+        <table class="pm-tbl cards">
           <thead>
             <tr>
               <th>Post</th>
@@ -2253,7 +2253,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
     </Panel>
     <Panel title="By platform" sub="Which channels return the most, in money.">
       <div class="pm-scroll">
-        <table class="pm-tbl">
+        <table class="pm-tbl cards">
           <thead>
             <tr>
               <th>Platform</th>
@@ -2269,7 +2269,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
     </Panel>
     <Panel title="By campaign" sub="How each campaign is doing against what you recorded for its posts — spend, revenue, and ROI. Campaigns with no recorded posts yet sit at the bottom.">
       <div class="pm-scroll">
-        <table class="pm-tbl">
+        <table class="pm-tbl cards">
           <thead>
             <tr>
               <th>Campaign</th>
@@ -5362,7 +5362,7 @@ export var Audit = () => <Layout title={`Audit trail \u2014 ${PRODUCT_NAME}`} ch
       </div>
     </div>
     <div class="pm-scroll">
-      <table class="pm-tbl atbl">
+      <table class="pm-tbl atbl cards">
         <thead>
           <tr>
             <th>When</th>

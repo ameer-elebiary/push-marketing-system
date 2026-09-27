@@ -266,6 +266,19 @@ background:var(--hover-bg);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--h
 .pm-steps[data-at="3"] svg:nth-child(3){fill:var(--accent);stroke:var(--accent)}
 .pm-steps[data-at="4"] svg:nth-child(4){fill:var(--ink);stroke:var(--ink)}`;
 var CSS_DATA = `.pm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* On phones a wide table becomes a stack of small cards: the first cell is the
+   row's title, every other cell a label and its value (labels come from the
+   header, see pmCardLabels). */
+@media (max-width:640px){
+table.pm-tbl.cards thead{display:none}
+table.pm-tbl.cards,table.pm-tbl.cards tbody,table.pm-tbl.cards tr{display:block;width:100%}
+table.pm-tbl.cards tr{padding:12px 2px;border-bottom:1px solid var(--hairline-2)}
+table.pm-tbl.cards td{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:3px 0;border:0;text-align:right}
+table.pm-tbl.cards td::before{content:attr(data-label);color:var(--ink-3);font-weight:600;font-size:12.5px;text-align:left;flex:none}
+table.pm-tbl.cards td:first-child{display:block;text-align:left;padding-bottom:6px}
+table.pm-tbl.cards td:first-child::before,table.pm-tbl.cards td[colspan]::before{content:none}
+table.pm-tbl.cards td:empty{display:none}
+}
 table.pm-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 table.pm-tbl th{text-align:left;padding:8px 10px;color:var(--ink-3);
 font-size:12.5px;font-weight:600;
@@ -772,6 +785,19 @@ function pmTieLabels(root){
   });
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ pmTieLabels(); }); else pmTieLabels();
+// Give each cell of a card-style table the label of its column, now and after
+// every re-render (the tables are filled by fetches).
+function pmCardLabels(t){
+  var hs=[].map.call(t.querySelectorAll('thead th'),function(h){ return h.textContent.trim(); });
+  t.querySelectorAll('tbody tr').forEach(function(tr){ [].forEach.call(tr.children,function(td,i){ if(hs[i]&&!td.hasAttribute('data-label')) td.setAttribute('data-label',hs[i]); }); });
+}
+function pmCardTables(){
+  if(typeof document.querySelectorAll!=='function'||typeof MutationObserver==='undefined') return;
+  document.querySelectorAll('table.pm-tbl.cards').forEach(function(t){
+    pmCardLabels(t); new MutationObserver(function(){ pmCardLabels(t); }).observe(t,{childList:true,subtree:true});
+  });
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',pmCardTables); else pmCardTables();
 function pmSampleBar(a){
   if(!a||!a.sample) return;
   var main=document.getElementById('main'); if(!main||document.getElementById('pmSample')) return;
