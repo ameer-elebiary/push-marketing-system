@@ -11,12 +11,12 @@ import { APP_ORIGIN, PRODUCT_NAME } from "../brand/identity";
  */
 export var PageAccount = createContext<string | null>(null);
 
-type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any };
+type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any; canonical?: string; jsonLd?: object };
 
 // src/ui/layout.tsx
 // Versioned: /og.png is cached as immutable, so a new image needs a new URL.
 var OG_IMAGE = `${APP_ORIGIN}/og.png?v=2`;
-export var Layout = ({ title, description, wide, chrome, children }: LayoutProps) => {
+export var Layout = ({ title, description, wide, chrome, children, canonical, jsonLd }: LayoutProps) => {
   const accountId = useContext(PageAccount);
   return (<>
   {/* Without a doctype every page rendered in quirks mode. */}
@@ -35,6 +35,9 @@ export var Layout = ({ title, description, wide, chrome, children }: LayoutProps
       <meta name="theme-color" content="#F4F5F7" />
       <link rel="preload" href="/fonts/onest.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
       <title>{title}</title>
+      {canonical ? <link rel="canonical" href={APP_ORIGIN + canonical} /> : null}
+      {/* Structured data for search engines. "<" is escaped so the JSON cannot close the script. */}
+      {jsonLd ? raw(`<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>`) : null}
       {description && <>
         <meta name="description" content={description} />
         <meta property="og:title" content={title} />

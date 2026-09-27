@@ -5,6 +5,7 @@ import { CONTENT_LANGUAGES } from "../brain/assembler";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
+import { PLANS } from "../billing/plans";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { IMPLEMENTED_PLATFORMS } from "../publish/connector";
 
@@ -60,7 +61,18 @@ var LEDGER = [
   { body: "POV: the cafe that lets you stay all day.", ch: "Mastodon", at: 3, w: 0, v: "–" }
 ];
 
-export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE}`} description={`${PRODUCT_NAME} writes your posts, gets them approved and published, and shows what each one earned — revenue, not reach.`} wide chrome={<MarketingNav />}>
+// What search engines read about the product: the plans are the real ones.
+var LANDING_LD = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: PRODUCT_NAME,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  description: "Writes your posts, gets them approved and published, and shows what each one earned.",
+  offers: Object.values(PLANS).map((p: any) => ({ "@type": "Offer", name: p.name, price: String(parseInt(String(p.priceLabel).replace(/[^0-9]/g, ""), 10) || 0), priceCurrency: "USD" })),
+  publisher: { "@type": "Organization", name: "PUSH Holding" }
+};
+export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE}`} description={`${PRODUCT_NAME} writes your posts, gets them approved and published, and shows what each one earned — revenue, not reach.`} wide chrome={<MarketingNav />} canonical="/" jsonLd={LANDING_LD}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         /* Direction D: the mark opens, the ledger proves, the steps explain, the desk shows. */
@@ -386,7 +398,7 @@ export var NotFound = () => <Layout title={`Page not found \u2014 ${PRODUCT_NAME
   </section>
   <Footer />
 </Layout>;
-export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} description="Simple plans for solo brands to full agencies. Start free." wide chrome={<MarketingNav home="/" />}>
+export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} description="Start free. Plans for one brand up to a whole agency, priced in US dollars." wide chrome={<MarketingNav home="/" />} canonical="/pricing">
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         .lp-price-hero{text-align:center}

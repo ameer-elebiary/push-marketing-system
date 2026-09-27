@@ -162,8 +162,10 @@ app.get("/api/plans", (c) => c.json({ plans: Object.values(PLANS) }));
 // Public: the composer needs these to show a live counter, and they are the
 // platforms' own published limits, not anything about this account.
 app.get("/api/platform-limits", (c) => c.json({ limits: limitsForClient() }));
+// The configured origin, not the requested one: a workers.dev hostname must not
+// get the site indexed twice.
 app.get("/robots.txt", (c) => {
-  const origin = new URL(c.req.url).origin;
+  const origin = c.env.APP_ORIGIN || new URL(c.req.url).origin;
   return c.text(
     [
       "User-agent: *",
@@ -194,7 +196,7 @@ app.get("/robots.txt", (c) => {
   );
 });
 app.get("/sitemap.xml", (c) => {
-  const origin = new URL(c.req.url).origin;
+  const origin = c.env.APP_ORIGIN || new URL(c.req.url).origin;
   const paths = ["/", "/pricing", "/legal", "/terms", "/privacy", "/dpa"];
   const urls = paths.map((p) => `  <url><loc>${origin}${p}</loc></url>`).join("\n");
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
