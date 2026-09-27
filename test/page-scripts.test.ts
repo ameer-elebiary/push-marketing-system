@@ -42,7 +42,8 @@ const RENDERS: Record<string, () => unknown> = {
 };
 
 function inlineScripts(html: string) {
-  return [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  // Data blocks (JSON-LD) are not code: they are checked as JSON instead, below.
+  return [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 }
 
 describe("every page's inline scripts parse", () => {
@@ -63,4 +64,15 @@ describe("every page's inline scripts parse", () => {
       });
     });
   }
+});
+
+describe("structured data", () => {
+  it("the landing's JSON-LD is valid JSON with the real plans", async () => {
+    const html = String(await pages.Landing({}));
+    const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    expect(m).toBeTruthy();
+    const d = JSON.parse(m![1]);
+    expect(d["@type"]).toBe("SoftwareApplication");
+    expect(d.offers.map((o: any) => o.price)).toEqual(["0", "29", "99"]);
+  });
 });
