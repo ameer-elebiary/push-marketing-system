@@ -3076,12 +3076,12 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <div class="pm-row" style="gap:8px;align-items:center">
           <input id="salesSecret" type="password" autocomplete="off" style="flex:1;min-width:220px;margin:0" />
           <button type="button" class="btn btn-sm" onclick="saveSalesSecret()">Save secret</button>
-          <button type="button" class="btn btn-sm btn-quiet" id="salesSecretOff" hidden onclick="removeSalesSecret()">Remove</button>
+          <button type="button" class="btn btn-sm btn-quiet" id="salesSecretOff" style="display:none" onclick="removeSalesSecret()">Remove</button>
         </div>
       </div>
       <div class="pm-row" style="gap:8px;margin-top:12px">
         <button type="button" class="btn btn-accent" id="salesMake" onclick="makeSalesHook(this)">Create webhook URL</button>
-        <button type="button" class="btn" id="salesOff" hidden onclick="salesHookOff()">Turn off</button>
+        <button type="button" class="btn" id="salesOff" style="display:none" onclick="salesHookOff()">Turn off</button>
       </div>
     </div>
   </Section>
@@ -3444,9 +3444,9 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           ? 'On'+(__salesSigned?', signed':', not signed yet')+'. Orders your store sends are matched to posts. The URL was shown when it was made; replace it to see a new one.'
           : 'Off.';
         document.getElementById('salesSign').hidden=!on;
-        document.getElementById('salesSecretOff').hidden=!__salesSigned;
+        document.getElementById('salesSecretOff').style.display=__salesSigned?'':'none';
         document.getElementById('salesMake').textContent=on?'Replace URL':'Create webhook URL';
-        document.getElementById('salesOff').hidden=!on;
+        document.getElementById('salesOff').style.display=on?'':'none';
       }
       async function loadSalesHook(){
         try{ const r=await fetch('/api/account/sales-webhook'); if(r.ok){ const j=await r.json(); __salesSigned=!!j.signed; paintSalesHook(j.enabled); } }catch(e){}

@@ -73,6 +73,8 @@ html{scrollbar-color:#C9CED6 transparent;scrollbar-width:thin}
 :root{--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
 }
 *,*::before,*::after{box-sizing:border-box}
+/* hidden always hides: component display rules (.btn is inline-flex) must not beat it. */
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
 @media (max-width:900px){html{scroll-padding-top:120px}}
 html:has(#pm-consent:not([hidden])){scroll-padding-bottom:96px}
