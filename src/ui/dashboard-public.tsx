@@ -1,5 +1,5 @@
 import { BRAND_CSS, brandPalette, brandVars } from "./brand-accent";
-import { DESIGN_CSS } from "./design";
+import { DESIGN_CSS, Mark, Wordmark } from "./design";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
 
 type PublicDashboardPageProps = { token?: any; branding?: any };
@@ -34,11 +34,11 @@ font-weight:700;margin:0;overflow-wrap:anywhere}
 .cd-cols>*{min-width:0}
 .cd-full{grid-column:1/-1}
 @media(max-width:780px){.cd-cols{grid-template-columns:1fr}}
-.cd-plat{text-transform:capitalize;font-weight:580;color:var(--ink)}
+.cd-plat{font-weight:580;color:var(--ink)}
 .cd-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
 padding:11px 0;border-top:1px solid var(--hairline-2)}
 .cd-row:first-child{border-top:0}
-.cd-row .n{text-transform:capitalize;font-weight:580;color:var(--ink)}
+.cd-row .n{font-weight:580;color:var(--ink)}
 .cd-row .v{font-family:var(--font-mono);font-variant-numeric:tabular-nums;color:var(--ink-2);
 font-size:13.5px;letter-spacing:0}
 .cd-chg{font-size:12px;font-weight:640;margin-left:9px;font-family:var(--font-mono);letter-spacing:0}
@@ -79,9 +79,12 @@ var DASH_JS = `
   var lastUpdated=null, lastSig=null;
   var CUR='USD';
   function money(cents){ if(cents==null||isNaN(cents)) return '\u2014';
-    try{ return new Intl.NumberFormat('en-US',{style:'currency',currency:CUR,currencyDisplay:'narrowSymbol',maximumFractionDigits:0}).format(cents/100); }
+    try{ return new Intl.NumberFormat('en-US',{style:'currency',currency:CUR,currencyDisplay:'narrowSymbol',minimumFractionDigits:0,maximumFractionDigits:0}).format(cents/100); }
     catch(e){ return (cents/100).toLocaleString('en-US',{maximumFractionDigits:0}); } }
-  function pct(v){ if(v==null||isNaN(v)) return '\u2014'; return (Math.round(v*10)/10)+'%'; }
+  function pct(v){ if(v==null||isNaN(v)) return '\u2014'; return Math.round(v).toLocaleString('en-US')+'%'; }
+  // Channel names, not slugs ("Tiktok" was the slug capitalised).
+  var PLAT={telegram:'Telegram',bluesky:'Bluesky',mastodon:'Mastodon',discord:'Discord',slack:'Slack',instagram:'Instagram',linkedin:'LinkedIn',facebook:'Facebook',tiktok:'TikTok',x:'X',threads:'Threads'};
+  function plat(p){ return Object.prototype.hasOwnProperty.call(PLAT,p)?PLAT[p]:String(p==null?'':p); }
   function roas(v){ if(v==null||isNaN(v)) return '\u2014'; return (Math.round(v*100)/100)+'\xD7'; }
   function num(v){ if(v==null||isNaN(v)) return '\u2014'; return Number(v).toLocaleString(); }
   function setText(id,t){ var el=document.getElementById(id); if(el) el.textContent=t; }
@@ -98,7 +101,8 @@ var DASH_JS = `
     setText('k_foll', num(d.followers.total));
     setText('k_clicks', num(d.roi.clicks));
     setText('k_inter', num((d.roi.likes||0)+(d.roi.comments||0)+(d.roi.shares||0)));
-    setText('k_eng', pct(d.roi.engagementRatePct));
+    // Engagement is a small rate: one decimal carries the signal.
+    setText('k_eng', d.roi.engagementRatePct==null?'\u2014':(Math.round(d.roi.engagementRatePct*10)/10)+'%');
 
     // by-platform table
     var pb=document.getElementById('platBody'); pb.textContent='';
@@ -106,7 +110,7 @@ var DASH_JS = `
     show('platEmpty', !plats.length);
     plats.forEach(function(p){
       var tr=document.createElement('tr');
-      tr.appendChild(el('td','cd-plat',p.platform));
+      tr.appendChild(el('td','cd-plat',plat(p.platform)));
       tr.appendChild(el('td','num',money(p.revenueCents)));
       tr.appendChild(el('td','num',pct(p.roiPct)));
       pb.appendChild(tr);
@@ -118,7 +122,7 @@ var DASH_JS = `
     show('follEmpty', !per.length);
     per.forEach(function(f){
       var row=el('div','cd-row');
-      var left=el('div',null); left.appendChild(el('span','n',f.platform)); row.appendChild(left);
+      var left=el('div',null); left.appendChild(el('span','n',plat(f.platform))); row.appendChild(left);
       var right=el('div',null);
       right.appendChild(el('span','v',num(f.followers)));
       if(f.change==null){ right.appendChild(el('span','cd-chg flat','\u2014')); }
@@ -136,7 +140,7 @@ var DASH_JS = `
     posts.forEach(function(p){
       var box=el('div','cd-post');
       var meta=el('div','m');
-      meta.appendChild(el('span','pl',p.platform));
+      meta.appendChild(el('span','pl',plat(p.platform)));
       meta.appendChild(el('span','rev',money(p.revenueCents)));
       box.appendChild(meta);
       box.appendChild(el('div','sn',p.snippet||'\u2014'));
@@ -187,7 +191,7 @@ export var PublicDashboardPage = ({ token, branding }: PublicDashboardPageProps)
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <meta name="color-scheme" content="light dark" />
+      <meta name="color-scheme" content="light" />
       <meta name="robots" content="noindex, nofollow" />
       <title>
         {"Live dashboard \u2014 "}
@@ -201,8 +205,10 @@ export var PublicDashboardPage = ({ token, branding }: PublicDashboardPageProps)
       <div class="pm-wrap">
         <header class="cd-top">
           <div class="cd-id">
-            {logoUrl ? <img class="cd-logo" src={logoUrl} alt={brandName} /> : <span class="cd-mark" aria-hidden="true">{initial}</span>}
-            <span class="cd-name">{brandName}</span>
+            {/* Not white-labelled: the product's own mark and name, not a letter in a box. */}
+            {logoUrl ? <><img class="cd-logo" src={logoUrl} alt={brandName} /><span class="cd-name">{brandName}</span></>
+              : whiteLabeled ? <><span class="cd-mark" aria-hidden="true">{initial}</span><span class="cd-name">{brandName}</span></>
+              : <span class="cd-brand" style="display:inline-flex;align-items:center;gap:8px;color:var(--accent)"><Mark /><Wordmark /></span>}
           </div>
           <div class="cd-live" id="live">
             <span class="cd-dot" aria-hidden="true" />
@@ -210,11 +216,8 @@ export var PublicDashboardPage = ({ token, branding }: PublicDashboardPageProps)
           </div>
         </header>
         <div class="cd-hero">
-          <span class="pm-eyebrow">
-            {"Live dashboard"}
-            {whiteLabeled ? "" : ` \u2014 powered by ${PRODUCT_NAME}`}
-          </span>
           <h1 id="brandName">{"Loading\u2026"}</h1>
+          <p class="pm-sub" style="margin-top:8px">{whiteLabeled ? "Live results, updated as they come in." : `Live results, updated as they come in. Reported by ${PRODUCT_NAME}.`}</p>
         </div>
         <div class="pm-stack">
           <section class="pm-panel">
