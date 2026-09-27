@@ -161,3 +161,82 @@ describe("sale notifications", () => {
     expect(rows[0].title).toBe("2 sales, $50 today, from your Telegram post");
   });
 });
+
+describe("review fixes", () => {
+  async function world() {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "telegram", "g", ["Buy https://shop.example"]);
+    const post = w.db.sqlite.prepare("SELECT id FROM posts WHERE account_id = ?").get(a.accountId) as any;
+    w.db.sqlite.prepare("INSERT INTO tracked_links (code, account_id, post_id, url, clicks, created_at) VALUES (?,?,?,?,0,?)")
+      .run(CODE, a.accountId, post.id, "https://shop.example", Date.now());
+    const path = new URL((await a.b.req("POST", "/api/account/sales-webhook")).json.url).pathname;
+    return { w, a, post, path };
+  }
+  const raw = (w: any, path: string, body: string, headers: Record<string, string> = {}) =>
+    w.app.request(`https://app.test${path}`, { method: "POST", headers, body }, w.env);
+
+  it("two copies of one order arriving together keep the newer amount", async () => {
+    const { recordSale } = await import("../src/measure/sales");
+    const { w, a, post } = await world();
+    const sale = (amountCents: number, modifiedAt: number) => ({ source: "gen", orderId: "r1", amountCents, modifiedAt });
+    await Promise.all([recordSale(w.db, a.accountId, post.id, sale(1000, 1), 50), recordSale(w.db, a.accountId, post.id, sale(700, 2), 50)]);
+    await Promise.all([recordSale(w.db, a.accountId, post.id, sale(1000, 1), 60), recordSale(w.db, a.accountId, post.id, sale(700, 2), 60)]);
+    const rows = w.db.sqlite.prepare("SELECT revenue_cents, recorded_at FROM metrics WHERE post_id = ?").all(post.id) as any[];
+    expect(rows).toEqual([{ revenue_cents: 700, recorded_at: 50 }]);
+  });
+
+  it("a sale stays on the day it was first seen when the store edits it later", async () => {
+    const { recordSale } = await import("../src/measure/sales");
+    const { w, a, post } = await world();
+    expect(await recordSale(w.db, a.accountId, post.id, { source: "gen", orderId: "d1", amountCents: 900, modifiedAt: 10 }, 1000)).toBe("recorded");
+    expect(await recordSale(w.db, a.accountId, post.id, { source: "gen", orderId: "d1", amountCents: 0, modifiedAt: 99_999 }, 99_999)).toBe("updated");
+    expect(w.db.sqlite.prepare("SELECT revenue_cents, recorded_at FROM metrics WHERE post_id = ?").get(post.id)).toEqual({ revenue_cents: 0, recorded_at: 1000 });
+  });
+
+  it("skips Shopify test orders", async () => {
+    const { w, path } = await world();
+    const r = await w.browser().req("POST", path, { id: 5, total_price: "10.00", currency: "USD", financial_status: "paid", test: true, landing_site: `/?utm_content=${CODE}` });
+    expect(r.status).toBe(202);
+    expect((w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM metrics").get() as any).n).toBe(0);
+  });
+
+  it("answers the WooCommerce ping, and counts a signed WooCommerce order", async () => {
+    const { w, a, path } = await world();
+    const secret = "woo-secret-" + "s".repeat(24);
+    expect((await a.b.req("PUT", "/api/account/sales-webhook/secret", { secret })).status).toBe(200);
+    const ping = await raw(w, path, "webhook_id=12", { "content-type": "application/x-www-form-urlencoded" });
+    expect([ping.status, (await ping.json()).ping]).toEqual([200, true]);
+    const body = JSON.stringify({ id: 88, total: "19.00", currency: "USD", status: "processing", meta_data: [{ key: "_wc_order_attribution_utm_content", value: CODE }] });
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))));
+    const headers = { "content-type": "application/json", "x-wc-webhook-source": "https://shop.example/" };
+    expect((await raw(w, path, body, headers)).status).toBe(401);
+    const ok = await raw(w, path, body, { ...headers, "x-wc-webhook-signature": sig });
+    expect([ok.status, (await ok.json()).result]).toEqual([200, "recorded"]);
+  });
+
+  it("a rate-limit store outage lets the order through", async () => {
+    const { w, path } = await world();
+    w.env.RL = { async get() { throw new Error("kv down"); }, async put() { throw new Error("kv down"); }, async delete() {} };
+    const r = await w.browser().req("POST", path, { order_id: "k1", amount: 5, code: CODE });
+    expect([r.status, r.json.result]).toEqual([200, "recorded"]);
+  });
+
+  it("Scroll results in another currency are refused, not mixed in", async () => {
+    const { encryptSecret } = await import("../src/crypto/secrets");
+    const { upsertConnection } = await import("../src/db/connections");
+    const { recordScrollPush } = await import("../src/db/scroll");
+    const { w, a, post } = await world();
+    const creds = { ingestUrl: "https://scroll.workers.dev/api/ingest", ingestKey: "k" };
+    await upsertConnection(w.db, a.accountId, "scroll", await encryptSecret(JSON.stringify(creds), w.env.CREDENTIALS_KEY));
+    await recordScrollPush(w.db, a.accountId, post.id, "s1");
+    w.env.SCROLL = { fetch: async () => Response.json({ revenue_cents: 5000, spend_cents: 0, impressions: 1, taps: 1 }) };
+    const r = await a.b.req("POST", `/api/studio/posts/${post.id}/sync-scroll`);
+    expect(r.status).toBe(409);
+    expect(r.json.error).toContain("EGP");
+    w.db.sqlite.prepare("UPDATE settings SET currency = 'EGP' WHERE account_id = ?").run(a.accountId);
+    expect((await a.b.req("POST", `/api/studio/posts/${post.id}/sync-scroll`)).status).toBe(200);
+  });
+});

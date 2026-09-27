@@ -1,3 +1,4 @@
+import { isCurrency } from "../measure/currency";
 // src/approval/budget.ts
 export var MAX_BUDGET_CENTS = 1e12;
 export function normalizeCents(v) {
@@ -19,7 +20,8 @@ export function evaluateBudgetChange(input) {
   if (threshold <= 0) return { effect: "apply", amount, from };
   return { effect: amount > threshold ? "review" : "apply", amount, from };
 }
-export function formatCents(cents) {
+// Budgets always show both decimals, in the account's reporting currency.
+export function formatCents(cents, currency = "USD") {
   const n = normalizeCents(cents);
-  return "$" + (n / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: isCurrency(currency) ? currency : "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n / 100);
 }

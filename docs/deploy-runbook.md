@@ -26,12 +26,15 @@ Do not skip a **STOP** line. Run everything from the repo root.
 | 0013 | `settings.sales_token_hash` + unique index (sales webhook) | Yes for old code. New code needs it. |
 | 0014 | `settings.currency` (default USD) | Yes for old code. New code needs it. |
 | 0015 | `settings.sales_signing_secret_enc` (encrypted store signing secret) | Yes for old code. New code needs it. |
+| 0016 | `metrics.source_updated_at` (the store's version of a sale) | Yes for old code. New code needs it. |
 
 "Additive" assumes the old bundle never does `INSERT INTO t VALUES (...)`
 without a column list. We cannot read the old bundle to prove that.
 
-The new code reads the columns from 0002-0015. So all of them must be applied
-before the new code goes live, and 0010 must go live together with the new code.
+The new code reads the columns from 0002-0016. So all of them must be applied
+before the new code goes live. **Never deploy first**: code that runs before its
+migrations fails on every page that reads a missing column. Always migrations,
+then deploy, and 0010 must go live together with the new code.
 The plan: apply everything, then deploy in the same minute.
 
 All of this was rehearsed on throwaway local databases (wrangler 3.114.17):
@@ -111,7 +114,7 @@ npx wrangler d1 execute pms-dev --remote --command "SELECT id, name, applied_at 
 Then check which new columns already exist. This prints 0 or 1 per migration:
 
 ```sh
-npx wrangler d1 execute pms-dev --remote --command "SELECT (SELECT instr(sql,'image_alt')>0 FROM sqlite_master WHERE name='posts') AS m0002, (SELECT instr(sql,'utm_enabled')>0 FROM sqlite_master WHERE name='settings') AS m0003, (SELECT instr(sql,'weekly_digest')>0 FROM sqlite_master WHERE name='notify_prefs') AS m0004, (SELECT instr(sql,'calendar_token')>0 FROM sqlite_master WHERE name='settings') AS m0005, (SELECT instr(sql,'video_key')>0 FROM sqlite_master WHERE name='posts') AS m0006, (SELECT COUNT(*) FROM sqlite_master WHERE name='tracked_links') AS m0007, (SELECT instr(sql,'language')>0 FROM sqlite_master WHERE name='brands') AS m0008, (SELECT instr(sql,'external_id')>0 FROM sqlite_master WHERE name='posts') AS m0009, (SELECT COUNT(*) FROM sqlite_master WHERE name='memberships') AS m0010, (SELECT instr(sql,'is_sample')>0 FROM sqlite_master WHERE name='accounts') AS m0011, (SELECT instr(sql,'sample_user_id')>0 FROM sqlite_master WHERE name='accounts') AS m0012, (SELECT instr(sql,'sales_token_hash')>0 FROM sqlite_master WHERE name='settings') AS m0013, (SELECT instr(sql,'currency')>0 FROM sqlite_master WHERE name='settings') AS m0014, (SELECT instr(sql,'sales_signing_secret_enc')>0 FROM sqlite_master WHERE name='settings') AS m0015"
+npx wrangler d1 execute pms-dev --remote --command "SELECT (SELECT instr(sql,'image_alt')>0 FROM sqlite_master WHERE name='posts') AS m0002, (SELECT instr(sql,'utm_enabled')>0 FROM sqlite_master WHERE name='settings') AS m0003, (SELECT instr(sql,'weekly_digest')>0 FROM sqlite_master WHERE name='notify_prefs') AS m0004, (SELECT instr(sql,'calendar_token')>0 FROM sqlite_master WHERE name='settings') AS m0005, (SELECT instr(sql,'video_key')>0 FROM sqlite_master WHERE name='posts') AS m0006, (SELECT COUNT(*) FROM sqlite_master WHERE name='tracked_links') AS m0007, (SELECT instr(sql,'language')>0 FROM sqlite_master WHERE name='brands') AS m0008, (SELECT instr(sql,'external_id')>0 FROM sqlite_master WHERE name='posts') AS m0009, (SELECT COUNT(*) FROM sqlite_master WHERE name='memberships') AS m0010, (SELECT instr(sql,'is_sample')>0 FROM sqlite_master WHERE name='accounts') AS m0011, (SELECT instr(sql,'sample_user_id')>0 FROM sqlite_master WHERE name='accounts') AS m0012, (SELECT instr(sql,'sales_token_hash')>0 FROM sqlite_master WHERE name='settings') AS m0013, (SELECT instr(sql,'currency')>0 FROM sqlite_master WHERE name='settings') AS m0014, (SELECT instr(sql,'sales_signing_secret_enc')>0 FROM sqlite_master WHERE name='settings') AS m0015, (SELECT instr(sql,'source_updated_at')>0 FROM sqlite_master WHERE name='metrics') AS m0016"
 ```
 
 What you should see, and what to do:
@@ -121,7 +124,7 @@ What you should see, and what to do:
 | Old names in `d1_migrations`, none of ours. All probe values 0. | Expected. Go on. |
 | `0001_init.sql` already in `d1_migrations`. All probe values 0. | Skip step 7. |
 | Any probe value is 1 | **STOP.** Some migrations ran outside the tracker. Do not guess. |
-| Any of `0002_*`..`0015_*` already in `d1_migrations` | **STOP.** Unknown history. |
+| Any of `0002_*`..`0016_*` already in `d1_migrations` | **STOP.** Unknown history. |
 
 If you skip step 7 when it is needed, the apply fails like this (rehearsed):
 `Migration 0001_init.sql failed ... table accounts already exists at offset 13: SQLITE_ERROR`,
@@ -132,7 +135,7 @@ and 0002 onward never run.
 Do the README section "Migration 0010 (memberships) — before applying" now:
 the copy-of-production rehearsal (`pms-rehearsal`) and the four read-only
 preflight queries. STOP unless every answer is as the README says. The only
-difference: in this deploy 0002-0015 are all pending, not only 0010.
+difference: in this deploy 0002-0016 are all pending, not only 0010.
 
 ## 7. Mark 0001 as applied **[OWNER go-ahead]**
 
@@ -146,7 +149,7 @@ Verify:
 
 ```sh
 npx wrangler d1 execute pms-dev --remote --command "SELECT id, name, applied_at FROM d1_migrations WHERE name = '0001_init.sql'"
-npx wrangler d1 migrations list pms-dev --remote   # must list exactly 0002..0015 (14 files)
+npx wrangler d1 migrations list pms-dev --remote   # must list exactly 0002..0016 (15 files)
 ```
 
 STOP if the list shows 0001 or is not exactly those 11.
@@ -272,7 +275,7 @@ npx wrangler deployments list                   # find the version before this d
 npx wrangler rollback <that-version-id> --message "roll back first deploy"
 ```
 
-Leave 0002-0009 and 0011-0015 in place. They only add columns and tables, and
+Leave 0002-0009 and 0011-0016 in place. They only add columns and tables, and
 the old code ignores them. Pending invites to new emails must be re-sent.
 Check the cron triggers in the dashboard afterwards; they may not roll back
 with the code.

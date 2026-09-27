@@ -12,6 +12,7 @@ import { listMetrics } from "../db/metrics";
 import { getPost, listPosts } from "../db/posts";
 import { getApprovalPolicy, getBudgetThreshold } from "../db/settings";
 import { campaignRoi } from "../measure/campaign";
+import { accountCurrency } from "../measure/currency";
 import { notifyBudgetApprovalNeeded, notifyBudgetDecision, notifyBudgetSubmitted } from "../notify/budget";
 
 // src/routes/campaigns.ts
@@ -130,11 +131,12 @@ campaignRoutes.patch("/:id", requireRole("editor"), async (c) => {
     await auditBudgetSubmitted(c.env.DB, accountId, userId, existing, verdict.from, verdict.amount, threshold);
     await notifyBudgetSubmitted(c.env, accountId, userId, existing, verdict.amount, verdict.from);
   } else if (verdict?.effect === "apply" && verdict.amount !== verdict.from && !alreadyPendingSame) {
+    const cur = await accountCurrency(c.env.DB, accountId);
     await auditAsUser(c.env.DB, accountId, userId, {
       action: "campaign.budget_changed",
       entity_type: "campaign",
       entity_id: id,
-      summary: `Budget ${formatCents(verdict.from)} \u2192 ${formatCents(verdict.amount)} on "${existing.name}"`,
+      summary: `Budget ${formatCents(verdict.from, cur)} \u2192 ${formatCents(verdict.amount, cur)} on "${existing.name}"`,
       meta: { from: verdict.from, to: verdict.amount, threshold, approval_required: false }
     });
   }
@@ -142,11 +144,12 @@ campaignRoutes.patch("/:id", requireRole("editor"), async (c) => {
   return c.json({ ok: true, budget_pending: !!parked, ...fresh ? { budget: budgetShape(fresh) } : {} });
 });
 async function auditBudgetSubmitted(db, accountId, userId, campaign, from, to, threshold) {
+  const cur = await accountCurrency(db, accountId);
   await auditAsUser(db, accountId, userId, {
     action: "campaign.budget_submitted",
     entity_type: "campaign",
     entity_id: campaign.id,
-    summary: `Requested a budget of ${formatCents(to)} on "${campaign.name}" (was ${formatCents(from)})`,
+    summary: `Requested a budget of ${formatCents(to, cur)} on "${campaign.name}" (was ${formatCents(from, cur)})`,
     // FROM AND TO, ALWAYS. "approved a budget change" without the numbers is not an
     // audit trail anybody can act on.
     meta: { from, to, threshold }
@@ -190,11 +193,12 @@ async function decideOnBudget(env: Env, accountId, userId, campaign, decision, n
     if (!ok) return { outcome: "stale" };
     await clearEntityApprovals(env.DB, accountId, CAMPAIGN_BUDGET, campaign.id);
     await recordEntityApproval(env.DB, accountId, CAMPAIGN_BUDGET, campaign.id, userId, "rejected", note ?? null);
+    const cur = await accountCurrency(env.DB, accountId);
     await auditAsUser(env.DB, accountId, userId, {
       action: "campaign.budget_rejected",
       entity_type: "campaign",
       entity_id: campaign.id,
-      summary: `Rejected a budget of ${formatCents(pending)} on "${campaign.name}" \u2014 it stays at ${formatCents(campaign.budget_cents)}`,
+      summary: `Rejected a budget of ${formatCents(pending, cur)} on "${campaign.name}" \u2014 it stays at ${formatCents(campaign.budget_cents, cur)}`,
       meta: { from: campaign.budget_cents, to: campaign.budget_cents, requested: pending, ...note ? { note } : {} }
     });
     await notifyBudgetDecision(env, accountId, userId, campaign, "rejected", pending, campaign.budget_cents, note);
@@ -222,11 +226,12 @@ async function decideOnBudget(env: Env, accountId, userId, campaign, decision, n
       need: settled.need,
       remaining: settled.remaining
     };
+    const cur = await accountCurrency(env.DB, accountId);
     await auditAsUser(env.DB, accountId, userId, {
       action: "campaign.budget_approval_cast",
       entity_type: "campaign",
       entity_id: campaign.id,
-      summary: `Approved a budget of ${formatCents(pending)} on "${campaign.name}" (${progress.have} of ${progress.need}) \u2014 still needs sign-off`,
+      summary: `Approved a budget of ${formatCents(pending, cur)} on "${campaign.name}" (${progress.have} of ${progress.need}) \u2014 still needs sign-off`,
       meta: {
         from: campaign.budget_cents,
         to: pending,
@@ -258,11 +263,12 @@ async function decideOnBudget(env: Env, accountId, userId, campaign, decision, n
   };
 }
 async function auditBudgetApproved(env: Env, accountId, userId, campaign, amount, have, need, note, raced) {
+  const cur = await accountCurrency(env.DB, accountId);
   await auditAsUser(env.DB, accountId, userId, {
     action: "campaign.budget_approved",
     entity_type: "campaign",
     entity_id: campaign.id,
-    summary: `Approved a budget of ${formatCents(amount)} on "${campaign.name}" (was ${formatCents(campaign.budget_cents)})`,
+    summary: `Approved a budget of ${formatCents(amount, cur)} on "${campaign.name}" (was ${formatCents(campaign.budget_cents, cur)})`,
     // HOW MANY SIGNATURES THIS RESTED ON is the question a compliance reader asks first
     // about a money decision, and one the status alone cannot answer.
     meta: {

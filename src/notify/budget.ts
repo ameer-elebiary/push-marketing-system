@@ -3,6 +3,7 @@ import { formatCents } from "../approval/budget";
 import { atLeast } from "../auth/roles";
 import { listMembers } from "../db/accounts";
 import { notify } from "../db/notifications";
+import { accountCurrency } from "../measure/currency";
 
 // src/notify/budget.ts
 var NAME_CHARS = 80;
@@ -14,6 +15,7 @@ function shortName(name) {
 }
 export async function notifyBudgetSubmitted(env: Env, accountId, actorUserId, campaign, amountCents, fromCents) {
   try {
+    const cur = await accountCurrency(env.DB, accountId);
     const members = await listMembers(env.DB, accountId);
     const reviewers = members.filter((m) => m.id !== actorUserId && atLeast(m.role, "approver"));
     for (const m of reviewers) {
@@ -23,8 +25,8 @@ export async function notifyBudgetSubmitted(env: Env, accountId, actorUserId, ca
         kind: "campaign.budget_submitted",
         entity_type: "campaign",
         entity_id: campaign.id,
-        title: `A ${formatCents(amountCents)} budget on "${shortName(campaign.name)}" is waiting for your review`,
-        body: `Currently ${formatCents(fromCents)}. It will not take effect until it is approved.`
+        title: `A ${formatCents(amountCents, cur)} budget on "${shortName(campaign.name)}" is waiting for your review`,
+        body: `Currently ${formatCents(fromCents, cur)}. It will not take effect until it is approved.`
       });
     }
   } catch {
@@ -32,6 +34,7 @@ export async function notifyBudgetSubmitted(env: Env, accountId, actorUserId, ca
 }
 export async function notifyBudgetApprovalNeeded(env: Env, accountId, actorUserId, campaign, amountCents, progress, alreadyCastUserIds = []) {
   try {
+    const cur = await accountCurrency(env.DB, accountId);
     const cast = new Set(alreadyCastUserIds.filter((id) => !!id));
     cast.add(actorUserId);
     const members = await listMembers(env.DB, accountId);
@@ -44,7 +47,7 @@ export async function notifyBudgetApprovalNeeded(env: Env, accountId, actorUserI
         kind: "campaign.budget_approval_needed",
         entity_type: "campaign",
         entity_id: campaign.id,
-        title: `A ${formatCents(amountCents)} budget on "${shortName(campaign.name)}" has ${progress.have} of ${progress.need} approvals \u2014 it needs yours`,
+        title: `A ${formatCents(amountCents, cur)} budget on "${shortName(campaign.name)}" has ${progress.have} of ${progress.need} approvals \u2014 it needs yours`,
         body: "It will not take effect until it is fully approved."
       });
     }
@@ -53,6 +56,7 @@ export async function notifyBudgetApprovalNeeded(env: Env, accountId, actorUserI
 }
 export async function notifyBudgetDecision(env: Env, accountId, actorUserId, campaign, decision, amountCents, liveCents, note) {
   try {
+    const cur = await accountCurrency(env.DB, accountId);
     const recipient = campaign.budget_submitted_by ?? null;
     if (!recipient || recipient === actorUserId) return;
     const rejected = decision === "rejected";
@@ -62,8 +66,8 @@ export async function notifyBudgetDecision(env: Env, accountId, actorUserId, cam
       kind: rejected ? "campaign.budget_rejected" : "campaign.budget_approved",
       entity_type: "campaign",
       entity_id: campaign.id,
-      title: `The ${formatCents(amountCents)} budget on "${shortName(campaign.name)}" was ${decision}`,
-      body: note ?? (rejected ? `The budget stays at ${formatCents(liveCents)}.` : `The budget is now ${formatCents(liveCents)}.`)
+      title: `The ${formatCents(amountCents, cur)} budget on "${shortName(campaign.name)}" was ${decision}`,
+      body: note ?? (rejected ? `The budget stays at ${formatCents(liveCents, cur)}.` : `The budget is now ${formatCents(liveCents, cur)}.`)
     });
   } catch {
   }

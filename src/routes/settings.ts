@@ -1,5 +1,5 @@
 import { planLimits } from "../billing/enforce";
-import { CURRENCIES, isCurrency } from "../measure/currency";
+import { CURRENCIES, accountCurrency, isCurrency } from "../measure/currency";
 import type { AppEnv } from "../types";
 import { Hono } from "hono";
 import { MAX_BUDGET_CENTS, formatCents, isCentsInput } from "../approval/budget";
@@ -118,7 +118,7 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
       action: "settings.budget_approval_changed",
       entity_type: "account",
       entity_id: accountId,
-      summary: nowOn ? `Campaign budgets above ${formatCents(budget.value)} now need approval` : "Turned OFF budget approval for campaigns",
+      summary: nowOn ? `Campaign budgets above ${formatCents(budget.value, await accountCurrency(c.env.DB, accountId))} now need approval` : "Turned OFF budget approval for campaigns",
       meta: { from: before?.budget_approval_cents ?? null, to: budget.value, was_enabled: wasOn, is_enabled: nowOn }
     });
   }

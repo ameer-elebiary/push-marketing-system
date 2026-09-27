@@ -1,4 +1,5 @@
 import type { AppEnv, Env } from "../types";
+import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
 import { generatePosts, generateVariations } from "../ai/generate";
 import { altTextFromPrompt } from "../ai/alt-text";
@@ -894,7 +895,7 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), rateLimit({ lim
   form2.set("video", new Blob([video], { type: "video/mp4" }), "promo.mp4");
   form2.set("caption", post.body.slice(0, 200));
   form2.set("price", "0");
-  form2.set("currency", "EGP");
+  form2.set("currency", await accountCurrency(c.env.DB, accountId));
   const productUrl = conn.creds.productUrl ? String(conn.creds.productUrl) : "https://pushholding.com";
   form2.set("product_url", productUrl);
   form2.set("source", "push-marketing-system");
@@ -929,6 +930,10 @@ studioRoutes.post("/posts/:id/sync-scroll", requireRole("editor"), async (c) => 
   } catch {
     return c.json({ error: "could not reach Scroll" }, 502);
   }
+  // Results are summed with the store's and hand-entered ones, so they must be
+  // in the same currency. Scroll reports in EGP unless it says otherwise.
+  const scrollCur = String(eco.currency ?? "EGP").toUpperCase(), cur = await accountCurrency(c.env.DB, accountId);
+  if (scrollCur !== cur) return c.json({ error: `Scroll reports in ${scrollCur} and this workspace reports in ${cur}. Change the reporting currency in Settings to count Scroll results.` }, 409);
   await upsertScrollMetric(c.env.DB, accountId, id, {
     revenue_cents: Number(eco.revenue_cents) || 0,
     spend_cents: Number(eco.spend_cents) || 0,

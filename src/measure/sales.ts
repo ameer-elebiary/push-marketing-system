@@ -66,6 +66,8 @@ export function parseOrder(body: any, accountCurrency = "USD", headers: Record<s
   let source: string, orderId: unknown, cents: number | null, code: string | null, modifiedAt: number | null;
   if (body.total_price !== undefined || body.landing_site !== undefined || body.financial_status !== undefined) {
     source = "shopify:" + String(headers["x-shopify-shop-domain"] ?? "").slice(0, 100);
+    // A store's test order is not revenue.
+    if (body.test === true) return skip("test order");
     const fs = String(body.financial_status ?? "paid");
     if (["pending", "authorized", "expired"].includes(fs)) return skip("not paid yet");
     orderId = body.id;
@@ -108,18 +110,22 @@ export type SaleResult = "recorded" | "updated" | "unchanged" | "stale" | "nothi
 export async function recordSale(db, accountId: string, postId: string, sale: { source: string; orderId: string; amountCents: number; modifiedAt: number | null }, now = Date.now()): Promise<SaleResult> {
   const id = "so:" + (await sha256Hex(accountId + "\n" + sale.source + "\n" + sale.orderId)).slice(0, 40);
   const at = sale.modifiedAt ?? now;
-  const prev = await db.prepare("SELECT revenue_cents, recorded_at FROM metrics WHERE id = ?").bind(id).first();
-  if (!prev) {
-    if (sale.amountCents === 0) return "nothing";
-    await db.prepare(
-      "INSERT OR IGNORE INTO metrics (id,account_id,post_id,impressions,clicks,spend_cents,revenue_cents,likes,comments,shares,recorded_at) VALUES (?,?,?,0,0,0,?,0,0,0,?)"
-    ).bind(id, accountId, postId, sale.amountCents, at).run();
-    return "recorded";
-  }
-  if (at < Number(prev.recorded_at)) return "stale";
-  if (Number(prev.revenue_cents) === sale.amountCents) return "unchanged";
-  await db.prepare("UPDATE metrics SET revenue_cents = ?, recorded_at = ? WHERE id = ? AND recorded_at <= ?").bind(sale.amountCents, at, id, at).run();
-  return "updated";
+  const prev = await db.prepare("SELECT revenue_cents, COALESCE(source_updated_at, recorded_at) AS v FROM metrics WHERE id = ?").bind(id).first();
+  if (!prev && sale.amountCents === 0) return "nothing";
+  if (prev && at < Number(prev.v)) return "stale";
+  if (prev && Number(prev.revenue_cents) === sale.amountCents) return "unchanged";
+  // One statement, so two deliveries of the same order arriving together cannot
+  // lose the newer amount: the insert or the update happens atomically, and an
+  // older version never overwrites a newer one. recorded_at (the day the sale
+  // counts on) is set once; only the amount and the store's version move.
+  const r = await db.prepare(
+    `INSERT INTO metrics (id,account_id,post_id,impressions,clicks,spend_cents,revenue_cents,likes,comments,shares,recorded_at,source_updated_at)
+     VALUES (?,?,?,0,0,0,?,0,0,0,?,?)
+     ON CONFLICT(id) DO UPDATE SET revenue_cents = excluded.revenue_cents, source_updated_at = excluded.source_updated_at
+     WHERE excluded.source_updated_at >= COALESCE(metrics.source_updated_at, metrics.recorded_at)`
+  ).bind(id, accountId, postId, sale.amountCents, now, at).run();
+  if ((r.meta?.changes ?? 0) === 0) return "stale";
+  return prev ? "updated" : "recorded";
 }
 
 /** Tag a destination with the link's code, unless the author set utm_content. */

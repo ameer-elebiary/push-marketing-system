@@ -27,7 +27,11 @@ salesHookRoutes.post("/:token", async (c) => {
   if (!row) return c.json({ error: "not found" }, 404);
   const accountId = String(row.account_id);
   // Per account, and generous: a flash sale must not trip it (a 429 counts as a failure).
-  const rl = await checkRate(c.env.RL, `sales:${accountId}`, 5000, 3600);
+  // KV takes about one write per second per key; in a sales burst checkRate can
+  // throw. Let the order through rather than answer 500, which a store counts
+  // as a failed delivery (and WooCommerce disables the webhook after five).
+  let rl: { ok: boolean; retryAfter: number } = { ok: true, retryAfter: 0 };
+  try { rl = await checkRate(c.env.RL, `sales:${accountId}`, 5000, 3600); } catch {}
   if (!rl.ok) return rateLimited(c, rl.retryAfter);
 
   const text = await c.req.text();
