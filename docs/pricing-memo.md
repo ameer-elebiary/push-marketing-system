@@ -19,7 +19,7 @@ Scope: launch pricing for wave 1 (Egypt, Saudi Arabia, UAE and Gulf). The public
 Other decisions:
 
 - **Gulf and global pay USD.** Show SAR and AED next to the price. Both are pegged to the dollar, so the numbers stay stable.
-- **Egypt gets regional prices in EGP, about 40% lower.** Paid quarterly or yearly up front, by InstaPay transfer or invoice at first. Details in section 3.
+- **Egypt gets regional prices in EGP, about 40% lower.** Paid quarterly or yearly up front. **Update 2026-09-28:** the company is UAE-based, so InstaPay is out (it only moves EGP between Egyptian accounts, see docs/tax-egypt.md). Egypt pays by card or USD transfer. Details in section 3.
 - **Prices exclude VAT.** Collect the buyer's tax number at checkout. Details in section 3.
 - **Founding offer:** the first 50 paying accounts get 40% off for as long as they stay subscribed. The offer ends 31 Dec 2026.
 - **Change from today's plans:** today's Pro ($99, unlimited brands, 2,000 drafts) is too cheap for agencies and too thin on margin. At full use it keeps about 43% gross margin, and about 12% if AI costs rise. An agency with 40 clients would pay $99. Split it into Pro and Agency.
@@ -93,10 +93,10 @@ The gap is 10 to 14 times. The same USD price cannot work in both places. But a 
 
 Notes:
 
-- **Confirm which country the Stripe account sits in.** Stripe cannot be opened in Egypt or KSA. The fee math below assumes a UAE account.
+- **Stripe account: UAE (confirmed 2026-09-28).** The company operates from the UAE, so the fee math below holds.
 - **Stripe UAE fees:** 2.9% + AED 1 per card charge, +1% for international cards, +1% if currency is converted. Stripe Billing adds 0.7% on pay-as-you-go. For a Saudi card paying USD, plan on about **4.6% + $0.27** per charge.
 - **Adaptive Pricing:** for cross-border subscriptions, Stripe only supports cards, Link, Apple Pay and Google Pay. The customer pays the 2–4% FX fee, not you.
-- **Egypt, zero-cost path:** for the first 20–30 Egyptian customers, send an invoice and take InstaPay or bank transfer for a quarter or a year up front. It is manual but free. Move to Paymob when Egypt reaches about 30 paying accounts, or when the manual work takes more than 2 hours a week.
+- **Egypt, zero-cost path (superseded 2026-09-28):** a UAE company cannot take InstaPay; use card or a USD bank transfer instead. The original idea was: for the first 20–30 Egyptian customers, send an invoice and take InstaPay or bank transfer for a quarter or a year up front. It is manual but free. Move to Paymob when Egypt reaches about 30 paying accounts, or when the manual work takes more than 2 hours a week.
 
 ### VAT
 
@@ -110,7 +110,7 @@ What to do:
 
 1. Show prices **excluding VAT**.
 2. Ask for the buyer's tax number at checkout (Stripe supports tax ID collection).
-3. **Open risk:** many small Saudi and UAE owners are not VAT-registered. In law, a sale to them may count as B2C. That means you register from the first sale. Get a check from `saudi-compliance-expert` before the first self-serve sale to an unregistered Gulf buyer. Until then, sell to registered businesses, or take the risk knowingly.
+3. **Answered in docs/tax-uae-ksa.md:** a UAE seller must register for Saudi VAT from the first sale to a buyer with no Saudi VAT number (tax representative required). Original note: many small Saudi and UAE owners are not VAT-registered. In law, a sale to them may count as B2C. That means you register from the first sale. Get a check from `saudi-compliance-expert` before the first self-serve sale to an unregistered Gulf buyer. Until then, sell to registered businesses, or take the risk knowingly.
 
 ---
 
