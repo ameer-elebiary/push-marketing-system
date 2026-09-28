@@ -16,3 +16,9 @@ SCROLL_ADMIN_KEY=
 ERROR_WEBHOOK_URL=
 # Optional. TypeSafe AI (Jev) for the studio content check; unset means /api/jev/content-check answers 503.
 TYPESAFE_API_KEY=
+
+# Optional: LinkedIn profile posting. A LinkedIn developer app with "Sign In with
+# LinkedIn using OpenID Connect" + "Share on LinkedIn"; redirect URL
+# http://localhost:8787/api/connections/linkedin/callback
+# LINKEDIN_CLIENT_ID=
+# LINKEDIN_CLIENT_SECRET=

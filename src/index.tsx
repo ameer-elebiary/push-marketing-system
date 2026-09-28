@@ -27,7 +27,7 @@ import { notifyPublishAbandoned } from "./notify/workflow";
 import { captureError } from "./observability/capture";
 import { JOB, runCronJob } from "./observability/cron";
 import { systemHealth } from "./observability/health";
-import { isHandoff, publishToChannel } from "./publish/connector";
+import { needsHand, publishToChannel } from "./publish/connector";
 import { platformName } from "./email/templates";
 import { MAX_PUBLISH_ATTEMPTS } from "./publish/failure";
 import { limitsForClient } from "./publish/limits";
@@ -357,14 +357,14 @@ async function runScheduledPublish(env: Env) {
   let published = 0;
   for (const post of due) {
     try {
+      const conn = await resolveConnection(env, post.account_id, post.platform);
       // Nobody can post this one but a person: remind them, once.
-      if (isHandoff(post.platform)) {
+      if (needsHand(post.platform, conn)) {
         const lead = String(post.body ?? "").replace(/\s+/g, " ").trim();
         await notifyHandoffDue(env.DB, post, `Time to post on ${platformName(post.platform)}`, lead.length > 90 ? lead.slice(0, 89) + "\u2026" : lead || null);
         await markHandoffNotified(env.DB, post.id, Date.now());
         continue;
       }
-      const conn = await resolveConnection(env, post.account_id, post.platform);
       const media = await loadPostMedia(env, post, post.platform);
       // Campaign tagging is applied here, not on save: the stored body stays
       // exactly what the writer typed.

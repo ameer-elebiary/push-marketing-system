@@ -1,6 +1,7 @@
 import type { TelegramSendResult } from "../types";
 import { blueskyPublish } from "./channels/bluesky";
 import { mastodonPublish } from "./channels/mastodon";
+import { linkedinPublish } from "./channels/linkedin";
 import { discordPublish, slackPublish } from "./channels/webhook";
 import { imageWarning, mediaFileName, mediaFitsPlatform } from "./media";
 import { limitFor } from "./limits";
@@ -63,6 +64,9 @@ const CONNECTORS = {
   },
   bluesky: (post, creds, fetchImpl, media) => blueskyPublish(creds, post.body, post.id, fetchImpl, undefined, media),
   mastodon: (post, creds, fetchImpl, media) => mastodonPublish(creds, post.body, post.id, fetchImpl, media),
+  // A member's own profile, over OAuth ("Share on LinkedIn" needs no review).
+  // Company Pages do; until then a Page post is posted by hand.
+  linkedin: (post, creds, fetchImpl, media) => linkedinPublish(creds, post.body, fetchImpl, media),
 };
 
 /** Platform names with a working connector. */
@@ -73,14 +77,21 @@ export function hasConnector(platform) {
 }
 
 /**
- * Channels mrkd writes for but cannot post to without the platform's app
- * review. A person posts these: mrkd schedules them, reminds the team when one
- * is due, and hands over the final text (tracked links included) and media.
+ * Channels a person can post by hand: the ones that need the platform's app
+ * review. mrkd schedules them, reminds the team when one is due, and hands
+ * over the final text (tracked links included) and media. LinkedIn is here
+ * too: an account that has not connected a profile (or posts as a Page)
+ * still posts it by hand.
  */
-export const HANDOFF_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads"].filter((p) => !hasConnector(p));
+export const HANDOFF_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads"];
 
 export function isHandoff(platform) {
   return HANDOFF_PLATFORMS.includes(platform);
+}
+
+/** A due post goes to a person when mrkd cannot post it: no connector, or none connected. */
+export function needsHand(platform, conn) {
+  return isHandoff(platform) && !(hasConnector(platform) && conn);
 }
 
 /**

@@ -43,6 +43,9 @@ export interface Env {
   RESEND_API_KEY?: string;
   /** AES-GCM key wrapping stored channel credentials. */
   CREDENTIALS_KEY?: string;
+  /** A LinkedIn app with "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn". */
+  LINKEDIN_CLIENT_ID?: string;
+  LINKEDIN_CLIENT_SECRET?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_PRICE_STARTER?: string;
   STRIPE_PRICE_PRO?: string;

@@ -1233,6 +1233,11 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // Review decisions (approve/reject, single and bulk) need approver+. Default to
       // false so the controls are never flashed to someone who cannot use them; the
       // API is the real gate either way \u2014 this only stops offering a guaranteed 403.
+      // Channels a person can post by hand. MUST MATCH
+      // HANDOFF_PLATFORMS (src/publish/connector.ts); a test holds the two together.
+      var __handoff=['instagram','linkedin','tiktok','facebook','x','threads'];
+      // Channels mrkd posts to itself. MUST MATCH IMPLEMENTED_PLATFORMS (same test).
+      var __autoPost=['telegram','discord','slack','bluesky','mastodon','linkedin'];
       var __canReview=false;
       // Submitting for review is an authoring action the API gates at editor+.
       var __canEdit=false;
@@ -1643,7 +1648,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<button type="button" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
           +(p.status==='published'?'':'<button type="button" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>')
           +'<button type="button" data-act="repurpose" data-id="'+esc(p.id)+'">Repurpose</button>'
-          +(p.status==='published'||__handoff.indexOf(p.platform)>=0?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
+          +(p.status==='published'||__autoPost.indexOf(p.platform)<0?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
           +'<button type="button" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
           +(p.image_key?'<button type="button" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
           +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
@@ -1886,9 +1891,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
         if(j.skipped&&j.skipped.length){ msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\\n')+(j.skipped.length>8?'\\n\u2026':''); }
         alert(msg); await load(); }
-      // Channels mrkd cannot post to: a person posts them. MUST MATCH
-      // HANDOFF_PLATFORMS (src/publish/connector.ts); a test holds the two together.
-      var __handoff=['instagram','linkedin','tiktok','facebook','x','threads'];
       var __hoId=null;
       async function openHandoff(id){
         var dlg=document.getElementById('hoDlg'); if(!dlg) return;
@@ -3209,12 +3211,21 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
     </div>
   </Section>
-  <Section id="s-channels" title="Connected channels" sub="Where this account can actually publish. Scheduling to a channel you have not connected is refused, not quietly dropped.">
+  <Section id="s-channels" title="Connected channels" sub="Where mrkd can publish for you. Channels it cannot post to yet, you post by hand, with mrkd reminding you and handing over the words.">
     <div class="card">
       <p style="margin-top:0;color:var(--ink-3)">
-        {"Telegram, Discord, Slack, Bluesky and Mastodon are free and need no approval \u2014 you can be live today. Instagram, TikTok, LinkedIn, X and Facebook cannot publish yet; they need each platform's API approval. You can still write and plan for them, but a post to one will not send, and nothing will tell you it did."}
+        {"Telegram, Discord, Slack, Bluesky, Mastodon and your LinkedIn profile publish straight from mrkd. Instagram, TikTok, Facebook, X, Threads and LinkedIn company pages need each platform's approval first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
       </p>
+      <p id="liMsg" class="pm-note" role="status" hidden />
       <div id="connList"><Skeleton rows={2} /></div>
+      <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect LinkedIn</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          {"Sign in with LinkedIn and mrkd posts to your own profile. LinkedIn asks you to sign in again every 60 days or so. Company pages are posted by hand for now."}
+        </p>
+        <a class="btn" id="liConnect" href="/api/connections/linkedin/start">Connect LinkedIn</a>
+        <p id="liOff" class="pm-note" hidden>{"LinkedIn sign-in is not set up on this server yet. LinkedIn posts can still be posted by hand."}</p>
+      </div>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
         <h3 style="margin:0 0 4px">Connect Telegram</h3>
         <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
@@ -3852,15 +3863,29 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         } catch(e){ msg.textContent='Could not reach the server'; msg.style.color='var(--bad)'; }
       }
       loadUtm();
+      (function(){
+        var o=new URLSearchParams(location.search).get('linkedin'); if(!o) return;
+        var words={connected:'LinkedIn is connected. Posts to LinkedIn now publish to your profile.',cancelled:'LinkedIn was not connected: the sign-in was cancelled.',
+          expired:'That LinkedIn sign-in took too long or was started by someone else. Try again.',failed:'LinkedIn did not complete the sign-in. Try again.',
+          limit:'Your plan has no channel left for LinkedIn. Upgrade, or disconnect another channel.',unavailable:'LinkedIn sign-in is not set up on this server yet.'};
+        var m=document.getElementById('liMsg'); if(!m||!Object.prototype.hasOwnProperty.call(words,o)) return;
+        m.textContent=words[o]; m.hidden=false; m.style.color=o==='connected'?'var(--ok)':'var(--ink-2)';
+      })();
       async function loadConnections(){
         const r=await fetch('/api/connections');
         if(!r.ok){ document.getElementById('connList').innerHTML='<p class="pm-note">Could not load your channels \u2014 refresh to try again.</p>'; return; }
         const d=await r.json();
         const conns=d.connections||[];
+        if(!d.linkedin_ready){ document.getElementById('liConnect').hidden=true; document.getElementById('liOff').hidden=false; }
         document.getElementById('connList').innerHTML=conns.length? conns.map(function(x){
+          var li=x.platform==='linkedin', expired=li&&x.expires_at&&x.expires_at<=Date.now();
           return '<div class="pm-item" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
-            +'<span style="flex:1;min-width:180px;font-weight:560">'+esc(x.platform)
-              +' <span class="pill pill-ok">connected</span></span>'
+            +'<span style="flex:1;min-width:180px;font-weight:560">'+esc(pmPlat(x.platform))
+              +(li&&x.name?' <span class="muted" style="font-weight:400">'+esc(x.name)+'</span>':'')
+              +(expired?' <span class="pill pill-warn">sign-in expired</span>':' <span class="pill pill-ok">connected</span>')
+              +(li&&x.expires_at&&!expired?' <span class="pm-meta">until '+esc(new Date(x.expires_at).toLocaleDateString())+'</span>':'')
+              +'</span>'
+            +(li?'<a class="btn btn-sm" href="/api/connections/linkedin/start">'+(expired?'Reconnect':'Sign in again')+'</a>':'')
             +'<span class="pm-note connState" id="connState-'+esc(x.platform)+'" style="flex-basis:100%;margin:0;font-size:12.5px"></span>'
             +'<button type="button" class="btn btn-sm connCheck" data-platform="'+esc(x.platform)+'">Check</button>'
             +'<button type="button" class="btn btn-sm btn-danger connDel" data-platform="'+esc(x.platform)+'">Disconnect</button>'

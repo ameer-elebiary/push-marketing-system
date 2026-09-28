@@ -12,13 +12,14 @@ const failJson = (status: number, text = "") =>
 
 describe("the connector registry", () => {
   it("implements the platforms that are free and need no review", () => {
-    expect(IMPLEMENTED_PLATFORMS.sort()).toEqual(["bluesky", "discord", "mastodon", "slack", "telegram"]);
+    expect(IMPLEMENTED_PLATFORMS.sort()).toEqual(["bluesky", "discord", "linkedin", "mastodon", "slack", "telegram"]);
   });
 
   it("still stubs the platforms that need app review", () => {
-    // Instagram, TikTok, LinkedIn, X and Facebook all need platform approval.
-    // When one lands, this test must be updated deliberately.
-    for (const p of ["instagram", "tiktok", "linkedin", "x", "facebook"]) {
+    // Instagram, TikTok, X and Facebook all need platform approval. LinkedIn
+    // landed for a member's own profile ("Share on LinkedIn" needs no review).
+    // When another lands, this test must be updated deliberately.
+    for (const p of ["instagram", "tiktok", "x", "facebook"]) {
       expect(hasConnector(p), p).toBe(false);
     }
   });

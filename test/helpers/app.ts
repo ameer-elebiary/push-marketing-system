@@ -5,6 +5,7 @@ import { accountRoutes } from "../../src/routes/account";
 import { auditRoutes } from "../../src/routes/audit";
 import { studioRoutes } from "../../src/routes/studio";
 import { salesHookRoutes } from "../../src/routes/sales-hook";
+import { connectionRoutes } from "../../src/routes/connections";
 import { requireAuth } from "../../src/auth/middleware";
 import { testD1, type TestD1 } from "./d1";
 
@@ -33,6 +34,7 @@ export function testWorld() {
   app.route("/api/audit", auditRoutes);
   app.route("/api/studio", studioRoutes);
   app.route("/hooks/sales", salesHookRoutes);
+  app.route("/api/connections", connectionRoutes);
   // A stand-in for any account-scoped write, to see which tenant it lands in.
   app.post("/api/probe", requireAuth, (c: any) => c.json({ accountId: c.get("accountId"), role: c.get("role") }));
 

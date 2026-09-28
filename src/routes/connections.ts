@@ -12,6 +12,7 @@ import { isMastodonInstance } from "../publish/channels/mastodon";
 import { resolveConnection } from "../publish/resolve";
 import { VERIFIABLE, verifyConnection } from "../publish/verify";
 import { rateLimit } from "../mw/ratelimit";
+import { linkedinAuthUrl, linkedinConnect } from "../publish/channels/linkedin";
 
 // src/routes/connections.ts
 export var connectionRoutes = new Hono<AppEnv>();
@@ -23,7 +24,7 @@ connectionRoutes.use("*", requireAuth);
  * absent because they need platform approval. A post to one of them is
  * refused at schedule time rather than published.
  */
-var SUPPORTED = ["telegram", "discord", "slack", "bluesky", "mastodon", "scroll"];
+var SUPPORTED = ["telegram", "discord", "slack", "bluesky", "mastodon", "scroll", "linkedin"];
 function isHttpUrl(v) {
   if (typeof v !== "string") return false;
   try {
@@ -57,6 +58,8 @@ function validateCreds(platform, creds) {
     if (typeof creds?.accessToken !== "string" || !creds.accessToken) return "a Mastodon access token is required";
     return null;
   }
+  // A LinkedIn token only ever comes from LinkedIn's own sign-in, never pasted.
+  if (platform === "linkedin") return "connect LinkedIn with the Connect LinkedIn button";
   if (platform === "bluesky") {
     if (typeof creds?.identifier !== "string" || !creds.identifier.trim()) return "your Bluesky handle is required";
     if (typeof creds?.appPassword !== "string" || !creds.appPassword) return "a Bluesky app password is required";
@@ -67,7 +70,73 @@ function validateCreds(platform, creds) {
 
 connectionRoutes.get("/", requireRole("viewer"), async (c) => {
   const conns = await listConnections(c.env.DB, c.get("accountId"));
-  return c.json({ connections: conns.map((x) => ({ platform: x.platform, created_at: x.created_at })), supported: SUPPORTED });
+  // LinkedIn sign-ins expire (about 60 days); say whose profile and until when.
+  const li = conns.some((x) => x.platform === "linkedin") ? await resolveConnection(c.env, c.get("accountId"), "linkedin").catch(() => null) : null;
+  return c.json({
+    connections: conns.map((x) => ({
+      platform: x.platform, created_at: x.created_at,
+      ...(x.platform === "linkedin" && li ? { name: li.creds.name ?? null, expires_at: Number(li.creds.expiresAt) || null } : {}),
+    })),
+    supported: SUPPORTED,
+    linkedin_ready: !!(c.env.LINKEDIN_CLIENT_ID && c.env.LINKEDIN_CLIENT_SECRET && c.env.APP_ORIGIN),
+  });
+});
+
+// LinkedIn sign-in. The state carries who started it and when, signed with a
+// key derived from CREDENTIALS_KEY, so the callback cannot be replayed into
+// another account or accepted an hour later.
+const STATE_TTL_MS = 10 * 60 * 1000;
+async function stateKey(secret: string) {
+  return crypto.subtle.importKey("raw", new TextEncoder().encode("mrkd-linkedin-state:" + secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+const b64u = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export async function signLinkedinState(secret: string, accountId: string, userId: string, now = Date.now()) {
+  const payload = `${accountId}.${userId}.${now}`;
+  const sig = await crypto.subtle.sign("HMAC", await stateKey(secret), new TextEncoder().encode(payload));
+  return `${payload}.${b64u(sig)}`;
+}
+export async function readLinkedinState(secret: string, state: string, now = Date.now()) {
+  const parts = String(state ?? "").split(".");
+  if (parts.length !== 4) return null;
+  const [accountId, userId, at, sig] = parts;
+  const expected = await signLinkedinState(secret, accountId, userId, Number(at));
+  if (expected.split(".")[3] !== sig) return null;
+  if (!(now - Number(at) >= 0 && now - Number(at) <= STATE_TTL_MS)) return null;
+  return { accountId, userId };
+}
+const liRedirect = (origin: string) => `${origin.replace(/\/$/, "")}/api/connections/linkedin/callback`;
+
+connectionRoutes.get("/linkedin/start", requireRole("admin"), async (c) => {
+  const { LINKEDIN_CLIENT_ID: id, LINKEDIN_CLIENT_SECRET: secret, APP_ORIGIN: origin, CREDENTIALS_KEY: key } = c.env;
+  if (!id || !secret || !origin || !key) return c.redirect("/settings?linkedin=unavailable#s-channels");
+  const state = await signLinkedinState(key, c.get("accountId"), c.get("userId"));
+  return c.redirect(linkedinAuthUrl(id, liRedirect(origin), state));
+});
+connectionRoutes.get("/linkedin/callback", requireRole("admin"), async (c) => {
+  const back = (outcome: string) => c.redirect(`/settings?linkedin=${outcome}#s-channels`);
+  const { LINKEDIN_CLIENT_ID: id, LINKEDIN_CLIENT_SECRET: secret, APP_ORIGIN: origin, CREDENTIALS_KEY: key } = c.env;
+  if (!id || !secret || !origin || !key) return back("unavailable");
+  // The member said no on LinkedIn's screen.
+  if (c.req.query("error")) return back("cancelled");
+  const who = await readLinkedinState(key, c.req.query("state") ?? "");
+  const accountId = c.get("accountId");
+  if (!who || who.accountId !== accountId || who.userId !== c.get("userId")) return back("expired");
+  const existing = await listConnections(c.env.DB, accountId);
+  if (!existing.some((x) => x.platform === "linkedin")) {
+    const { plan } = await planLimits(c.env, accountId);
+    if (!withinLimit(existing.length, plan.limits.connections)) return back("limit");
+  }
+  const got = await linkedinConnect({ clientId: id, clientSecret: secret, redirectUri: liRedirect(origin), code: c.req.query("code") ?? "" });
+  if (!got.ok) return back("failed");
+  await upsertConnection(c.env.DB, accountId, "linkedin", await encryptSecret(JSON.stringify(got.creds), key));
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "connection.connected",
+    entity_type: "connection",
+    entity_id: "linkedin",
+    summary: `Connected LinkedIn${got.creds.name ? ` (${got.creds.name})` : ""}`,
+    meta: { platform: "linkedin", expires_at: got.creds.expiresAt }
+  });
+  return back("connected");
 });
 connectionRoutes.post("/:platform", requireRole("admin"), async (c) => {
   const platform = c.req.param("platform");

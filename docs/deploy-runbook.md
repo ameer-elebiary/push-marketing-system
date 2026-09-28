@@ -183,6 +183,7 @@ Do not change a secret that is already set unless you mean to.
 | `SCROLL_ADMIN_KEY` | secret | Optional | Operator console shows no Scroll ROI |
 | `ERROR_WEBHOOK_URL` | secret | Optional | Errors are only logged |
 | `TYPESAFE_API_KEY` | secret | Optional | `/api/jev/content-check` answers 503 |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | secret | Optional (both or neither). A LinkedIn app with the "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn" products; redirect URL `<APP_ORIGIN>/api/connections/linkedin/callback` | LinkedIn posts are posted by hand; Settings says sign-in is not set up |
 | `SELF_HOSTED_TOKEN` | secret | Only with `IMAGE_ENDPOINT` / `VIDEO_ENDPOINT` | Self-hosted model calls are unauthenticated |
 | `SECURITY_CONTACT` | var (in `wrangler.jsonc`) | Optional | `/.well-known/security.txt` 404s |
 | `IMAGE_ENDPOINT`, `VIDEO_ENDPOINT` | var (commented out) | Optional | Hosted models are used |

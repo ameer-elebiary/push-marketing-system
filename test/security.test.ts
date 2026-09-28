@@ -145,7 +145,7 @@ describe("publishToChannel", () => {
     // These have no connector. Answering `ok` here marked the post published
     // and wrote "Published to instagram" into an append-only audit log while
     // nothing left the building.
-    for (const platform of ["instagram", "facebook", "linkedin", "x", "tiktok", "threads"]) {
+    for (const platform of ["instagram", "facebook", "x", "tiktok", "threads"]) {
       const res = await publishToChannel({ ...post, platform }, null, (async () => {
         throw new Error("must not be called");
       }) as any);

@@ -14,6 +14,8 @@ export const MEDIA_LIMITS = {
   discord: 8 * 1024 * 1024,
   bluesky: 976 * 1024,
   mastodon: 8 * 1024 * 1024,
+  // Conservative: LinkedIn's own ceiling is by pixels (36M), not bytes.
+  linkedin: 8 * 1024 * 1024,
 };
 
 /**
