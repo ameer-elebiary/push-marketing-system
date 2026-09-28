@@ -2389,7 +2389,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         <button type="button" class="btn" onclick="recordFollowers()">Save</button>
       </div>
     </section>
-    <Panel title="Record results per post" sub="Enter the numbers each post brought in. (Auto-pulled from platform insights later.)"><div id="postList"><Skeleton rows={3} /></div></Panel>
+    <Panel title="Results per post" sub="Type each post's totals so far, as the platform shows them. Saving again replaces them, so nothing is counted twice. Store sales and link clicks are added on their own."><div id="postList"><Skeleton rows={3} /></div></Panel>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `
       const money = c => pmMoney(c);
@@ -2441,20 +2441,23 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         document.getElementById('k_published').textContent=String(published);
         // Ids travel in data-*, read by the one delegated listener below \u2014 never
         // spliced into an inline onclick, where a value is decoded twice.
+        // What the team entered before, so the boxes show today's totals to correct.
+        var entered={}; try{ var er=await fetch('/api/metrics/entered'); if(er.ok) entered=(await er.json()).results||{}; }catch(e){}
+        var val=function(p,f,money){ var e=entered[p.id]; if(!e||!e[f]) return ''; return ' value="'+esc(String(money?e[f]/100:e[f]))+'"'; };
         document.getElementById('postList').innerHTML=posts.map(p=>
           '<div class="rrow" id="res-'+esc(p.id)+'">'
           +'<div class="pm-row" style="gap:8px"><span class="pill">'+esc(pmPlat(p.platform))+'</span>'
             +'<span class="pill">'+esc(p.status)+'</span></div>'
           +'<div style="margin-top:6px">'+esc((p.body||'').slice(0,120))+'</div>'
           +'<div class="grid">'
-          +'<div><label>Impressions</label><input type="number" min="0" id="imp_'+esc(p.id)+'"></div>'
-          +'<div><label>Clicks</label><input type="number" min="0" id="clk_'+esc(p.id)+'"></div>'
-          +'<div><label>Spend ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="spd_'+esc(p.id)+'"></div>'
-          +'<div><label>Revenue ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="rev_'+esc(p.id)+'"></div>'
-          +'<div><label>Likes</label><input type="number" min="0" id="lik_'+esc(p.id)+'"></div>'
-          +'<div><label>Comments</label><input type="number" min="0" id="cmt_'+esc(p.id)+'"></div>'
-          +'<div><label>Shares</label><input type="number" min="0" id="shr_'+esc(p.id)+'"></div>'
-          +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'">Record</button></div>'
+          +'<div><label>Impressions</label><input type="number" min="0" id="imp_'+esc(p.id)+'"'+val(p,'impressions',false)+'></div>'
+          +'<div><label>Clicks</label><input type="number" min="0" id="clk_'+esc(p.id)+'"'+val(p,'clicks',false)+'></div>'
+          +'<div><label>Spend ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="spd_'+esc(p.id)+'"'+val(p,'spend_cents',true)+'></div>'
+          +'<div><label>Revenue ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="rev_'+esc(p.id)+'"'+val(p,'revenue_cents',true)+'></div>'
+          +'<div><label>Likes</label><input type="number" min="0" id="lik_'+esc(p.id)+'"'+val(p,'likes',false)+'></div>'
+          +'<div><label>Comments</label><input type="number" min="0" id="cmt_'+esc(p.id)+'"'+val(p,'comments',false)+'></div>'
+          +'<div><label>Shares</label><input type="number" min="0" id="shr_'+esc(p.id)+'"'+val(p,'shares',false)+'></div>'
+          +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'">Save</button> <span class="pm-meta" id="resMsg_'+esc(p.id)+'" role="status"></span></div>'
           +'</div></div>').join('')
           || '<div class="pm-empty"><strong>Nothing to measure yet</strong>Generate and publish something in the Studio, then record how it did.</div>';
         jumpToResult();
@@ -2480,9 +2483,10 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           comments:numOr0(document.getElementById('cmt_'+id).value),
           shares:numOr0(document.getElementById('shr_'+id).value),
         };
-        const r=await fetch('/api/metrics/'+id,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
-        ['imp_','clk_','spd_','rev_','lik_','cmt_','shr_'].forEach(k=>document.getElementById(k+id).value='');
+        const r=await fetch('/api/metrics/'+encodeURIComponent(id)+'/entered',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+        var msg=document.getElementById('resMsg_'+id);
+        if(!r.ok){ var j=await r.json().catch(function(){return {};}); if(msg){ msg.textContent=j.error||'Could not save'; msg.style.color='var(--bad)'; } return; }
+        if(msg){ msg.textContent='Saved.'; msg.style.color='var(--ok)'; }
         await loadSummary();
       }
       // esc(): the shared FULL escaper. This page used to carry a '<'-only copy;

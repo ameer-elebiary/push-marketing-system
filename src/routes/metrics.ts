@@ -4,7 +4,7 @@ import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
 import { listAudience, recordFollowers } from "../db/audience";
 import { getBrandForAccount, resolveActiveBrand } from "../db/brands";
-import { listMetrics, recordMetric } from "../db/metrics";
+import { RESULT_FIELDS, enteredTotals, listMetrics, recordMetric, setEnteredResults } from "../db/metrics";
 import { getPost, listPosts } from "../db/posts";
 import { listCampaigns } from "../db/campaigns";
 import { audienceByPlatform } from "../measure/audience";
@@ -70,6 +70,23 @@ metricsRoutes.get("/audience", requireRole("viewer"), async (c) => {
   const platforms = audienceByPlatform(stats);
   const total = platforms.reduce((a, p) => a + p.followers, 0);
   return c.json({ platforms, total });
+});
+// Entered results as totals: read them all to fill the form, save one post's.
+metricsRoutes.get("/entered", requireRole("viewer"), async (c) => {
+  return c.json({ results: await enteredTotals(c.env.DB, c.get("accountId")) });
+});
+metricsRoutes.put("/:postId/entered", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const post = await getPost(c.env.DB, accountId, c.req.param("postId"));
+  if (!post) return c.json({ error: "not found" }, 404);
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "send the results as JSON" }, 400);
+  for (const f of RESULT_FIELDS) {
+    const v = body[f];
+    if (v != null && (typeof v !== "number" || !Number.isFinite(v) || v < 0)) return c.json({ error: `${f} must be a number, 0 or more` }, 400);
+  }
+  await setEnteredResults(c.env.DB, accountId, post.id, body);
+  return c.json({ ok: true, results: (await enteredTotals(c.env.DB, accountId))[post.id] });
 });
 metricsRoutes.post("/:postId", requireRole("editor"), async (c) => {
   const accountId = c.get("accountId");
