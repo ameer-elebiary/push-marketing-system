@@ -1,4 +1,5 @@
 import type { AppEnv, Env } from "../types";
+import { SYNC_PLATFORMS } from "../measure/sync";
 import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
 import { generatePosts, generateVariations } from "../ai/generate";
@@ -23,7 +24,7 @@ import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
 import { deleteMediaKeys } from "../db/media";
 import { listMetrics, recordMetric, upsertScrollMetric } from "../db/metrics";
-import { canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft } from "../db/posts";
+import { todayFor, canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft } from "../db/posts";
 import { getScrollPush, recordScrollPush } from "../db/scroll";
 import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
@@ -331,6 +332,18 @@ ${learnings}` : brandContext;
     return c.json(failed ? { posts, partial: true, error: `stopped at ${failed} \u2014 ${ids.length} of ${valid.length} made` } : { posts });
   }
 );
+// The Today strip: what needs a person now. Review counts only for people
+// who can review; the rest is the same for everyone on the account.
+studioRoutes.get("/today", requireRole("viewer"), async (c) => {
+  const t = await todayFor(c.env.DB, c.get("accountId"), { autoSynced: SYNC_PLATFORMS });
+  const snip = (s) => { const x = String(s ?? "").replace(/\s+/g, " ").trim(); return x.length > 70 ? x.slice(0, 69) + "\u2026" : x; };
+  return c.json({
+    hand: t.hand.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body), due_at: p.scheduled_at })),
+    failed: t.failed.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body) })),
+    review: atLeast(c.get("role"), "approver") ? t.review : 0,
+    results: atLeast(c.get("role"), "editor") ? t.results : 0,
+  });
+});
 studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
   return c.json({ posts: await listPosts(c.env.DB, c.get("accountId")) });
 });

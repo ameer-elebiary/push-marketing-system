@@ -117,6 +117,32 @@ export async function reviewPost(db, accountId, postId, decision, userId, note) 
   ).bind(decision, Date.now(), userId, note ?? null, decision, postId, accountId, ...REVIEWABLE_FROM).run();
   return (res.meta.changes ?? 0) > 0;
 }
+/**
+ * What needs a person today, for the Studio's Today strip. Each list is small
+ * and capped: it is a to-do line, not a report.
+ */
+export async function todayFor(db, accountId: string, opts: { autoSynced: string[] }, now = Date.now()) {
+  const hand = await db.prepare(
+    `SELECT id, platform, body, scheduled_at FROM posts WHERE account_id = ? AND status = 'scheduled'
+       AND handoff_notified_at IS NOT NULL ORDER BY scheduled_at LIMIT 20`
+  ).bind(accountId).all();
+  const failed = await db.prepare(
+    "SELECT id, platform, body FROM posts WHERE account_id = ? AND status = 'failed' ORDER BY publish_failed_at DESC LIMIT 20"
+  ).bind(accountId).all();
+  const review = await db.prepare("SELECT COUNT(*) AS n FROM posts WHERE account_id = ? AND status = 'pending_review'").bind(accountId).first();
+  const results = await db.prepare(
+    `SELECT COUNT(*) AS n FROM posts p WHERE p.account_id = ? AND p.status = 'published'
+       AND p.published_at <= ? AND p.published_at > ?
+       AND p.platform NOT IN (${opts.autoSynced.map(() => "?").join(",") || "''"})
+       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND m.id NOT LIKE 'lt:%' AND m.id NOT LIKE 'so:%' AND m.id NOT LIKE 'sc:%' AND m.id NOT LIKE 'sync:%')`
+  ).bind(accountId, now - RESULTS_NUDGE_AFTER_MS, now - 30 * 86400000, ...opts.autoSynced).first();
+  return {
+    hand: hand.results || [],
+    failed: failed.results || [],
+    review: Number(review?.n) || 0,
+    results: Number(results?.n) || 0,
+  };
+}
 export async function listPendingReview(db, accountId, brandId?) {
   const sql = "SELECT * FROM posts WHERE account_id = ? AND status = 'pending_review'" + (brandId ? " AND brand_id = ?" : "") + " ORDER BY COALESCE(submitted_at, created_at) ASC, id ASC";
   const stmt = brandId ? db.prepare(sql).bind(accountId, brandId) : db.prepare(sql).bind(accountId);

@@ -996,7 +996,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     <h2 id="hoTitle">Post it yourself</h2>
     <p class="pm-meta" id="hoLead" style="margin:0 0 12px">Copy the words, post them, then tell mrkd so the results count.</p>
     <label for="hoText">The post, ready to go</label>
-    <textarea id="hoText" readonly />
+    <textarea id="hoText" dir="auto" readonly />
     <div class="pm-row" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap">
       <button type="button" class="btn btn-sm" id="hoCopy">Copy text</button>
       <a class="btn btn-sm" id="hoMedia" download hidden>Download image</a>
@@ -1824,7 +1824,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function load(){ await loadClicks(); const r=await fetch('/api/studio/posts'); const {posts}=await r.json();
         __posts=posts||[]; __postsLoaded=true; render();
         var hint=document.getElementById('genHint'); if(hint) hint.style.display=__posts.length?'none':'inline';
-        loadActivation(); }
+        loadActivation(); if(typeof window.__refreshNeeds==='function') window.__refreshNeeds(); }
       async function save(id,status){ const body=document.getElementById('b_'+id).value;
         const r=await fetch('/api/studio/posts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({body,status})});
         // A refusal (the post went live, a 403 on approve) must be said, and must not
@@ -2076,11 +2076,28 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         try{
           var r=await fetch('/api/studio/queue'); if(!r.ok) throw new Error('queue');
           var d=await r.json(), items=d.items||[], budgets=(d.budgets||[]).length;
-          setNeed(items.length);
+          // Beside reviews: posts to post by hand, posts that failed, results to add.
+          var t={hand:[],failed:[],results:0};
+          try{ var tr=await fetch('/api/studio/today'); if(tr.ok) t=await tr.json(); }catch(e){}
+          var hand=t.hand||[], failed=t.failed||[], nres=Number(t.results)||0;
+          setNeed(items.length+hand.length+failed.length+nres);
           var bud=budgets?'<li class="st-more"><a href="/queue">'+budgets+(budgets===1?' budget request is':' budget requests are')+' waiting in Review</a></li>':'';
-          if(!items.length){ box.innerHTML=(budgets?'':'<li class="st-empty"><svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg>Nothing needs you right now.</li>')+bud; return; }
+          var now=Date.now();
+          var top=hand.slice(0,4).map(function(p){
+            return '<li class="st-row"><div><p'+(isAr(p.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(p.snippet)+'</p>'
+              +'<div class="st-meta"><span>Post it yourself</span><span>'+esc(plat(p.platform))+'</span><span>'+esc(waited(now-Number(p.due_at)))+'</span></div></div>'
+              +'<div class="st-row-acts"><a class="btn btn-sm" href="#post-'+esc(p.id)+'">Open</a>'
+              +(window.__canReview?'<button type="button" class="btn btn-sm btn-accent" data-hand="'+esc(p.id)+'">Post it</button>':'')+'</div></li>';
+          }).join('')+(hand.length>4?'<li class="st-more">'+(hand.length-4)+' more to post by hand</li>':'')
+          +failed.slice(0,3).map(function(p){
+            return '<li class="st-row"><div><p'+(isAr(p.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(p.snippet)+'</p>'
+              +'<div class="st-meta"><span>Did not publish</span><span>'+esc(plat(p.platform))+'</span></div></div>'
+              +'<div class="st-row-acts"><a class="btn btn-sm" href="#post-'+esc(p.id)+'">See why</a></div></li>';
+          }).join('');
+          var res=nres?'<li class="st-more"><a href="/dashboard">'+nres+(nres===1?' post needs its results':' posts need their results')+'</a></li>':'';
+          if(!items.length){ box.innerHTML=(top||res||budgets?'':'<li class="st-empty"><svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg>Nothing needs you right now.</li>')+top+res+bud; return; }
           var shown=items.slice(0,6);
-          box.innerHTML=shown.map(function(p){
+          box.innerHTML=top+shown.map(function(p){
             var a=p.approvals||{}, of=(a.need>1)?(' · '+a.have+' of '+a.need+' approvals'):'';
             // Approve is offered only where the server said it would succeed; the
             // API is the real gate either way.
@@ -2090,10 +2107,12 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             return '<li class="st-row"><div><p'+(isAr(p.body)?' dir="rtl" lang="ar"':'')+'>'+esc(clip(p.body,240))+'</p>'
               +'<div class="st-meta">'+pmSteps(p.status)+'<span>'+esc(plat(p.platform))+'</span><span>'+esc(waited(p.waiting_ms)+of)+'</span></div></div>'
               +'<div class="st-row-acts"><a class="btn btn-sm" href="#post-'+esc(p.id)+'">Open</a>'+act+'</div></li>';
-          }).join('')+(items.length>shown.length?'<li class="st-more"><a href="/queue">'+(items.length-shown.length)+' more in Review</a></li>':'')+bud;
+          }).join('')+(items.length>shown.length?'<li class="st-more"><a href="/queue">'+(items.length-shown.length)+' more in Review</a></li>':'')+res+bud;
         }catch(e){ box.innerHTML='<li class="st-empty">Could not load what needs you. Refresh to try again.</li>'; }
       }
+      window.__refreshNeeds=loadNeeds;
       document.getElementById('needsList').addEventListener('click',async function(ev){
+        var hb=ev.target.closest('[data-hand]'); if(hb){ if(typeof openHandoff==='function') openHandoff(hb.getAttribute('data-hand')); return; }
         var b=ev.target.closest('[data-approve]'); if(!b||b.disabled) return;
         var row=b.closest('.st-row'); b.disabled=true;
         try{
@@ -2114,7 +2133,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           var had=row.contains(document.activeElement)||document.activeElement===document.body;
           row.remove();
           if(had){ if(nx) nx.focus(); else { var hd=document.getElementById('needsH'); if(hd) hd.focus(); } }
-          loadNeeds(); if(typeof load==='function') load(); loadWeek(); }
+          if(typeof load==='function') load(); else loadNeeds(); loadWeek(); }
         if(reduce||!row.animate){ done(); return; }
         // Hold a beat so the struck shard is seen, then leave on the m's angle.
         setTimeout(function(){
