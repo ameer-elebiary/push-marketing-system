@@ -127,6 +127,26 @@ var CLEAR_PUBLISH_FAILURE = "publish_attempts = 0, publish_last_error = NULL, pu
 export async function schedulePost(db, accountId, postId, whenMs) {
   await db.prepare(`UPDATE posts SET scheduled_at = ?, status = 'scheduled', handoff_notified_at = NULL, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, postId, accountId).run();
 }
+/**
+ * Posts out for three days whose results nobody has entered, on channels mrkd
+ * cannot read numbers from itself. Store sales and link clicks arrive on their
+ * own, so they do not count as "entered"; reach and likes still need a person.
+ */
+export const RESULTS_NUDGE_AFTER_MS = 3 * 86400000;
+export async function listResultsDue(db, now: number, autoSynced: string[], limit = 100) {
+  const { results } = await db.prepare(
+    `SELECT p.* FROM posts p
+     WHERE p.status = 'published' AND p.results_nudged_at IS NULL
+       AND p.published_at <= ? AND p.published_at > ?
+       AND p.platform NOT IN (${autoSynced.map(() => "?").join(",") || "''"})
+       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND m.id NOT LIKE 'lt:%' AND m.id NOT LIKE 'so:%')
+     ORDER BY p.published_at LIMIT ?`
+  ).bind(now - RESULTS_NUDGE_AFTER_MS, now - 14 * 86400000, ...autoSynced, limit).all();
+  return results || [];
+}
+export async function markResultsNudged(db, postId, whenMs) {
+  await db.prepare("UPDATE posts SET results_nudged_at = ? WHERE id = ?").bind(whenMs, postId).run();
+}
 /** A hand-posted post fell due and the team was told: the scheduler leaves it alone now. */
 export async function markHandoffNotified(db, postId, whenMs) {
   await db.prepare("UPDATE posts SET handoff_notified_at = ? WHERE id = ? AND status = 'scheduled'").bind(whenMs, postId).run();

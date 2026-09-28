@@ -46,23 +46,31 @@ export async function notifySales(db, accountId: string, postId: string, title: 
   }
 }
 /**
- * A hand-posted post is due: tell everyone who can post it. One line per person
- * per post; a reschedule that falls due again re-marks it unread.
+ * One line per person per post for the given roles; asking again re-marks it
+ * unread instead of adding a second line.
  */
-export async function notifyHandoffDue(db, post, title: string, body: string | null, now = Date.now()) {
+async function notifyPostTeam(db, post, kind: string, roles: string[], title: string, body: string | null, now: number) {
   const { results } = await db.prepare(
-    "SELECT user_id FROM memberships WHERE account_id = ? AND role IN ('owner','admin','approver')"
-  ).bind(post.account_id).all();
+    `SELECT user_id FROM memberships WHERE account_id = ? AND role IN (${roles.map(() => "?").join(",")})`
+  ).bind(post.account_id, ...roles).all();
   for (const r of results || []) {
     try {
       await db.prepare(
         `INSERT INTO notifications (id,account_id,user_id,kind,entity_type,entity_id,title,body,read_at,created_at)
-         VALUES (?,?,?,'post.handoff_due','post',?,?,?,NULL,?)
+         VALUES (?,?,?,?,'post',?,?,?,NULL,?)
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, body = excluded.body, read_at = NULL, created_at = excluded.created_at`
-      ).bind(`handoff:${r.user_id}:${post.id}`, post.account_id, r.user_id, post.id, title, body, now).run();
+      ).bind(`${kind}:${r.user_id}:${post.id}`, post.account_id, r.user_id, kind, post.id, title, body, now).run();
     } catch {
     }
   }
+}
+/** A hand-posted post is due: tell everyone who can post it. */
+export async function notifyHandoffDue(db, post, title: string, body: string | null, now = Date.now()) {
+  await notifyPostTeam(db, post, "post.handoff_due", ["owner", "admin", "approver"], title, body, now);
+}
+/** A post has been out three days with no numbers: ask the people who can enter them. */
+export async function notifyResultsDue(db, post, title: string, body: string | null, now = Date.now()) {
+  await notifyPostTeam(db, post, "post.results_due", ["owner", "admin", "approver", "editor"], title, body, now);
 }
 function clampLimit(raw2) {
   const requested = Math.trunc(Number(raw2));

@@ -8,8 +8,9 @@ import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PN
 import { ALEXANDRIA_ARABIC_WOFF2, ONEST_WOFF2 } from "./brand/fonts";
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
-import { notifyHandoffDue, pruneNotifications } from "./db/notifications";
-import { listCalendarPosts, listDuePosts, markHandoffNotified, markPublishedById, recordPublishFailure } from "./db/posts";
+import { notifyHandoffDue, notifyResultsDue, pruneNotifications } from "./db/notifications";
+import { SYNC_PLATFORMS } from "./measure/sync";
+import { listCalendarPosts, listDuePosts, listResultsDue, markHandoffNotified, markPublishedById, markResultsNudged, recordPublishFailure } from "./db/posts";
 import { getReportByToken } from "./db/research";
 import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
 import { buildCalendar } from "./calendar/ics";
@@ -439,8 +440,20 @@ function jobsForCron(cron, env: Env) {
     { name: JOB.notificationPrune, run: () => pruneNotifications(env.DB, Date.now()) },
     { name: JOB.weeklyDigestDrain, run: () => drainWeeklyDigest(env, env.APP_ORIGIN) },
     { name: JOB.approvalDigestDrain, run: () => drainApprovalDigest(env, env.APP_ORIGIN) },
-    { name: JOB.metricsSync, run: () => runMetricsSync(env, Date.now()) }
+    { name: JOB.metricsSync, run: () => runMetricsSync(env, Date.now()) },
+    { name: JOB.resultsNudge, run: () => runResultsNudge(env, Date.now()) }
   ];
+}
+/** "How did it do?", once, three days after a post goes out with no numbers. */
+export async function runResultsNudge(env: Env, now: number) {
+  const due = await listResultsDue(env.DB, now, SYNC_PLATFORMS);
+  for (const post of due) {
+    const lead = String(post.body ?? "").replace(/\s+/g, " ").trim();
+    await notifyResultsDue(env.DB, post, `How did your ${platformName(post.platform)} post do?`,
+      (lead.length > 80 ? lead.slice(0, 79) + "\u2026" : lead) + " Add its numbers so your results count it.", now);
+    await markResultsNudged(env.DB, post.id, now);
+  }
+  return due.length;
 }
 async function runScheduled(event, env: Env, ctx) {
   const cron = event.cron;

@@ -2442,7 +2442,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         // Ids travel in data-*, read by the one delegated listener below \u2014 never
         // spliced into an inline onclick, where a value is decoded twice.
         document.getElementById('postList').innerHTML=posts.map(p=>
-          '<div class="rrow">'
+          '<div class="rrow" id="res-'+esc(p.id)+'">'
           +'<div class="pm-row" style="gap:8px"><span class="pill">'+esc(pmPlat(p.platform))+'</span>'
             +'<span class="pill">'+esc(p.status)+'</span></div>'
           +'<div style="margin-top:6px">'+esc((p.body||'').slice(0,120))+'</div>'
@@ -2457,6 +2457,14 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'">Record</button></div>'
           +'</div></div>').join('')
           || '<div class="pm-empty"><strong>Nothing to measure yet</strong>Generate and publish something in the Studio, then record how it did.</div>';
+        jumpToResult();
+      }
+      // Arriving from "How did it do?": the rows render after load, so jump to
+      // the post and put the cursor in its first box by hand.
+      function jumpToResult(){
+        var m=/^#res-(.+)$/.exec(location.hash); if(!m) return;
+        var row=document.getElementById('res-'+decodeURIComponent(m[1])); if(!row) return;
+        row.scrollIntoView({block:'center'}); var i=row.querySelector('input'); if(i) i.focus({preventScroll:true});
       }
       document.getElementById('postList').addEventListener('click',function(ev){
         var b=ev.target&&ev.target.closest?ev.target.closest('[data-record-id]'):null;
@@ -5412,11 +5420,12 @@ export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_
       // a submission points at the queue, which is where it gets actioned.
       function linkFor(n){
         if(n.kind==='sale.recorded') return '/dashboard';
+        if(n.kind==='post.results_due'&&n.entity_id) return '/dashboard#res-'+encodeURIComponent(n.entity_id);
         if(n.entity_type!=='post'||!n.entity_id) return '/app';
         return n.kind==='post.submitted' ? '/queue' : '/app#post-'+encodeURIComponent(n.entity_id);
       }
       // People read words, not event codes.
-      var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
+      var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.results_due':'Add results','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
         'post.commented':'Comment','post.publish_abandoned':'Publishing failed','post.approved':'Approved','post.rejected':'Rejected',
         'campaign.budget_approval_needed':'Budget needs approval','campaign.budget_submitted':'Budget submitted','join':'Joined'};
       function kindLabel(k){ return Object.prototype.hasOwnProperty.call(KIND_LABEL,k)?KIND_LABEL[k]:'Update'; }
