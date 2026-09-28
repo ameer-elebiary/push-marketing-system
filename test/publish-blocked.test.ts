@@ -130,9 +130,15 @@ describe("checkSchedulable", () => {
 
   it("refuses a platform that has no connector at all", async () => {
     const { checkSchedulable } = await import("../src/publish/publishable");
-    const res = await checkSchedulable(schedEnv(), p({ platform: "instagram" }));
+    const res = await checkSchedulable(schedEnv(), p({ platform: "myspace" }));
     expect(res.ok).toBe(false);
     expect(res.error).toMatch(/not available yet/);
+  });
+
+  it("does not block a hand-posted channel: a person posts it when due", async () => {
+    const { checkSchedulable } = await import("../src/publish/publishable");
+    const res: any = await checkSchedulable(schedEnv(), p({ platform: "instagram" }));
+    expect(res.blocked).toBeUndefined();
   });
 
   it("warns at schedule time when the image will be dropped, instead of after", async () => {

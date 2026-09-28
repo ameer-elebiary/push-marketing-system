@@ -9,7 +9,7 @@ import { PLANS } from "../billing/plans";
 import { CURRENCIES } from "../measure/currency";
 var CURRENCY_NAME: Record<string, string> = { USD: "US dollar (USD)", EUR: "Euro (EUR)", GBP: "British pound (GBP)", EGP: "Egyptian pound (EGP)", SAR: "Saudi riyal (SAR)", AED: "UAE dirham (AED)", QAR: "Qatari riyal (QAR)" };
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
-import { IMPLEMENTED_PLATFORMS } from "../publish/connector";
+import { HANDOFF_PLATFORMS, IMPLEMENTED_PLATFORMS } from "../publish/connector";
 
 type MarketingNavProps = { home?: any };
 
@@ -43,7 +43,7 @@ var platformLabel = (p: string) => PLATFORM_LABEL[p] || p;
 var PlatformOptions = ({ plain }: { plain?: any }) => <>
   {GENERATABLE_PLATFORMS.map((p) => (
     <option value={p}>
-      {plain || IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : `${platformLabel(p)} \u2014 draft only`}
+      {plain || IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : HANDOFF_PLATFORMS.includes(p) ? `${platformLabel(p)} \u2014 you post it` : `${platformLabel(p)} \u2014 draft only`}
     </option>
   ))}
 </>;
@@ -845,7 +845,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             {GENERATABLE_PLATFORMS.map((p) => (
               <label class="pm-row" style="gap:6px">
                 <input type="checkbox" value={p} checked={IMPLEMENTED_PLATFORMS.includes(p)} />
-                {IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : `${platformLabel(p)} (draft only)`}
+                {IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : HANDOFF_PLATFORMS.includes(p) ? `${platformLabel(p)} (you post it)` : `${platformLabel(p)} (draft only)`}
               </label>
             ))}
           </div>
@@ -991,6 +991,27 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       <div id="posts"><Skeleton rows={3} /></div>
     </Panel>
   </div>
+  {/* Hand-posting: channels mrkd cannot post to (Instagram, TikTok, LinkedIn, ...). */}
+  <dialog id="hoDlg" class="pm-dlg" aria-labelledby="hoTitle">
+    <h2 id="hoTitle">Post it yourself</h2>
+    <p class="pm-meta" id="hoLead" style="margin:0 0 12px">Copy the words, post them, then tell mrkd so the results count.</p>
+    <label for="hoText">The post, ready to go</label>
+    <textarea id="hoText" readonly />
+    <div class="pm-row" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap">
+      <button type="button" class="btn btn-sm" id="hoCopy">Copy text</button>
+      <a class="btn btn-sm" id="hoMedia" download hidden>Download image</a>
+      <a class="btn btn-sm" id="hoOpen" target="_blank" rel="noopener noreferrer" hidden>Open</a>
+      <span class="pm-meta" id="hoCopied" role="status" />
+    </div>
+    <div id="hoPreview" />
+    <label for="hoUrl" style="margin-top:12px">Link to the live post (optional)</label>
+    <input type="url" id="hoUrl" placeholder="https://" />
+    <p class="pm-meta" id="hoErr" role="alert" style="color:var(--bad)" />
+    <div class="pm-row" style="gap:8px;justify-content:flex-end;margin-top:8px">
+      <button type="button" class="btn btn-sm btn-quiet" id="hoCancel">Not yet</button>
+      <button type="button" class="btn btn-sm btn-accent" id="hoDone">I posted it</button>
+    </div>
+  </dialog>
   <Footer compact />
   <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper (& < > " ') from src/ui/design.tsx, injected
@@ -1607,6 +1628,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +retryButton(p)
           // Review rounds. Collapsed by default so the list stays skimmable.
           +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(p.id)+'" aria-controls="cmt_'+esc(p.id)+'" aria-expanded="'+(__threadOpen[p.id]?'true':'false')+'">Comments</button>'
+          +(__canReview && __handoff.indexOf(p.platform)>=0 && (p.status==='approved'||p.status==='ready'||p.status==='scheduled')
+            ? '<button type="button" class="btn btn-sm'+(p.status==='scheduled'&&p.scheduled_at&&p.scheduled_at<=Date.now()?' btn-accent':'')+'" data-act="handoff" data-id="'+esc(p.id)+'">'
+              +(p.status==='scheduled'&&p.scheduled_at&&p.scheduled_at<=Date.now()?'Due now: post it':'Post it yourself')+'</button>' : '')
           +'<span class="pm-spacer"></span>'
           +(p.status==='published'?''
             :'<input type="datetime-local" id="sch_'+esc(p.id)+'" aria-label="When to publish" style="width:auto;margin:0">'
@@ -1619,7 +1643,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<button type="button" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
           +(p.status==='published'?'':'<button type="button" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>')
           +'<button type="button" data-act="repurpose" data-id="'+esc(p.id)+'">Repurpose</button>'
-          +(p.status==='published'?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
+          +(p.status==='published'||__handoff.indexOf(p.platform)>=0?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
           +'<button type="button" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
           +(p.image_key?'<button type="button" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
           +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
@@ -1658,6 +1682,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         qa:qaCheck,
         repurpose:repurposePost,
         publish:publishNow,
+        handoff:openHandoff,
         image:makeImage,
         duplicate:dupPost,
         video:makeVideo,
@@ -1861,6 +1886,52 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
         if(j.skipped&&j.skipped.length){ msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\\n')+(j.skipped.length>8?'\\n\u2026':''); }
         alert(msg); await load(); }
+      // Channels mrkd cannot post to: a person posts them. MUST MATCH
+      // HANDOFF_PLATFORMS (src/publish/connector.ts); a test holds the two together.
+      var __handoff=['instagram','linkedin','tiktok','facebook','x','threads'];
+      var __hoId=null;
+      async function openHandoff(id){
+        var dlg=document.getElementById('hoDlg'); if(!dlg) return;
+        const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/handoff',{method:'POST',headers:{'content-type':'application/json'}});
+        const j=await r.json().catch(function(){return {};});
+        if(!r.ok){ alert(j.error||'Could not prepare the post'); return; }
+        __hoId=id;
+        document.getElementById('hoTitle').textContent='Post it on '+j.name;
+        document.getElementById('hoText').value=j.body||'';
+        document.getElementById('hoUrl').value='';
+        document.getElementById('hoErr').textContent='';
+        document.getElementById('hoCopied').textContent='';
+        var open=document.getElementById('hoOpen');
+        if(j.openUrl){ open.href=j.openUrl; open.textContent='Open '+j.name; open.hidden=false; } else { open.hidden=true; }
+        var dl=document.getElementById('hoMedia'), pv=document.getElementById('hoPreview');
+        pv.innerHTML='';
+        if(j.media&&j.media.url){
+          dl.href=j.media.url; dl.textContent=j.media.kind==='video'?'Download video':'Download image'; dl.hidden=false;
+          pv.innerHTML=j.media.kind==='video'
+            ?'<video src="'+esc(j.media.url)+'" controls muted playsinline preload="metadata"></video>'
+            :'<img src="'+esc(j.media.url)+'" alt="'+esc(j.media.alt||'The image for this post')+'">';
+        } else { dl.hidden=true; }
+        if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
+      }
+      (function(){
+        var dlg=document.getElementById('hoDlg'); if(!dlg) return;
+        document.getElementById('hoCopy').addEventListener('click',async function(){
+          var t=document.getElementById('hoText');
+          try{ await navigator.clipboard.writeText(t.value); }catch(e){ t.select(); document.execCommand&&document.execCommand('copy'); }
+          document.getElementById('hoCopied').textContent='Copied.';
+        });
+        document.getElementById('hoCancel').addEventListener('click',function(){ dlg.close?dlg.close():dlg.removeAttribute('open'); });
+        document.getElementById('hoDone').addEventListener('click',async function(){
+          if(!__hoId) return;
+          var b=this; b.disabled=true;
+          const r=await fetch('/api/studio/posts/'+encodeURIComponent(__hoId)+'/posted',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:document.getElementById('hoUrl').value})});
+          const j=await r.json().catch(function(){return {};});
+          b.disabled=false;
+          if(!r.ok){ document.getElementById('hoErr').textContent=j.error||'Could not mark it posted'; return; }
+          dlg.close?dlg.close():dlg.removeAttribute('open');
+          __hoId=null; await load();
+        });
+      })();
       async function publishNow(id){
         const r=await fetch('/api/studio/posts/'+id+'/publish',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});
@@ -1963,6 +2034,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       var LANG=${JSON.stringify(Object.fromEntries(Object.entries(CONTENT_LANGUAGES).map(([k, v]) => [k, v.label]))).replace(/</g, "\\u003c")};
       var ABBR={telegram:'TG',bluesky:'BS',mastodon:'MA',discord:'DC'};
       var LIVE=${JSON.stringify(IMPLEMENTED_PLATFORMS).replace(/</g, "\\u003c")};
+      var HAND=${JSON.stringify(HANDOFF_PLATFORMS).replace(/</g, "\\u003c")};
       var BLOCKED={self_approval:'Needs another approver',already_approved:'You approved; waiting on another',role:'Needs an approver'};
       function plat(p){ return pmPlat(p); }
       function abbr(p){ return ABBR[p]||plat(p).slice(0,2).toUpperCase(); }
@@ -2078,7 +2150,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           var ideas=(c.starter_calendar||[]).filter(function(x){ return x&&x.idea; }).slice(0,3);
           if(!ideas.length){ box.innerHTML=none; return; }
           box.innerHTML=ideas.map(function(x){
-            var pl=String(x.platform||'').toLowerCase(); var sub=[x.pillar,pl?(plat(pl)+(LIVE.indexOf(pl)<0?' (draft only)':'')):''].filter(Boolean).join(' · ');
+            var pl=String(x.platform||'').toLowerCase(); var sub=[x.pillar,pl?(plat(pl)+(LIVE.indexOf(pl)>=0?'':HAND.indexOf(pl)>=0?' (you post it)':' (draft only)')):''].filter(Boolean).join(' · ');
             return '<div class="st-idea"><svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg><p>'+esc(x.idea)+'</p>'
               +(sub?'<small>'+esc(sub)+'</small>':'')
               +'<button type="button" data-idea="'+esc(x.goal||x.idea)+'" data-platform="'+esc(String(x.platform||'').toLowerCase())+'">Draft it</button></div>';
@@ -5319,7 +5391,7 @@ export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_
         return n.kind==='post.submitted' ? '/queue' : '/app#post-'+encodeURIComponent(n.entity_id);
       }
       // People read words, not event codes.
-      var KIND_LABEL={'sale.recorded':'Sale','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
+      var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
         'post.commented':'Comment','post.publish_abandoned':'Publishing failed','post.approved':'Approved','post.rejected':'Rejected',
         'campaign.budget_approval_needed':'Budget needs approval','campaign.budget_submitted':'Budget submitted','join':'Joined'};
       function kindLabel(k){ return Object.prototype.hasOwnProperty.call(KIND_LABEL,k)?KIND_LABEL[k]:'Update'; }

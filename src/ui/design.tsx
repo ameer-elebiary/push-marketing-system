@@ -75,6 +75,11 @@ html{scrollbar-color:#C9CED6 transparent;scrollbar-width:thin}
 *,*::before,*::after{box-sizing:border-box}
 /* hidden always hides: component display rules (.btn is inline-flex) must not beat it. */
 [hidden]{display:none!important}
+.pm-dlg{border:1px solid var(--hairline);border-radius:var(--r-panel);padding:22px;max-width:560px;width:calc(100% - 32px);background:var(--glass-solid);color:var(--ink);box-shadow:var(--shadow-2)}
+.pm-dlg::backdrop{background:rgba(11,13,18,.36)}
+.pm-dlg h2{margin:0 0 4px;font-size:20px}
+.pm-dlg textarea{min-height:160px}
+.pm-dlg img,.pm-dlg video{max-width:100%;max-height:240px;border-radius:var(--r-inner);display:block;margin:8px 0}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
 @media (max-width:900px){html{scroll-padding-top:120px}}
 html:has(#pm-consent:not([hidden])){scroll-padding-bottom:96px}

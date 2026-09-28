@@ -45,6 +45,25 @@ export async function notifySales(db, accountId: string, postId: string, title: 
     }
   }
 }
+/**
+ * A hand-posted post is due: tell everyone who can post it. One line per person
+ * per post; a reschedule that falls due again re-marks it unread.
+ */
+export async function notifyHandoffDue(db, post, title: string, body: string | null, now = Date.now()) {
+  const { results } = await db.prepare(
+    "SELECT user_id FROM memberships WHERE account_id = ? AND role IN ('owner','admin','approver')"
+  ).bind(post.account_id).all();
+  for (const r of results || []) {
+    try {
+      await db.prepare(
+        `INSERT INTO notifications (id,account_id,user_id,kind,entity_type,entity_id,title,body,read_at,created_at)
+         VALUES (?,?,?,'post.handoff_due','post',?,?,?,NULL,?)
+         ON CONFLICT(id) DO UPDATE SET title = excluded.title, body = excluded.body, read_at = NULL, created_at = excluded.created_at`
+      ).bind(`handoff:${r.user_id}:${post.id}`, post.account_id, r.user_id, post.id, title, body, now).run();
+    } catch {
+    }
+  }
+}
 function clampLimit(raw2) {
   const requested = Math.trunc(Number(raw2));
   return Number.isFinite(requested) && requested > 0 ? Math.min(requested, MAX_LIMIT2) : DEFAULT_LIMIT2;

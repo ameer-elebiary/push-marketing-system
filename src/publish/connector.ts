@@ -73,6 +73,34 @@ export function hasConnector(platform) {
 }
 
 /**
+ * Channels mrkd writes for but cannot post to without the platform's app
+ * review. A person posts these: mrkd schedules them, reminds the team when one
+ * is due, and hands over the final text (tracked links included) and media.
+ */
+export const HANDOFF_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads"].filter((p) => !hasConnector(p));
+
+export function isHandoff(platform) {
+  return HANDOFF_PLATFORMS.includes(platform);
+}
+
+/**
+ * Where to post it. X, Threads and LinkedIn take the text prefilled; the rest
+ * open the site, and the copy button carries the words.
+ */
+export function handoffOpenUrl(platform, text) {
+  const t = encodeURIComponent(String(text ?? ""));
+  switch (platform) {
+    case "x": return `https://x.com/intent/post?text=${t}`;
+    case "threads": return `https://www.threads.net/intent/post?text=${t}`;
+    case "linkedin": return `https://www.linkedin.com/feed/?shareActive=true&text=${t}`;
+    case "tiktok": return "https://www.tiktok.com/upload";
+    case "instagram": return "https://www.instagram.com/";
+    case "facebook": return "https://www.facebook.com/";
+    default: return null;
+  }
+}
+
+/**
  * Why this post cannot be published, or null if it can.
  *
  * Separated out because "nothing was sent" has three causes and they need

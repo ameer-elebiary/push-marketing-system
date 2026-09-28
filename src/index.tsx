@@ -8,8 +8,8 @@ import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PN
 import { ALEXANDRIA_ARABIC_WOFF2, ONEST_WOFF2 } from "./brand/fonts";
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
-import { pruneNotifications } from "./db/notifications";
-import { listCalendarPosts, listDuePosts, markPublishedById, recordPublishFailure } from "./db/posts";
+import { notifyHandoffDue, pruneNotifications } from "./db/notifications";
+import { listCalendarPosts, listDuePosts, markHandoffNotified, markPublishedById, recordPublishFailure } from "./db/posts";
 import { getReportByToken } from "./db/research";
 import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
 import { buildCalendar } from "./calendar/ics";
@@ -27,7 +27,8 @@ import { notifyPublishAbandoned } from "./notify/workflow";
 import { captureError } from "./observability/capture";
 import { JOB, runCronJob } from "./observability/cron";
 import { systemHealth } from "./observability/health";
-import { publishToChannel } from "./publish/connector";
+import { isHandoff, publishToChannel } from "./publish/connector";
+import { platformName } from "./email/templates";
 import { MAX_PUBLISH_ATTEMPTS } from "./publish/failure";
 import { limitsForClient } from "./publish/limits";
 import { loadPostMedia } from "./publish/media";
@@ -356,6 +357,13 @@ async function runScheduledPublish(env: Env) {
   let published = 0;
   for (const post of due) {
     try {
+      // Nobody can post this one but a person: remind them, once.
+      if (isHandoff(post.platform)) {
+        const lead = String(post.body ?? "").replace(/\s+/g, " ").trim();
+        await notifyHandoffDue(env.DB, post, `Time to post on ${platformName(post.platform)}`, lead.length > 90 ? lead.slice(0, 89) + "\u2026" : lead || null);
+        await markHandoffNotified(env.DB, post.id, Date.now());
+        continue;
+      }
       const conn = await resolveConnection(env, post.account_id, post.platform);
       const media = await loadPostMedia(env, post, post.platform);
       // Campaign tagging is applied here, not on save: the stored body stays

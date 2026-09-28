@@ -29,7 +29,9 @@ import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
 import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
 import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
-import { publishToChannel } from "../publish/connector";
+import { handoffOpenUrl, isHandoff, publishToChannel } from "../publish/connector";
+import { safeHttpUrl } from "../research/url";
+import { platformName } from "../email/templates";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { csvObjects } from "../export/csv";
 import { clicksByPost, pruneCodes } from "../publish/tracking";
@@ -836,6 +838,52 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
     meta: { platform: post.platform, from: post.status, external_id: result.externalId ?? null, image_dropped: result.mediaNote ?? null }
   });
   return c.json({ ok: true, externalId: result.externalId, imageNote: result.mediaNote ?? null });
+});
+// Channels a person posts by hand (Instagram, TikTok, LinkedIn, ...). The same
+// gates as publishing, since handing over the final words is the publish.
+async function handoffPost(c) {
+  const accountId = c.get("accountId");
+  const post = await getPost(c.env.DB, accountId, c.req.param("id"));
+  if (!post) return { error: c.json({ error: "not found" }, 404) };
+  if (!isHandoff(post.platform)) return { error: c.json({ error: `mrkd publishes ${platformName(post.platform)} posts itself \u2014 use Publish now` }, 409) };
+  if (post.status === "published") return { error: c.json({ error: ALREADY_PUBLISHED }, 409) };
+  const refusal = terminalRefusal(post.status, "published");
+  if (refusal) return { error: c.json({ error: refusal }, 409) };
+  const settings = await getSettings(c.env.DB, accountId);
+  if (settings.social_requires_approval && !["approved", "ready", "scheduled"].includes(post.status)) {
+    return { error: c.json({ error: "approval required before posting" }, 409) };
+  }
+  return { post };
+}
+studioRoutes.post("/posts/:id/handoff", requireRole("approver"), async (c) => {
+  const got = await handoffPost(c);
+  if (got.error) return got.error;
+  const post = got.post;
+  // The words exactly as they should go out: campaign tags and tracked links in.
+  const ready = await preparePost(c.env, post);
+  const media = post.video_key ? { kind: "video", url: `/media/${encodeURIComponent(post.video_key)}` }
+    : post.image_key ? { kind: "image", url: `/media/${encodeURIComponent(post.image_key)}`, alt: post.image_alt ?? null } : null;
+  return c.json({ platform: post.platform, name: platformName(post.platform), body: ready.body, media, openUrl: handoffOpenUrl(post.platform, ready.body) });
+});
+studioRoutes.post("/posts/:id/posted", requireRole("approver"), async (c) => {
+  const got = await handoffPost(c);
+  if (got.error) return got.error;
+  const post = got.post, accountId = c.get("accountId");
+  const raw = await c.req.json().catch(() => ({}));
+  const given = typeof raw?.url === "string" ? raw.url.trim() : "";
+  const link = given ? safeHttpUrl(given) : null;
+  if (given && !link) return c.json({ error: "that does not look like a link to the post" }, 400);
+  await markPublished(c.env.DB, accountId, post.id, nowMs(), link);
+  const ready = await preparePost(c.env, post);
+  if (c.env.APP_ORIGIN) await pruneCodes(c.env.DB, accountId, post.id, ready.body, c.env.APP_ORIGIN).catch(() => {});
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "post.published",
+    entity_type: "post",
+    entity_id: post.id,
+    summary: `Posted to ${platformName(post.platform)} by hand`,
+    meta: { platform: post.platform, from: post.status, by_hand: true, url: link }
+  });
+  return c.json({ ok: true });
 });
 studioRoutes.post("/posts/:id/retry-publish", requireRole("approver"), workflowLimit, async (c) => {
   const accountId = c.get("accountId");

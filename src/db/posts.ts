@@ -125,7 +125,11 @@ export async function listPendingReview(db, accountId, brandId?) {
 }
 var CLEAR_PUBLISH_FAILURE = "publish_attempts = 0, publish_last_error = NULL, publish_next_attempt_at = NULL, publish_failed_at = NULL";
 export async function schedulePost(db, accountId, postId, whenMs) {
-  await db.prepare(`UPDATE posts SET scheduled_at = ?, status = 'scheduled', ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, postId, accountId).run();
+  await db.prepare(`UPDATE posts SET scheduled_at = ?, status = 'scheduled', handoff_notified_at = NULL, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, postId, accountId).run();
+}
+/** A hand-posted post fell due and the team was told: the scheduler leaves it alone now. */
+export async function markHandoffNotified(db, postId, whenMs) {
+  await db.prepare("UPDATE posts SET handoff_notified_at = ? WHERE id = ? AND status = 'scheduled'").bind(whenMs, postId).run();
 }
 export async function markPublished(db, accountId, postId, whenMs, externalId = null) {
   await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, externalId, postId, accountId).run();
@@ -150,7 +154,7 @@ var DUE_PER_ACCOUNT_CAP = 50;
 var DUE_SCAN_WINDOW = DUE_BATCH * 3;
 export async function listDuePosts(db, nowMs2) {
   const { results } = await db.prepare(
-    "SELECT * FROM posts WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ? AND (publish_next_attempt_at IS NULL OR publish_next_attempt_at <= ?) ORDER BY scheduled_at, id LIMIT ?"
+    "SELECT * FROM posts WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= ? AND (publish_next_attempt_at IS NULL OR publish_next_attempt_at <= ?) AND handoff_notified_at IS NULL ORDER BY scheduled_at, id LIMIT ?"
   ).bind(nowMs2, nowMs2, DUE_SCAN_WINDOW).all();
   const takenPerAccount = new Map();
   const batch = [];

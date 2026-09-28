@@ -1,7 +1,7 @@
 import type { Env } from "../types";
 import { countForPlatform, limitFor } from "./limits";
 import { preparePost } from "./prepare";
-import { TELEGRAM_CAPTION_MAX, publishBlocker } from "./connector";
+import { TELEGRAM_CAPTION_MAX, isHandoff, publishBlocker } from "./connector";
 import { resolveConnection } from "./resolve";
 import { describePostMedia, imageWarning } from "./media";
 import { findLinks } from "./utm";
@@ -71,7 +71,8 @@ export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
 export async function checkSchedulable(
   env: Env, post, fetchImpl: typeof fetch = fetch, opts: { linkBudget?: { left: number } } = {},
 ): Promise<PublishCheck> {
-  const blocked = publishBlocker(post, await resolveConnection(env, post.account_id, post.platform));
+  // A hand-posted channel needs no connection: a person posts it when it is due.
+  const blocked = isHandoff(post.platform) ? null : publishBlocker(post, await resolveConnection(env, post.account_id, post.platform));
   if (blocked) return { ok: false, error: blocked, blocked: true };
   const check = await checkPublishable(env, post);
   if (!check.ok) return check;
