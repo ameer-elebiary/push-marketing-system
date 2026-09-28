@@ -1236,6 +1236,21 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // Channels a person can post by hand. MUST MATCH
       // HANDOFF_PLATFORMS (src/publish/connector.ts); a test holds the two together.
       var __handoff=['instagram','linkedin','tiktok','facebook','x','threads'];
+      // Where a published post lives, read off the id its platform gave back:
+      // a web link (Mastodon, or one pasted after posting by hand), a Bluesky
+      // at:// record, or a LinkedIn share URN. Only http(s) ever becomes a link.
+      function liveUrl(p){
+        var id=String(p.external_id||'');
+        var m=/^at:\\/\\/([^/]+)\\/app\\.bsky\\.feed\\.post\\/([^/]+)$/.exec(id);
+        if(m) return 'https://bsky.app/profile/'+encodeURIComponent(m[1])+'/post/'+encodeURIComponent(m[2]);
+        if(/^urn:li:(share|ugcPost|activity):\\d+$/.test(id)) return 'https://www.linkedin.com/feed/update/'+id+'/';
+        try{ var u=new URL(id); return u.protocol==='https:'||u.protocol==='http:'?u.href:null; }catch(e){ return null; }
+      }
+      function liveLink(p){
+        if(p.status!=='published') return '';
+        var u=liveUrl(p); if(!u) return '';
+        return ' <a class="pm-meta" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">View post</a>';
+      }
       // Channels mrkd posts to itself. MUST MATCH IMPLEMENTED_PLATFORMS (same test).
       var __autoPost=['telegram','discord','slack','bluesky','mastodon','linkedin'];
       var __canReview=false;
@@ -1588,7 +1603,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           '<article id="post-'+esc(p.id)+'" class="st-post">'
           +'<div class="st-post-hd">'
             +'<input type="checkbox" class="selbox" value="'+esc(p.id)+'" onchange="updateSel()" aria-label="select post">'
-            +'<span class="pill">'+esc(pmPlat(p.platform))+'</span>'+statusLabel(p)
+            +'<span class="pill">'+esc(pmPlat(p.platform))+'</span>'+statusLabel(p)+liveLink(p)
           +'</div>'+provenance(p)
           // The editor is clipped to ~3 lines too, and a writer editing a long post
           // was scrolling inside a 74px box. Same disclosure, same button, same

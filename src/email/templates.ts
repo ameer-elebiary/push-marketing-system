@@ -71,7 +71,7 @@ export function handoffDueEmail(opts: { platform: string; snippet: string; postU
   const subject = `Time to post on ${name}`;
   const html = emailFrame(`
     ${emailTitle(`Time to post on ${escapeHtml(name)}`)}
-    <p>A scheduled ${escapeHtml(name)} post is due. mrkd cannot post to ${escapeHtml(name)} for you yet, so it has the final words, links and image ready to copy.</p>
+    <p>A scheduled ${escapeHtml(name)} post is due. ${opts.platform === "linkedin" ? "LinkedIn is not connected to mrkd" : `mrkd cannot post to ${escapeHtml(name)} for you yet`}, so it has the final words, links and image ready to copy.</p>
     ${emailNote(opts.snippet)}
     ${emailButton(opts.postUrl, "Open the post")}
     <p style="color:#636B7A">After you post it, press “I posted it” so its results count.</p>

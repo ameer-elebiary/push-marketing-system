@@ -9,7 +9,8 @@ import { ALEXANDRIA_ARABIC_WOFF2, ONEST_WOFF2 } from "./brand/fonts";
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
 import { notifyHandoffDue, notifyResultsDue, pruneNotifications } from "./db/notifications";
-import { emailHandoffDue } from "./notify/handoff";
+import { handoffEmails } from "./notify/handoff";
+import { sendEmailBatch } from "./email/send";
 import { SYNC_PLATFORMS } from "./measure/sync";
 import { listCalendarPosts, listDuePosts, listResultsDue, markHandoffNotified, markPublishedById, markResultsNudged, recordPublishFailure } from "./db/posts";
 import { getReportByToken } from "./db/research";
@@ -357,6 +358,8 @@ app.get("/hq", (c) => c.html(<HqPage />));
 async function runScheduledPublish(env: Env) {
   const due = await listDuePosts(env.DB, Date.now());
   let published = 0;
+  // Reminder emails go out together after the loop, in one batch call.
+  const reminderMail: any[] = [];
   for (const post of due) {
     try {
       const conn = await resolveConnection(env, post.account_id, post.platform);
@@ -364,10 +367,11 @@ async function runScheduledPublish(env: Env) {
       if (needsHand(post.platform, conn)) {
         const lead = String(post.body ?? "").replace(/\s+/g, " ").trim();
         const snippet = lead.length > 90 ? lead.slice(0, 89) + "\u2026" : lead;
-        // Stamp first: a failed email must not make the next sweep remind twice.
-        await markHandoffNotified(env.DB, post.id, Date.now());
+        // Claim first: only the sweep that claims it reminds, and a failed
+        // email never makes the next sweep remind twice.
+        if (!(await markHandoffNotified(env.DB, post.id, post.scheduled_at, Date.now()))) continue;
         await notifyHandoffDue(env.DB, post, `Time to post on ${platformName(post.platform)}`, snippet || null);
-        await emailHandoffDue(env, post, snippet).catch(() => 0);
+        reminderMail.push(...(await handoffEmails(env, post, snippet).catch(() => [])));
         continue;
       }
       const media = await loadPostMedia(env, post, post.platform);
@@ -393,6 +397,7 @@ async function runScheduledPublish(env: Env) {
       await handlePublishFailure(env, post, e);
     }
   }
+  if (reminderMail.length) await sendEmailBatch(env, reminderMail).catch(() => 0);
   return published;
 }
 async function handlePublishFailure(env: Env, post, rawError, permanent = false) {

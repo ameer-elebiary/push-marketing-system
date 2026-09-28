@@ -2,6 +2,31 @@ import type { Env } from "../types";
 import type { ResendResult } from "../types";
 
 // src/email/send.ts
+/**
+ * Many at once through Resend's batch endpoint (up to 100 a call): one request
+ * instead of one per person, so a 9am burst of reminders is not throttled into
+ * silence. Returns how many Resend accepted.
+ */
+export async function sendEmailBatch(env: Env, msgs: any[], fetchImpl = fetch) {
+  if (!env.RESEND_API_KEY || !msgs.length) return 0;
+  let sent = 0;
+  for (let i = 0; i < msgs.length; i += 100) {
+    const chunk = msgs.slice(i, i + 100).map((m) => ({
+      from: env.EMAIL_FROM, to: [m.to], subject: m.subject, html: m.html,
+      ...(m.text ? { text: m.text } : {}), ...(m.headers ? { headers: m.headers } : {}),
+    }));
+    try {
+      const res = await fetchImpl("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+        body: JSON.stringify(chunk),
+      });
+      if (res.ok) sent += chunk.length;
+    } catch {
+    }
+  }
+  return sent;
+}
 export async function sendEmail(env: Env, msg, fetchImpl = fetch) {
   if (!env.RESEND_API_KEY) return { sent: false, skipped: true };
   try {

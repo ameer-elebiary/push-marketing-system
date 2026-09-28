@@ -141,18 +141,28 @@ export async function listResultsDue(db, now: number, autoSynced: string[], limi
        AND p.platform NOT IN (${autoSynced.map(() => "?").join(",") || "''"})
        AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND m.id NOT LIKE 'lt:%' AND m.id NOT LIKE 'so:%')
      ORDER BY p.published_at LIMIT ?`
-  ).bind(now - RESULTS_NUDGE_AFTER_MS, now - 14 * 86400000, ...autoSynced, limit).all();
+  ).bind(now - RESULTS_NUDGE_AFTER_MS, now - 7 * 86400000, ...autoSynced, limit).all();
   return results || [];
 }
 export async function markResultsNudged(db, postId, whenMs) {
   await db.prepare("UPDATE posts SET results_nudged_at = ? WHERE id = ?").bind(whenMs, postId).run();
 }
-/** A hand-posted post fell due and the team was told: the scheduler leaves it alone now. */
-export async function markHandoffNotified(db, postId, whenMs) {
-  await db.prepare("UPDATE posts SET handoff_notified_at = ? WHERE id = ? AND status = 'scheduled'").bind(whenMs, postId).run();
+/**
+ * Claim a due hand-posted post for its one reminder. Only the sweep that flips
+ * the stamp from NULL, for the time it was due, may send it: an overlapping
+ * sweep, a reschedule, a delete or an "I posted it" in between all make this
+ * false, and the caller then says nothing.
+ */
+export async function markHandoffNotified(db, postId, scheduledAt, whenMs) {
+  const r = await db.prepare(
+    "UPDATE posts SET handoff_notified_at = ? WHERE id = ? AND status = 'scheduled' AND scheduled_at = ? AND handoff_notified_at IS NULL"
+  ).bind(whenMs, postId, scheduledAt).run();
+  return (r?.meta?.changes ?? 0) === 1;
 }
+/** True when this call published it; false when it was already published (the first record stands). */
 export async function markPublished(db, accountId, postId, whenMs, externalId = null) {
-  await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ?`).bind(whenMs, externalId, postId, accountId).run();
+  const r = await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND account_id = ? AND status <> 'published'`).bind(whenMs, externalId, postId, accountId).run();
+  return (r?.meta?.changes ?? 1) > 0;
 }
 export async function deletePost(db, accountId, postId) {
   await db.batch([
@@ -197,7 +207,8 @@ export async function listDuePosts(db, nowMs2) {
   return batch;
 }
 export async function markPublishedById(db, postId, whenMs, externalId = null) {
-  await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ?`).bind(whenMs, externalId, postId).run();
+  const r = await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND status <> 'published'`).bind(whenMs, externalId, postId).run();
+  return (r?.meta?.changes ?? 1) > 0;
 }
 export async function recordPublishFailure(db, post, rawError, nowMs2, permanent = false) {
   const attempts = (post.publish_attempts ?? 0) + 1;

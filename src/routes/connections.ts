@@ -99,8 +99,10 @@ export async function readLinkedinState(secret: string, state: string, now = Dat
   const parts = String(state ?? "").split(".");
   if (parts.length !== 4) return null;
   const [accountId, userId, at, sig] = parts;
-  const expected = await signLinkedinState(secret, accountId, userId, Number(at));
-  if (expected.split(".")[3] !== sig) return null;
+  const expected = (await signLinkedinState(secret, accountId, userId, Number(at))).split(".")[3];
+  let diff = expected.length ^ sig.length;
+  for (let i = 0; i < Math.min(expected.length, sig.length); i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff !== 0) return null;
   if (!(now - Number(at) >= 0 && now - Number(at) <= STATE_TTL_MS)) return null;
   return { accountId, userId };
 }

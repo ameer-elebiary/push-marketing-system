@@ -29,7 +29,7 @@ import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
 import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
 import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
-import { handoffOpenUrl, isHandoff, publishToChannel } from "../publish/connector";
+import { handoffOpenUrl, isHandoff, needsHand, publishToChannel } from "../publish/connector";
 import { safeHttpUrl } from "../research/url";
 import { platformName } from "../email/templates";
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
@@ -846,6 +846,10 @@ async function handoffPost(c) {
   const post = await getPost(c.env.DB, accountId, c.req.param("id"));
   if (!post) return { error: c.json({ error: "not found" }, 404) };
   if (!isHandoff(post.platform)) return { error: c.json({ error: `mrkd publishes ${platformName(post.platform)} posts itself \u2014 use Publish now` }, 409) };
+  // LinkedIn with a live sign-in: mrkd posts it at its time. Handing it over
+  // too is how the same post goes out twice.
+  const conn = await resolveConnection(c.env, accountId, post.platform).catch(() => null);
+  if (!needsHand(post.platform, conn)) return { error: c.json({ error: `${platformName(post.platform)} is connected, so mrkd posts this itself \u2014 use Publish now or leave it scheduled` }, 409) };
   if (post.status === "published") return { error: c.json({ error: ALREADY_PUBLISHED }, 409) };
   const refusal = terminalRefusal(post.status, "published");
   if (refusal) return { error: c.json({ error: refusal }, 409) };
@@ -873,7 +877,7 @@ studioRoutes.post("/posts/:id/posted", requireRole("approver"), async (c) => {
   const given = typeof raw?.url === "string" ? raw.url.trim() : "";
   const link = given ? safeHttpUrl(given) : null;
   if (given && !link) return c.json({ error: "that does not look like a link to the post" }, 400);
-  await markPublished(c.env.DB, accountId, post.id, nowMs(), link);
+  if (!(await markPublished(c.env.DB, accountId, post.id, nowMs(), link))) return c.json({ error: ALREADY_PUBLISHED }, 409);
   const ready = await preparePost(c.env, post);
   if (c.env.APP_ORIGIN) await pruneCodes(c.env.DB, accountId, post.id, ready.body, c.env.APP_ORIGIN).catch(() => {});
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {

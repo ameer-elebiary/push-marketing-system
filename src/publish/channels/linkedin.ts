@@ -99,7 +99,9 @@ export async function linkedinPublish(creds, text: string, fetchImpl: typeof fet
     };
     if (image) body.content = { media: { id: image, ...(media?.alt ? { altText: String(media.alt).slice(0, 4086) } : {}) } };
     const res = await fetchImpl("https://api.linkedin.com/rest/posts", { method: "POST", headers: headers(creds.accessToken, version), body: JSON.stringify(body) });
-    if (res.status === 401) return { ok: false, error: "LinkedIn refused the sign-in — reconnect LinkedIn in Settings", permanent: true };
+    // 401: the sign-in is gone. 403: the permission is (revoked, or never
+    // granted). Neither gets better by retrying for two days.
+    if (res.status === 401 || res.status === 403) return { ok: false, error: "LinkedIn refused the sign-in — reconnect LinkedIn in Settings", permanent: true };
     if (!res.ok) {
       const e = (await res.json().catch(() => null)) as any;
       return { ok: false, error: `linkedin ${res.status}${e?.message ? `: ${String(e.message).slice(0, 200)}` : ""}` };

@@ -89,9 +89,16 @@ export function isHandoff(platform) {
   return HANDOFF_PLATFORMS.includes(platform);
 }
 
-/** A due post goes to a person when mrkd cannot post it: no connector, or none connected. */
-export function needsHand(platform, conn) {
-  return isHandoff(platform) && !(hasConnector(platform) && conn);
+/**
+ * A due post goes to a person when mrkd cannot post it: no connector, none
+ * connected, or a sign-in that has expired (LinkedIn's lasts about 60 days).
+ * A reminder beats a post that fails and is abandoned.
+ */
+export function needsHand(platform, conn, now = Date.now()) {
+  if (!isHandoff(platform)) return false;
+  if (!hasConnector(platform) || !conn) return true;
+  const exp = Number(conn.creds?.expiresAt);
+  return Number.isFinite(exp) && exp > 0 && exp <= now;
 }
 
 /**

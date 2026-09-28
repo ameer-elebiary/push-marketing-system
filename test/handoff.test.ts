@@ -46,7 +46,9 @@ describe("hand-posted channels", () => {
     const fresh = w.db.sqlite.prepare("SELECT * FROM posts WHERE id = ?").get(post.id) as any;
     await notifyHandoffDue(w.db, fresh, "Time to post on Instagram", "New beans");
     await notifyHandoffDue(w.db, fresh, "Time to post on Instagram", "New beans");
-    await markHandoffNotified(w.db, post.id, 2000);
+    expect(await markHandoffNotified(w.db, post.id, 1000, 2000)).toBe(true);
+    // A second, overlapping sweep does not get to remind again.
+    expect(await markHandoffNotified(w.db, post.id, 1000, 2000)).toBe(false);
     expect(await listDuePosts(w.db, 3000)).toEqual([]);
     const n = w.db.sqlite.prepare("SELECT kind, entity_id FROM notifications WHERE account_id = ? AND user_id = ?").all(a.accountId, a.userId);
     expect(n).toEqual([{ kind: "post.handoff_due", entity_id: post.id }]);
@@ -97,7 +99,7 @@ describe("post reminder emails", () => {
     const ed = await w.signup("ed");
     w.addSeat(ed.userId, a.accountId, "editor");
     const sent: any[] = [];
-    vi.stubGlobal("fetch", (async (_u: any, init: any) => { sent.push(JSON.parse(init.body)); return Response.json({ id: "e1" }); }) as any);
+    vi.stubGlobal("fetch", (async (u: any, init: any) => { expect(String(u)).toBe("https://api.resend.com/emails/batch"); sent.push(...JSON.parse(init.body)); return Response.json({ data: [] }); }) as any);
     Object.assign(w.env, { RESEND_API_KEY: "re_test", EMAIL_FROM: "mrkd <hi@mrkd.test>" });
     await setNotifyPrefs(w.db, a.accountId, b.userId, { post_reminders: false });
 
@@ -113,5 +115,41 @@ describe("post reminder emails", () => {
     expect(claim).toMatchObject({ kind: "reminders" });
     await setNotifyPrefs(w.db, a.accountId, a.userId, { post_reminders: false });
     expect(await getNotifyPrefs(w.db, a.accountId, a.userId)).toEqual({ approval_digest: true, weekly_digest: true, post_reminders: false });
+  });
+});
+
+describe("review fixes", () => {
+  it("a reschedule between listing and reminding wins: no reminder for the old time", async () => {
+    const { w, a, post } = await world();
+    await schedulePost(w.db, a.accountId, post.id, 1000);
+    const listed = (await listDuePosts(w.db, 2000))[0] as any;
+    await schedulePost(w.db, a.accountId, post.id, 50_000);
+    expect(await markHandoffNotified(w.db, listed.id, listed.scheduled_at, 2100)).toBe(false);
+    expect((await listDuePosts(w.db, 60_000)).map((p: any) => p.id)).toEqual([post.id]);
+  });
+
+  it("a connected LinkedIn post is not handed over, and an expired sign-in is", async () => {
+    const { encryptSecret } = await import("../src/crypto/secrets");
+    const { upsertConnection } = await import("../src/db/connections");
+    const { needsHand } = await import("../src/publish/connector");
+    const { w, a, post } = await world("linkedin");
+    const save = async (expiresAt: number) => upsertConnection(w.db, a.accountId, "linkedin",
+      await encryptSecret(JSON.stringify({ accessToken: "t", personUrn: "urn:li:person:1", expiresAt }), w.env.CREDENTIALS_KEY));
+    await save(Date.now() + 86_400_000);
+    const r = await a.b.req("POST", `/api/studio/posts/${post.id}/handoff`);
+    expect(r.status).toBe(409);
+    expect(r.json.error).toContain("connected");
+    await save(Date.now() - 1000);
+    expect((await a.b.req("POST", `/api/studio/posts/${post.id}/handoff`)).status).toBe(200);
+    expect(needsHand("linkedin", { creds: { expiresAt: 5 } }, 10)).toBe(true);
+    expect(needsHand("linkedin", { creds: { expiresAt: 50 } }, 10)).toBe(false);
+  });
+
+  it("a post is published once: the first record stands", async () => {
+    const { markPublished, markPublishedById } = await import("../src/db/posts");
+    const { w, a, post } = await world();
+    expect(await markPublished(w.db, a.accountId, post.id, 1, "https://first")).toBe(true);
+    expect(await markPublishedById(w.db, post.id, 2, "second")).toBe(false);
+    expect(w.db.sqlite.prepare("SELECT external_id, published_at FROM posts WHERE id = ?").get(post.id)).toEqual({ external_id: "https://first", published_at: 1 });
   });
 });
