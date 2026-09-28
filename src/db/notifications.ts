@@ -114,13 +114,13 @@ export async function pruneNotifications(db, nowMs2, maxRows = PRUNE_MAX_PER_RUN
   return res.meta.changes ?? 0;
 }
 // Absent row means opted IN to both, matching the column defaults.
-var DEFAULT_NOTIFY_PREFS = { approval_digest: true, weekly_digest: true };
+var DEFAULT_NOTIFY_PREFS = { approval_digest: true, weekly_digest: true, post_reminders: true };
 export async function getNotifyPrefs(db, accountId, userId) {
   const row = await db.prepare(
-    "SELECT approval_digest, weekly_digest FROM notify_prefs WHERE account_id = ? AND user_id = ?"
+    "SELECT approval_digest, weekly_digest, post_reminders FROM notify_prefs WHERE account_id = ? AND user_id = ?"
   ).bind(accountId, userId).first();
   return row
-    ? { approval_digest: row.approval_digest === 1, weekly_digest: row.weekly_digest === 1 }
+    ? { approval_digest: row.approval_digest === 1, weekly_digest: row.weekly_digest === 1, post_reminders: row.post_reminders !== 0 }
     : { ...DEFAULT_NOTIFY_PREFS };
 }
 /**
@@ -128,7 +128,7 @@ export async function getNotifyPrefs(db, accountId, userId) {
  * touched, which is what lets an unsubscribe link for one digest leave the
  * other alone.
  */
-export async function setNotifyPrefs(db, accountId, userId, patch: { approval_digest?: boolean; weekly_digest?: boolean }) {
+export async function setNotifyPrefs(db, accountId, userId, patch: { approval_digest?: boolean; weekly_digest?: boolean; post_reminders?: boolean }) {
   // Only the columns in the patch are written, in one statement. A read then
   // a write of both let two concurrent changes -- an unsubscribe link and a
   // Settings toggle -- race, and the later one quietly undid the opt-out the
@@ -136,14 +136,16 @@ export async function setNotifyPrefs(db, accountId, userId, patch: { approval_di
   const bit = (v?: boolean) => (v === undefined ? null : v ? 1 : 0);
   const a = bit(patch.approval_digest);
   const w = bit(patch.weekly_digest);
+  const pr = bit(patch.post_reminders);
   await db.prepare(
-    `INSERT INTO notify_prefs (account_id, user_id, approval_digest, weekly_digest, updated_at)
-     VALUES (?, ?, COALESCE(?, 1), COALESCE(?, 1), ?)
+    `INSERT INTO notify_prefs (account_id, user_id, approval_digest, weekly_digest, post_reminders, updated_at)
+     VALUES (?, ?, COALESCE(?, 1), COALESCE(?, 1), COALESCE(?, 1), ?)
      ON CONFLICT(account_id, user_id) DO UPDATE SET
        approval_digest = COALESCE(?, approval_digest),
        weekly_digest = COALESCE(?, weekly_digest),
+       post_reminders = COALESCE(?, post_reminders),
        updated_at = excluded.updated_at`
-  ).bind(accountId, userId, a, w, Date.now(), a, w).run();
+  ).bind(accountId, userId, a, w, pr, Date.now(), a, w, pr).run();
   return await getNotifyPrefs(db, accountId, userId);
 }
 /** Kept for callers that only ever touched the approval digest. */

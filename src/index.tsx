@@ -9,6 +9,7 @@ import { ALEXANDRIA_ARABIC_WOFF2, ONEST_WOFF2 } from "./brand/fonts";
 import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
 import { notifyHandoffDue, notifyResultsDue, pruneNotifications } from "./db/notifications";
+import { emailHandoffDue } from "./notify/handoff";
 import { SYNC_PLATFORMS } from "./measure/sync";
 import { listCalendarPosts, listDuePosts, listResultsDue, markHandoffNotified, markPublishedById, markResultsNudged, recordPublishFailure } from "./db/posts";
 import { getReportByToken } from "./db/research";
@@ -265,7 +266,7 @@ app.get("/unsubscribe/:token", async (c) => {
 app.post("/unsubscribe/:token", async (c) => {
   const claim = await verifyUnsubscribeToken(c.env.CREDENTIALS_KEY, c.req.param("token"));
   if (!claim) return c.html(<UnsubscribePage ok={false} />, 400);
-  const key = claim.kind === "weekly" ? "weekly_digest" : "approval_digest";
+  const key = claim.kind === "weekly" ? "weekly_digest" : claim.kind === "reminders" ? "post_reminders" : "approval_digest";
   await setNotifyPrefs(c.env.DB, claim.accountId, claim.userId, { [key]: false });
   return c.html(<UnsubscribePage ok={true} kind={claim.kind} />);
 });
@@ -362,8 +363,11 @@ async function runScheduledPublish(env: Env) {
       // Nobody can post this one but a person: remind them, once.
       if (needsHand(post.platform, conn)) {
         const lead = String(post.body ?? "").replace(/\s+/g, " ").trim();
-        await notifyHandoffDue(env.DB, post, `Time to post on ${platformName(post.platform)}`, lead.length > 90 ? lead.slice(0, 89) + "\u2026" : lead || null);
+        const snippet = lead.length > 90 ? lead.slice(0, 89) + "\u2026" : lead;
+        // Stamp first: a failed email must not make the next sweep remind twice.
         await markHandoffNotified(env.DB, post.id, Date.now());
+        await notifyHandoffDue(env.DB, post, `Time to post on ${platformName(post.platform)}`, snippet || null);
+        await emailHandoffDue(env, post, snippet).catch(() => 0);
         continue;
       }
       const media = await loadPostMedia(env, post, post.platform);

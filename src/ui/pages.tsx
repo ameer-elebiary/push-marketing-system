@@ -3077,6 +3077,10 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <input type="checkbox" id="n_weeklyDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
         {"Email me the weekly digest \u2014 revenue, ROI and your top post"}
       </label>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:10px 0 0">
+        <input type="checkbox" id="n_postReminders" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
+        {"Email me when a post is due to be posted by hand (Instagram, TikTok and the like)"}
+      </label>
       <p id="n_prefMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
     </div>
   </Section>
@@ -3500,19 +3504,21 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           // Absent means opted IN \u2014 the same default the server applies.
           document.getElementById('n_approvalDigest').checked=p.approval_digest!==false;
           document.getElementById('n_weeklyDigest').checked=p.weekly_digest!==false;
+          document.getElementById('n_postReminders').checked=p.post_reminders!==false;
         }catch(e){}
       }
       async function saveNotifyPrefs(){
         var msg=document.getElementById('n_prefMsg');
         var on=document.getElementById('n_approvalDigest').checked;
         var weekly=document.getElementById('n_weeklyDigest').checked;
-        const r=await fetch('/api/notifications/prefs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({approval_digest:on,weekly_digest:weekly})});
+        var rem=document.getElementById('n_postReminders').checked;
+        const r=await fetch('/api/notifications/prefs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({approval_digest:on,weekly_digest:weekly,post_reminders:rem})});
         if(!r.ok){
           msg.textContent=(await r.json().catch(function(){return {};})).error||'could not save your notification preference';
           await loadNotifyPrefs();
           return;
         }
-        msg.textContent='Saved. Daily summary '+(on?'on':'off')+', weekly digest '+(weekly?'on':'off')+'.';
+        msg.textContent='Saved. Daily summary '+(on?'on':'off')+', weekly digest '+(weekly?'on':'off')+', post reminders '+(rem?'on':'off')+'.';
       }
       async function loadWhiteLabel(){
         const r=await fetch('/api/whitelabel'); if(!r.ok) return;
@@ -4089,6 +4095,8 @@ export var UnsubscribePage = ({ ok, kind, confirm }: { ok: any; kind?: any; conf
         <p style="color:var(--ink-3)">
           {kind === "weekly"
             ? "Stop the weekly digest to this address. Everything else about your account stays the same."
+            : kind === "reminders"
+            ? "Stop the emails that say a post is due to be posted. You will still see them under Notifications in the app."
             : "Stop the review-queue summaries to this address. You will still see the queue in the app."}
         </p>
         <form method="post" style="margin:0">
@@ -4099,6 +4107,8 @@ export var UnsubscribePage = ({ ok, kind, confirm }: { ok: any; kind?: any; conf
         <p style="color:var(--ink-3)">
           {kind === "weekly"
             ? "No more weekly digests to this address. Everything else about your account is unchanged."
+            : kind === "reminders"
+            ? "No more post reminders to this address. You will still see them under Notifications in the app."
             : "No more review-queue summaries to this address. You will still see the queue in the app."}
         </p>
         <p style="color:var(--ink-3);font-size:13px">{"Changed your mind? Turn it back on in Settings \u2192 Notifications."}</p>

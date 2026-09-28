@@ -66,6 +66,19 @@ export function approvalEmail(opts) {
   const text = `Your ${platformName(opts.platform)} post was approved.${opts.note ? ` Note: ${opts.note}` : ""} ${opts.appUrl}`;
   return { subject, html, text };
 }
+export function handoffDueEmail(opts: { platform: string; snippet: string; postUrl: string; unsubUrl?: string | null }) {
+  const name = platformName(opts.platform);
+  const subject = `Time to post on ${name}`;
+  const html = emailFrame(`
+    ${emailTitle(`Time to post on ${escapeHtml(name)}`)}
+    <p>A scheduled ${escapeHtml(name)} post is due. mrkd cannot post to ${escapeHtml(name)} for you yet, so it has the final words, links and image ready to copy.</p>
+    ${emailNote(opts.snippet)}
+    ${emailButton(opts.postUrl, "Open the post")}
+    <p style="color:#636B7A">After you post it, press “I posted it” so its results count.</p>
+  `, { footerNote: opts.unsubUrl ? `Don’t want these? <a href="${opts.unsubUrl}" style="color:#636B7A">Stop post reminders</a>.` : undefined });
+  const text = `Time to post on ${name}.\n\n${opts.snippet}\n\nOpen the post: ${opts.postUrl}\nAfter you post it, press "I posted it" so its results count.${opts.unsubUrl ? `\n\nStop post reminders: ${opts.unsubUrl}` : ""}`;
+  return { subject, html, text };
+}
 // Channel slugs are data; people read names.
 var PLATFORM_NAMES = { telegram: "Telegram", bluesky: "Bluesky", mastodon: "Mastodon", discord: "Discord", slack: "Slack",
   instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads" };

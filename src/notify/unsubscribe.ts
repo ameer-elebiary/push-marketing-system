@@ -11,9 +11,9 @@
  * already has to have; a missing key means no links, not weak ones.
  */
 
-export type DigestKind = "weekly" | "approval";
+export type DigestKind = "weekly" | "approval" | "reminders";
 
-const KINDS: DigestKind[] = ["weekly", "approval"];
+const KINDS: DigestKind[] = ["weekly", "approval", "reminders"];
 
 function b64url(bytes: Uint8Array) {
   let s = "";

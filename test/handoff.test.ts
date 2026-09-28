@@ -85,3 +85,33 @@ describe("hand-posted channels", () => {
     expect(r.json.error).toContain("Publish now");
   });
 });
+
+describe("post reminder emails", () => {
+  it("email approvers who have not turned them off, with their own unsubscribe", async () => {
+    const { emailHandoffDue } = await import("../src/notify/handoff");
+    const { setNotifyPrefs, getNotifyPrefs } = await import("../src/db/notifications");
+    const { unsubscribeUrl, verifyUnsubscribeToken } = await import("../src/notify/unsubscribe");
+    const { w, a, post } = await world();
+    const b = await w.signup("bea");
+    w.addSeat(b.userId, a.accountId, "approver");
+    const ed = await w.signup("ed");
+    w.addSeat(ed.userId, a.accountId, "editor");
+    const sent: any[] = [];
+    vi.stubGlobal("fetch", (async (_u: any, init: any) => { sent.push(JSON.parse(init.body)); return Response.json({ id: "e1" }); }) as any);
+    Object.assign(w.env, { RESEND_API_KEY: "re_test", EMAIL_FROM: "mrkd <hi@mrkd.test>" });
+    await setNotifyPrefs(w.db, a.accountId, b.userId, { post_reminders: false });
+
+    expect(await emailHandoffDue(w.env, post, "New beans are in")).toBe(1);
+    expect(sent.map((m) => m.to[0])).toEqual([a.email]);
+    expect(sent[0].subject).toBe("Time to post on Instagram");
+    expect(sent[0].html).toContain(`/app#post-${post.id}`);
+    vi.unstubAllGlobals();
+
+    // The link turns off post reminders only.
+    const link = await unsubscribeUrl("https://app.test", w.env.CREDENTIALS_KEY, "reminders", a.accountId, a.userId);
+    const claim = await verifyUnsubscribeToken(w.env.CREDENTIALS_KEY, link!.split("/unsubscribe/")[1]);
+    expect(claim).toMatchObject({ kind: "reminders" });
+    await setNotifyPrefs(w.db, a.accountId, a.userId, { post_reminders: false });
+    expect(await getNotifyPrefs(w.db, a.accountId, a.userId)).toEqual({ approval_digest: true, weekly_digest: true, post_reminders: false });
+  });
+});
