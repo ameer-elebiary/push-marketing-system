@@ -2811,6 +2811,8 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       .hand .cal-dot,.cal-dot.hand{background:var(--warn)}
       .cal-occ{display:block;font-size:11.5px;font-weight:600;line-height:1.25;color:var(--accent-ink);text-decoration:none;padding:1px 2px;overflow-wrap:anywhere}
       .cal-occ:hover{text-decoration:underline}
+      .cal-plan{font:inherit;font-size:11.5px;font-weight:500;color:var(--ink-3);background:none;border:0;padding:0 2px 3px;cursor:pointer;text-align:left}
+      .cal-plan:hover{color:var(--accent-ink);text-decoration:underline}
       .cal-chip.due{background:var(--warn-wash)}
       .cal-chip.due .s{color:var(--warn)}
       .cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
@@ -2927,8 +2929,20 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       // An occasion links to Studio with a brief already written for it.
       function occHtml(o){
         var goal=o.idea+' ('+o.name+(o.expected?', expected '+o.date:', '+o.date)+')';
-        return '<a class="cal-occ" href="/app?goal='+encodeURIComponent(goal)+'#genCard" title="'+esc((o.expected?'Expected date. ':'')+'Plan a post: '+o.idea)+'">'+esc(o.name)+(o.expected?'*':'')+'</a>';
+        return '<a class="cal-occ" href="/app?goal='+encodeURIComponent(goal)+'#genCard" title="'+esc((o.expected?'Expected date. ':'')+'Plan a post: '+o.idea)+'">'+esc(o.name)+(o.expected?'*':'')+'</a>'
+          +'<button type="button" class="cal-plan" data-plan-date="'+esc(o.date)+'" data-plan-name="'+esc(o.name)+'">Draft 3 posts</button>';
       }
+      // A campaign and three drafts for the occasion, then off to Studio to review them.
+      document.getElementById('calGrid').addEventListener('click',async function(ev){
+        var b=ev.target&&ev.target.closest?ev.target.closest('[data-plan-date]'):null; if(!b) return;
+        b.disabled=true; b.textContent='Drafting\u2026';
+        try{
+          var r=await fetch('/api/studio/occasions/plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date:b.dataset.planDate,name:b.dataset.planName,platform:'instagram'})});
+          var j=await r.json().catch(function(){return {};});
+          if(!r.ok){ alert(j.error||'Could not draft them'); b.disabled=false; b.textContent='Draft 3 posts'; return; }
+          location.href='/app#post-'+encodeURIComponent(j.posts[0].id);
+        }catch(e){ alert('Could not reach the server'); b.disabled=false; b.textContent='Draft 3 posts'; }
+      });
       function render(){
         var y=view.getFullYear(), m=view.getMonth();
         document.getElementById('monthLabel').textContent=MONTHS[m]+' '+y;
