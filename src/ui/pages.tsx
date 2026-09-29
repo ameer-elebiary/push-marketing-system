@@ -4323,10 +4323,11 @@ export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
       // ?next=//evil.example or a backslash trick cannot turn login into an open redirect.
       function nextUrl(){
         var n=new URLSearchParams(location.search).get('next');
-        if(!n || n.charAt(0)!=='/') return '/app';
+        // A link to a post in Studio (/app#post-...) arrives here as a bare #hash.
+        if(!n || n.charAt(0)!=='/') return '/app'+(/^#[\w-]+$/.test(location.hash)?location.hash:'');
         // pathname is checked too: "/.//evil.example" normalises to "//evil.example",
         // which a browser would read as another host.
-        try{ var u=new URL(n, location.origin); if(u.origin===location.origin && u.pathname.charAt(1)!=='/') return u.pathname+u.search+u.hash; }catch(e){}
+        try{ var u=new URL(n, location.origin); if(u.origin===location.origin && u.pathname.charAt(1)!=='/') return u.pathname+u.search+(u.hash||location.hash); }catch(e){}
         return '/app';
       }
       async function doLogin(f){ event.preventDefault();

@@ -31,7 +31,14 @@ export async function requireAuth(c, next) {
 export async function requirePage(c, next) {
   const sid = getCookie(c, "sid");
   const session = sid ? await getSession(c.env.DB, sid) : null;
-  if (!session) return c.redirect("/login", 303);
+  if (!session) {
+    // Back to this page after logging in. The #post-... part of a link from an
+    // email never reaches the server; the browser carries it across the
+    // redirect and the login page keeps it.
+    const u = new URL(c.req.url);
+    const here = u.pathname + u.search;
+    return c.redirect(here === "/app" || here === "/" ? "/login" : `/login?next=${encodeURIComponent(here)}`, 303);
+  }
   adopt(c, session);
   await next();
 }
