@@ -3,7 +3,8 @@ import { accountCurrency, formatMoney } from "../measure/currency";
 import { listAudience } from "../db/audience";
 import { resolveActiveBrand } from "../db/brands";
 import { listMetrics } from "../db/metrics";
-import { listPosts } from "../db/posts";
+import { listPosts, todayFor } from "../db/posts";
+import { SYNC_PLATFORMS } from "../measure/sync";
 import { WEEKLY_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { audienceByPlatform } from "../measure/audience";
@@ -25,7 +26,11 @@ async function buildDigest(env: Env, accountId, accountName) {
   const brand = await resolveActiveBrand(env.DB, accountId);
   const aud = brand ? await listAudience(env.DB, accountId, brand.id) : [];
   const totalFollowers = audienceByPlatform(aud).reduce((a, p) => a + p.followers, 0);
+  // What is waiting on the team, so the owner hears it before it goes stale.
+  const waiting = await todayFor(env.DB, accountId, { autoSynced: SYNC_PLATFORMS });
   return {
+    handCount: waiting.hand.length,
+    resultsCount: waiting.results,
     accountName,
     currency: await accountCurrency(env.DB, accountId),
     // Revenue the store reported itself (sales webhook rows), not typed in.
@@ -53,11 +58,15 @@ function digestEmail(d, appUrl, unsubUrl = null) {
     ${d.storeRevenueCents > 0 ? `<p style="margin:14px 0 0">${money(d.storeRevenueCents)} of it came from orders your store reported, matched to the posts that brought the buyers.</p>` : ""}
     <p style="margin:14px 0 0">Followers across your channels: <b style="color:#0B0D12">${d.totalFollowers.toLocaleString("en-US")}</b></p>
     ${top}
+    ${d.handCount || d.resultsCount ? `<p style="margin:18px 0 0;color:#9C5000">${[
+      d.handCount ? `${d.handCount} ${d.handCount === 1 ? "post is" : "posts are"} due and still to be posted by hand.` : "",
+      d.resultsCount ? `${d.resultsCount} published ${d.resultsCount === 1 ? "post has" : "posts have"} no results yet, so this week's figures leave them out.` : "",
+    ].filter(Boolean).join(" ")}</p>` : ""}
     ${emailButton(appUrl, "Open ROI")}`, {
     context: d.accountName,
     footerNote: unsubUrl ? `Don't want this every week? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : ""
   });
-  const text = `Your week on ${PRODUCT_NAME} (${d.accountName}): ${money(d.revenueCents)} earned on ${money(d.spendCents)} spend, profit ${money(d.profitCents)}, return ${roi}. Followers ${d.totalFollowers}. ${appUrl}${unsubUrl ? `\n\nUnsubscribe: ${unsubUrl}` : ""}`;
+  const text = `Your week on ${PRODUCT_NAME} (${d.accountName}): ${money(d.revenueCents)} earned on ${money(d.spendCents)} spend, profit ${money(d.profitCents)}, return ${roi}. Followers ${d.totalFollowers}.${d.handCount ? ` ${d.handCount} to post by hand.` : ""}${d.resultsCount ? ` ${d.resultsCount} without results.` : ""} ${appUrl}${unsubUrl ? `\n\nUnsubscribe: ${unsubUrl}` : ""}`;
   return { subject, html, text };
 }
 var WEEKLY_BATCH = 25;
