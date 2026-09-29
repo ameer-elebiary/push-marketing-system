@@ -5,6 +5,7 @@ import { resolveActiveBrand } from "../db/brands";
 import { listMetrics } from "../db/metrics";
 import { listPosts, todayFor } from "../db/posts";
 import { SYNC_PLATFORMS } from "../measure/sync";
+import { marketForCurrency, occasionsBetween } from "../brain/occasions";
 import { WEEKLY_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { audienceByPlatform } from "../measure/audience";
@@ -28,11 +29,16 @@ async function buildDigest(env: Env, accountId, accountName) {
   const totalFollowers = audienceByPlatform(aud).reduce((a, p) => a + p.followers, 0);
   // What is waiting on the team, so the owner hears it before it goes stale.
   const waiting = await todayFor(env.DB, accountId, { autoSynced: SYNC_PLATFORMS });
+  const currency = await accountCurrency(env.DB, accountId);
+  // The next occasion within 30 days, so the owner plans for it this week.
+  const now = Date.now();
+  const occ = occasionsBetween(now, now + 30 * 86400000, marketForCurrency(currency))[0] ?? null;
   return {
+    nextOccasion: occ ? { name: occ.name, date: occ.date, expected: !!occ.expected, days: Math.max(0, Math.round((Date.parse(occ.date + "T00:00:00Z") - now) / 86400000)) } : null,
     handCount: waiting.handCount,
     resultsCount: waiting.results,
     accountName,
-    currency: await accountCurrency(env.DB, accountId),
+    currency,
     // Revenue the store reported itself (sales webhook rows), not typed in.
     storeRevenueCents: metrics.reduce((a, m) => a + (String(m.id ?? "").startsWith("so:") ? Number(m.revenue_cents) || 0 : 0), 0),
     revenueCents: roi.revenue_cents,
@@ -62,6 +68,7 @@ function digestEmail(d, appUrl, unsubUrl = null) {
       d.handCount ? `${d.handCount} ${d.handCount === 1 ? "post is" : "posts are"} due and still to be posted by hand.` : "",
       d.resultsCount ? `${d.resultsCount} published ${d.resultsCount === 1 ? "post has" : "posts have"} no results yet, so this week's figures leave them out.` : "",
     ].filter(Boolean).join(" ")}</p>` : ""}
+    ${d.nextOccasion ? `<p style="margin:14px 0 0">Coming up: <b style="color:#0B0D12">${escapeHtml(d.nextOccasion.name)}</b> ${d.nextOccasion.days <= 1 ? "this week" : `in ${d.nextOccasion.days} days`}${d.nextOccasion.expected ? " (expected date)" : ""}. Plan posts for it from Studio.</p>` : ""}
     ${emailButton(appUrl, "Open ROI")}`, {
     context: d.accountName,
     footerNote: unsubUrl ? `Don't want this every week? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : ""
