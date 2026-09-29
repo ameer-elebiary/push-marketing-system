@@ -383,7 +383,9 @@ async function runScheduledPublish(env: Env) {
         // email never makes the next sweep remind twice.
         if (!(await markHandoffNotified(env.DB, post.id, post.scheduled_at, Date.now()))) continue;
         await notifyHandoffDue(env.DB, post, `Time to post on ${platformName(post.platform)}`, snippet || null);
-        reminderMail.push(...(await handoffEmails(env, post, snippet).catch(() => [])));
+        // The final words, tracked links in, so it can be copied from a phone.
+        const ready = await preparePost(env, post).catch(() => post);
+        reminderMail.push(...(await handoffEmails(env, post, snippet, ready.body).catch(() => [])));
         continue;
       }
       const media = await loadPostMedia(env, post, post.platform);

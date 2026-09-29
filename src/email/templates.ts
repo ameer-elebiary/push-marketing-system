@@ -66,12 +66,13 @@ export function approvalEmail(opts) {
   const text = `Your ${platformName(opts.platform)} post was approved.${opts.note ? ` Note: ${opts.note}` : ""} ${opts.appUrl}`;
   return { subject, html, text };
 }
-export function handoffDueEmail(opts: { platform: string; snippet: string; postUrl: string; unsubUrl?: string | null }) {
+export function handoffDueEmail(opts: { platform: string; snippet: string; full?: boolean; postUrl: string; unsubUrl?: string | null }) {
   const name = platformName(opts.platform);
   const subject = `Time to post on ${name}`;
   const html = emailFrame(`
     ${emailTitle(`Time to post on ${escapeHtml(name)}`)}
     <p>A scheduled ${escapeHtml(name)} post is due. ${opts.platform === "linkedin" ? "LinkedIn is not connected to mrkd" : `mrkd cannot post to ${escapeHtml(name)} for you yet`}, so it has the final words, links and image ready to copy.</p>
+    ${opts.full ? `<p style="margin:0 0 6px;color:#636B7A;font-size:13px">The post, ready to copy:</p>` : ""}
     ${emailNote(opts.snippet)}
     ${emailButton(opts.postUrl, "Open the post")}
     <p style="color:#636B7A">After you post it, press “I posted it” so its results count.</p>
@@ -98,7 +99,7 @@ export function emailButton(url, label) {
 // A quoted note (a reviewer's words): a tinted block, no side stripe.
 export function emailNote(text, tone = "neutral") {
   const bg = tone === "bad" ? "#FCEBEE" : tone === "ok" ? "#E7F4EC" : "#F4F5F7";
-  return `<p style="background:${bg};border-radius:10px;padding:12px 14px;margin:0 0 16px;white-space:pre-wrap;color:${INK}">${escapeHtml(text)}</p>`;
+  return `<p dir="auto" style="background:${bg};border-radius:10px;padding:12px 14px;margin:0 0 16px;white-space:pre-wrap;color:${INK}">${escapeHtml(text)}</p>`;
 }
 export function emailFrame(inner, opts: { context?: string; footerNote?: string } = {}) {
   return `<div style="background:#F4F5F7;padding:24px 12px">

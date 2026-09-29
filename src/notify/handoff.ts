@@ -10,11 +10,11 @@ import { unsubscribeHeaders, unsubscribeUrl } from "./unsubscribe";
  * turned post reminders off. The in-app bell only reaches people who are
  * logged in; a post due at 9am needs to reach a phone.
  */
-export async function emailHandoffDue(env: Env, post, snippet: string) {
-  return sendEmailBatch(env, await handoffEmails(env, post, snippet));
+export async function emailHandoffDue(env: Env, post, snippet: string, fullText?: string) {
+  return sendEmailBatch(env, await handoffEmails(env, post, snippet, fullText));
 }
 /** The reminder emails for one post, one per person, not yet sent. */
-export async function handoffEmails(env: Env, post, snippet: string) {
+export async function handoffEmails(env: Env, post, snippet: string, fullText?: string) {
   if (!env.RESEND_API_KEY || !env.APP_ORIGIN) return [];
   const origin = env.APP_ORIGIN.replace(/\/$/, "");
   const members = await listMembers(env.DB, post.account_id);
@@ -26,7 +26,7 @@ export async function handoffEmails(env: Env, post, snippet: string) {
   for (const m of members) {
     if (!atLeast(m.role, "approver") || off.has(m.id) || !m.email) continue;
     const unsub = await unsubscribeUrl(origin, env.CREDENTIALS_KEY, "reminders", post.account_id, m.id);
-    const tpl = handoffDueEmail({ platform: post.platform, snippet, postUrl: `${origin}/app#post-${encodeURIComponent(post.id)}`, unsubUrl: unsub });
+    const tpl = handoffDueEmail({ platform: post.platform, snippet: fullText || snippet, full: !!fullText, postUrl: `${origin}/app#post-${encodeURIComponent(post.id)}`, unsubUrl: unsub });
     out.push({ to: m.email, subject: tpl.subject, html: tpl.html, text: tpl.text, headers: unsubscribeHeaders(unsub) });
   }
   return out;

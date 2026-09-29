@@ -103,10 +103,12 @@ describe("post reminder emails", () => {
     Object.assign(w.env, { RESEND_API_KEY: "re_test", EMAIL_FROM: "mrkd <hi@mrkd.test>" });
     await setNotifyPrefs(w.db, a.accountId, b.userId, { post_reminders: false });
 
-    expect(await emailHandoffDue(w.env, post, "New beans are in")).toBe(1);
+    expect(await emailHandoffDue(w.env, post, "New beans are in", "New beans are in https://mrkd.test/l/Abc2Def3")).toBe(1);
     expect(sent.map((m) => m.to[0])).toEqual([a.email]);
     expect(sent[0].subject).toBe("Time to post on Instagram");
     expect(sent[0].html).toContain(`/app#post-${post.id}`);
+    expect(sent[0].html).toContain("ready to copy");
+    expect(sent[0].text).toContain("https://mrkd.test/l/Abc2Def3");
     vi.unstubAllGlobals();
 
     // The link turns off post reminders only.
