@@ -19,7 +19,7 @@ import { listMemberEmails } from "../db/accounts";
 import { clearApprovals, listApprovals, listApprovalsForPosts, recordApproval } from "../db/approvals";
 import { auditAsUser } from "../db/audit-actor";
 import { getBrandForAccount, listFacts, resolveActiveBrand } from "../db/brands";
-import { listPendingBudgets } from "../db/campaigns";
+import { assignPostToCampaign, createCampaign, listPendingBudgets } from "../db/campaigns";
 import { addComment, deleteComment, getComment, listComments, normalizeCommentBody } from "../db/comments";
 import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
@@ -195,17 +195,21 @@ function partialEntryBody(have, need, note) {
 }
 export var studioRoutes = new Hono<AppEnv>();
 studioRoutes.use("*", requireAuth);
-studioRoutes.post("/generate", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }), async (c) => {
+/**
+ * Draft posts in the brand's voice, with what it has learned (corrections,
+ * approved posts, top performers), and count them against the plan. Shared by
+ * the composer and by planning an occasion. Returns a response to send back
+ * when it cannot go ahead.
+ */
+async function draftPosts(c, platform: string, goal: string, count: number): Promise<{ ids: string[]; brand: any } | { refuse: Response }> {
   const accountId = c.get("accountId");
-  const { platform, goal, count } = await c.req.json();
-  if (!GENERATABLE_PLATFORMS.includes(String(platform))) return c.json({ error: "unsupported platform" }, 400);
   const brand = await resolveActiveBrand(c.env.DB, accountId);
-  if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);
+  if (!brand) return { refuse: c.json({ error: "no brand \u2014 complete onboarding first" }, 400) };
   const { plan } = await planLimits(c.env, accountId);
   const period = currentPeriod(Date.now());
   const used = await getUsage(c.env.DB, accountId, period);
   if (!withinLimit(used, plan.limits.generationsPerMonth))
-    return c.json({ error: "monthly generation limit reached \u2014 upgrade your plan", upgrade: true }, 402);
+    return { refuse: c.json({ error: "monthly generation limit reached \u2014 upgrade your plan", upgrade: true }, 402) };
   const facts = await listFacts(c.env.DB, accountId, brand.id);
   const brandContext = assembleBrainContext(brand.name, facts, brand.language);
   const corrections = await listCorrections(c.env.DB, accountId, brand.id);
@@ -217,19 +221,55 @@ studioRoutes.post("/generate", requireRole("editor"), rateLimit({ limit: 60, win
   const fullContext = learnings ? `${brandContext}
 
 ${learnings}` : brandContext;
-  const n = Math.min(Math.max(Number(count) || 3, 1), 10);
   try {
-    const bodies = await generatePosts(
-      { brandContext: fullContext, platform, goal, count: n },
-      makeModelFn(c.env)
-    );
+    const bodies = await generatePosts({ brandContext: fullContext, platform, goal, count }, makeModelFn(c.env));
     const ids = await insertDrafts(c.env.DB, accountId, brand.id, platform, goal, bodies);
     await incrUsage(c.env.DB, accountId, period, bodies.length);
-    const posts = await listPostsByIds(c.env.DB, accountId, ids);
-    return c.json({ posts });
+    return { ids, brand };
   } catch {
-    return c.json({ error: "generation failed \u2014 please try again" }, 502);
+    return { refuse: c.json({ error: "generation failed \u2014 please try again" }, 502) };
   }
+}
+studioRoutes.post("/generate", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }), async (c) => {
+  const { platform, goal, count } = await c.req.json();
+  if (!GENERATABLE_PLATFORMS.includes(String(platform))) return c.json({ error: "unsupported platform" }, 400);
+  const n = Math.min(Math.max(Number(count) || 3, 1), 10);
+  const out = await draftPosts(c, String(platform), goal, n);
+  if ("refuse" in out) return out.refuse;
+  return c.json({ posts: await listPostsByIds(c.env.DB, c.get("accountId"), out.ids) });
+});
+// Plan an occasion: a campaign named for it and three drafts for its run-up,
+// the day, and a last call. Drafts, not scheduled posts: they go through
+// review like any other; the suggested days come back for the team to use.
+studioRoutes.post("/occasions/plan", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const raw = await c.req.json().catch(() => null);
+  const platform = String(raw?.platform ?? "instagram");
+  if (!GENERATABLE_PLATFORMS.includes(platform)) return c.json({ error: "unsupported platform" }, 400);
+  // Only an occasion mrkd itself lists for this market: the name goes into a campaign and a prompt.
+  const now = Date.now();
+  const market = marketForCurrency(await accountCurrency(c.env.DB, accountId));
+  const occ = occasionsBetween(now - 86400000, now + 366 * 86400000, market).find((o) => o.date === raw?.date && o.name === raw?.name);
+  if (!occ) return c.json({ error: "that occasion is not on this account's calendar" }, 400);
+  const day = Date.parse(occ.date + "T09:00:00Z");
+  const goal = `${occ.idea}. Occasion: ${occ.name} on ${occ.date}${occ.expected ? " (expected date)" : ""}. Write three posts for three moments: 1) a teaser a week before, 2) on the day itself, 3) a warm last call or thank-you two days after.`;
+  const out = await draftPosts(c, platform, goal, 3);
+  if ("refuse" in out) return out.refuse;
+  const campaign = await createCampaign(c.env.DB, accountId, {
+    brand_id: out.brand.id, name: `${occ.name} ${occ.date.slice(0, 4)}`, goal: occ.idea,
+    starts_at: day - 7 * 86400000, ends_at: day + 2 * 86400000,
+  });
+  for (const id of out.ids) await assignPostToCampaign(c.env.DB, accountId, id, campaign.id);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "occasion.planned", entity_type: "campaign", entity_id: campaign.id,
+    summary: `Planned ${occ.name} (${occ.date}): a campaign and ${out.ids.length} draft${out.ids.length === 1 ? "" : "s"}`,
+    meta: { platform, date: occ.date, posts: out.ids },
+  });
+  const suggested = [day - 7 * 86400000, day, day + 2 * 86400000].slice(0, out.ids.length);
+  // In the order written, so each suggested day lines up with its post.
+  const rows = await listPostsByIds(c.env.DB, accountId, out.ids);
+  const posts = out.ids.map((id) => rows.find((p) => p.id === id)).filter(Boolean);
+  return c.json({ campaign: { id: campaign.id, name: campaign.name }, posts, suggested });
 });
 studioRoutes.post(
   "/posts/:id/variations",

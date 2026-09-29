@@ -29,3 +29,29 @@ describe("occasions", () => {
     expect(g).toContain("Christmas");
   });
 });
+
+describe("plan an occasion", () => {
+  it("makes a campaign and three drafts for an occasion on the account's calendar, and only those", async () => {
+    const { testWorld } = await import("./helpers/app");
+    const { createBrand } = await import("../src/db/brands");
+    const w = testWorld();
+    const a = await w.signup("acme");
+    await createBrand(w.db, a.accountId, "Acme");
+    let prompt = "";
+    Object.assign(w.env, { AI: { async run(_m: string, args: any) { prompt = args.messages[1].content; return { response: '["teaser","on the day","thank you"]' }; } } });
+    const g = w.db.sqlite.prepare("SELECT currency FROM settings WHERE account_id = ?").get(a.accountId) as any;
+    expect(g.currency ?? "USD").toBe("USD");
+    const { occasionsBetween } = await import("../src/brain/occasions");
+    const next = occasionsBetween(Date.now(), Date.now() + 366 * 86_400_000, "global")[0];
+
+    expect((await a.b.req("POST", "/api/studio/occasions/plan", { date: next.date, name: "Made-up Day" })).status).toBe(400);
+    const r = await a.b.req("POST", "/api/studio/occasions/plan", { date: next.date, name: next.name, platform: "instagram" });
+    expect(r.status).toBe(200);
+    expect(r.json.campaign.name).toBe(`${next.name} ${next.date.slice(0, 4)}`);
+    expect(r.json.posts.map((p: any) => p.body)).toEqual(["teaser", "on the day", "thank you"]);
+    expect(r.json.suggested).toHaveLength(3);
+    expect(prompt).toContain("a teaser a week before");
+    const inCampaign = w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM posts WHERE campaign_id = ? AND status = 'draft'").get(r.json.campaign.id) as any;
+    expect(inCampaign.n).toBe(3);
+  });
+});

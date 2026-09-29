@@ -729,7 +729,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     <div class="st-heads">
       <p class="st-brandline">Brand <b id="deskBrand">{"\u2014"}</b><button type="button" class="btn btn-sm btn-quiet" id="deskBrandSwitch">Switch</button></p>
       <p id="nextPost" class="st-next" hidden><span class="dot" /><span id="nextPostText" /></p>
-      <p id="nextOcc" class="st-next" hidden><a id="nextOccLink" /></p>
+      <p id="nextOcc" class="st-next" hidden><a id="nextOccLink" /> <button type="button" class="btn btn-sm" id="nextOccPlan" hidden>Draft 3 posts</button> <span id="nextOccMsg" class="pm-meta" role="status" /></p>
     </div>
   </PageHead>
   <div class="pm-stack">
@@ -2349,6 +2349,25 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           a.textContent=o.name+(days===0?' is today':days===1?' is tomorrow':' in '+days+' days')+(o.expected?' (expected)':'')+'. Plan posts for it';
           a.href='/app?goal='+encodeURIComponent(o.idea+' ('+o.name+', '+o.date+')')+'#genCard';
           document.getElementById('nextOcc').hidden=false;
+          // One click: a campaign for it and three drafts (run-up, the day, last call).
+          var pb=document.getElementById('nextOccPlan'), msg=document.getElementById('nextOccMsg');
+          pb.hidden=!window.__canEdit;
+          // The role may still be loading on the first paint.
+          setTimeout(function(){ if(msg.textContent==='') pb.hidden=!window.__canEdit; },1500);
+          pb.onclick=async function(){
+            pb.disabled=true; msg.textContent='Drafting\u2026';
+            var ps=document.querySelector('#genCard [name=platform]');
+            try{
+              var r=await fetch('/api/studio/occasions/plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date:o.date,name:o.name,platform:ps?ps.value:'instagram'})});
+              var j=await r.json().catch(function(){return {};});
+              if(!r.ok){ msg.textContent=j.error||'Could not draft them'; pb.disabled=false; return; }
+              var days=(j.suggested||[]).map(function(t){ return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }).join(', ');
+              msg.textContent='Drafted '+(j.posts||[]).length+' posts in the campaign "'+j.campaign.name+'". Suggested days: '+days+'.';
+              pb.hidden=true;
+              if(typeof load==='function') await load();
+              var first=j.posts&&j.posts[0]; if(first){ var el=document.getElementById('post-'+first.id); if(el) el.scrollIntoView({block:'center'}); }
+            }catch(e){ msg.textContent='Could not reach the server'; pb.disabled=false; }
+          };
         }catch(e){}
       }
       loadNeeds(); loadEarned(); loadWeek(); loadIdeas(); loadLang(); loadNextOccasion();
