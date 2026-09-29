@@ -23,8 +23,11 @@ export async function handoffEmails(env: Env, post, snippet: string, fullText?: 
   ).bind(post.account_id).all();
   const off = new Set((results || []).map((r: any) => r.user_id));
   const out: any[] = [];
+  // Assigned to someone still on the team: only them. Otherwise approvers.
+  const assignee = post.assignee_id ? members.find((m) => m.id === post.assignee_id) : null;
   for (const m of members) {
-    if (!atLeast(m.role, "approver") || off.has(m.id) || !m.email) continue;
+    if (assignee ? m.id !== assignee.id : !atLeast(m.role, "approver")) continue;
+    if (off.has(m.id) || !m.email) continue;
     const unsub = await unsubscribeUrl(origin, env.CREDENTIALS_KEY, "reminders", post.account_id, m.id);
     const tpl = handoffDueEmail({ platform: post.platform, snippet: fullText || snippet, full: !!fullText, postUrl: `${origin}/app#post-${encodeURIComponent(post.id)}`, unsubUrl: unsub });
     out.push({ to: m.email, subject: tpl.subject, html: tpl.html, text: tpl.text, headers: unsubscribeHeaders(unsub) });

@@ -27,7 +27,8 @@ describe("GET /api/studio/today", () => {
     await mk("bluesky", "Bluesky syncs itself", "status = 'published', published_at = ?", now - 4 * DAY);
 
     const t = (await a.b.req("GET", "/api/studio/today")).json;
-    expect(t.hand).toEqual([{ id: hand, platform: "instagram", snippet: "Weekend beans are here", due_at: now - 1000 }]);
+    expect(t.hand).toEqual([{ id: hand, platform: "instagram", snippet: "Weekend beans are here", due_at: now - 1000, assignee_id: null }]);
+    expect(t.hand_count).toBe(1);
     expect(t.failed.map((p: any) => p.id)).toEqual([failed]);
     expect([t.review, t.results]).toEqual([1, 1]);
 

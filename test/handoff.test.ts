@@ -168,3 +168,31 @@ describe("calendar", () => {
     expect(Object.fromEntries(items.map((i: any) => [i.platform, i.hand]))).toEqual({ instagram: true, telegram: false });
   });
 });
+
+describe("who posts it", () => {
+  it("an assignee is the only one reminded, and may post it as an editor", async () => {
+    const { w, a, post } = await world();
+    const ed = await w.signup("ed");
+    w.addSeat(ed.userId, a.accountId, "editor");
+    const vic = await w.signup("vic");
+    w.addSeat(vic.userId, a.accountId, "viewer");
+    const put = (userId: string | null) => a.b.req("PUT", `/api/studio/posts/${post.id}/assignee`, { userId });
+    expect((await put(vic.userId)).status).toBe(400);
+    expect((await put("stranger")).status).toBe(400);
+    expect((await put(ed.userId)).json).toEqual({ ok: true, assignee_id: ed.userId });
+
+    await schedulePost(w.db, a.accountId, post.id, 1000);
+    const fresh = w.db.sqlite.prepare("SELECT * FROM posts WHERE id = ?").get(post.id) as any;
+    await notifyHandoffDue(w.db, fresh, "Time to post on Instagram", "x");
+    const who = (w.db.sqlite.prepare("SELECT user_id FROM notifications WHERE kind = 'post.handoff_due'").all() as any[]).map((r) => r.user_id);
+    expect(who).toEqual([ed.userId]);
+
+    // The editor it is assigned to may post it; another editor may not.
+    await ed.b.req("POST", "/auth/switch", { accountId: a.accountId });
+    expect((await ed.b.req("POST", `/api/studio/posts/${post.id}/handoff`)).status).toBe(200);
+    await put(null);
+    expect((await ed.b.req("POST", `/api/studio/posts/${post.id}/handoff`)).status).toBe(403);
+    await put(ed.userId);
+    expect((await ed.b.req("POST", `/api/studio/posts/${post.id}/posted`, {})).status).toBe(200);
+  });
+});

@@ -338,7 +338,7 @@ studioRoutes.get("/today", requireRole("viewer"), async (c) => {
   const t = await todayFor(c.env.DB, c.get("accountId"), { autoSynced: SYNC_PLATFORMS });
   const snip = (s) => { const x = String(s ?? "").replace(/\s+/g, " ").trim(); return x.length > 70 ? x.slice(0, 69) + "\u2026" : x; };
   return c.json({
-    hand: t.hand.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body), due_at: p.scheduled_at })),
+    hand: t.hand.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body), due_at: p.scheduled_at, assignee_id: p.assignee_id ?? null })),
     hand_count: t.handCount,
     failed: t.failed.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body) })),
     review: atLeast(c.get("role"), "approver") ? t.review : 0,
@@ -859,6 +859,10 @@ async function handoffPost(c) {
   const accountId = c.get("accountId");
   const post = await getPost(c.env.DB, accountId, c.req.param("id"));
   if (!post) return { error: c.json({ error: "not found" }, 404) };
+  // Approvers post anything; an editor posts what is assigned to them.
+  if (!atLeast(c.get("role"), "approver") && post.assignee_id !== c.get("userId")) {
+    return { error: c.json({ error: "only an approver, or the person it is assigned to, can post this" }, 403) };
+  }
   if (!isHandoff(post.platform)) return { error: c.json({ error: `mrkd publishes ${platformName(post.platform)} posts itself \u2014 use Publish now` }, 409) };
   // LinkedIn with a live sign-in: mrkd posts it at its time. Handing it over
   // too is how the same post goes out twice.
@@ -873,7 +877,33 @@ async function handoffPost(c) {
   }
   return { post };
 }
-studioRoutes.post("/posts/:id/handoff", requireRole("approver"), async (c) => {
+// Who posts a hand-posted post: a member who can at least edit, or nobody
+// (then anyone who can approve). Changing it re-arms the reminder only by
+// rescheduling; the assignment itself sends nothing.
+studioRoutes.put("/posts/:id/assignee", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const post = await getPost(c.env.DB, accountId, c.req.param("id"));
+  if (!post) return c.json({ error: "not found" }, 404);
+  if (!isHandoff(post.platform)) return c.json({ error: "only posts that are posted by hand take an assignee" }, 400);
+  if (post.status === "published") return c.json({ error: ALREADY_PUBLISHED }, 409);
+  const raw = await c.req.json().catch(() => null);
+  const userId = raw?.userId == null || raw.userId === "" ? null : String(raw.userId);
+  if (userId) {
+    const m = await c.env.DB.prepare("SELECT role FROM memberships WHERE account_id = ? AND user_id = ?").bind(accountId, userId).first();
+    if (!m) return c.json({ error: "that person is not on this team" }, 400);
+    if (!atLeast(m.role, "editor")) return c.json({ error: "a viewer cannot post; pick an editor or above" }, 400);
+  }
+  await c.env.DB.prepare("UPDATE posts SET assignee_id = ? WHERE id = ? AND account_id = ?").bind(userId, post.id, accountId).run();
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "post.assigned",
+    entity_type: "post",
+    entity_id: post.id,
+    summary: userId ? `Assigned a ${platformName(post.platform)} post to post by hand` : `Unassigned a ${platformName(post.platform)} post`,
+    meta: { from: post.assignee_id ?? null, to: userId }
+  });
+  return c.json({ ok: true, assignee_id: userId });
+});
+studioRoutes.post("/posts/:id/handoff", requireRole("editor"), async (c) => {
   const got = await handoffPost(c);
   if (got.error) return got.error;
   const post = got.post;
@@ -897,7 +927,7 @@ studioRoutes.post("/posts/:id/handoff", requireRole("approver"), async (c) => {
   }
   return c.json({ platform: post.platform, name: platformName(post.platform), body: ready.body, media, openUrl: handoffOpenUrl(post.platform, ready.body), linkNote });
 });
-studioRoutes.post("/posts/:id/posted", requireRole("approver"), async (c) => {
+studioRoutes.post("/posts/:id/posted", requireRole("editor"), async (c) => {
   const got = await handoffPost(c);
   if (got.error) return got.error;
   const post = got.post, accountId = c.get("accountId");

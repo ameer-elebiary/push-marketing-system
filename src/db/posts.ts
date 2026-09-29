@@ -124,7 +124,7 @@ export async function reviewPost(db, accountId, postId, decision, userId, note) 
  */
 export async function todayFor(db, accountId: string, opts: { autoSynced: string[] }, now = Date.now()) {
   const hand = await db.prepare(
-    `SELECT id, platform, body, scheduled_at FROM posts WHERE account_id = ? AND status = 'scheduled'
+    `SELECT id, platform, body, scheduled_at, assignee_id FROM posts WHERE account_id = ? AND status = 'scheduled'
        AND handoff_notified_at IS NOT NULL ORDER BY scheduled_at LIMIT 20`
   ).bind(accountId).all();
   const failed = await db.prepare(

@@ -1246,6 +1246,22 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(/^urn:li:(share|ugcPost|activity):\\d+$/.test(id)) return 'https://www.linkedin.com/feed/update/'+id+'/';
         try{ var u=new URL(id); return u.protocol==='https:'||u.protocol==='http:'?u.href:null; }catch(e){ return null; }
       }
+      // "Who posts it", on posts a person publishes by hand. Editors and up.
+      function assignHtml(p){
+        if(!__canEdit||__handoff.indexOf(p.platform)<0||p.status==='published'||!__posters.length) return '';
+        var opts='<option value="">Any approver</option>'+__posters.map(function(m){
+          return '<option value="'+esc(m.id)+'"'+(m.id===p.assignee_id?' selected':'')+'>'+esc(String(m.email).split('@')[0])+'</option>'; }).join('');
+        return '<label class="pm-meta" style="margin:0;display:inline-flex;gap:6px;align-items:center">Who posts it'
+          +'<select data-assign="'+esc(p.id)+'" style="width:auto;margin:0;padding:4px 8px;font-size:13px">'+opts+'</select></label>';
+      }
+      document.getElementById('posts').addEventListener('change',async function(ev){
+        var s=ev.target; if(!s||!s.dataset||!s.dataset.assign) return;
+        var id=s.dataset.assign;
+        var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/assignee',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({userId:s.value||null})});
+        if(!r.ok){ var j=await r.json().catch(function(){return {};}); alert(j.error||'Could not change who posts it'); await load(); return; }
+        var p=__posts.find(function(x){ return x.id===id; }); if(p) p.assignee_id=s.value||null;
+        render();
+      });
       function liveLink(p){
         if(p.status!=='published') return '';
         var u=liveUrl(p); if(!u) return '';
@@ -1295,11 +1311,16 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // Prototype-free: a lookup keyed by an id must never resolve to Object.prototype
       // members ("constructor", "toString") for an id that simply is not in the map.
       var __emailById=Object.create(null);
+      // Who can be handed a post to publish by hand: editors and above.
+      var __posters=[];
+      function meId(){ for(var k in __emailById){ if(__emailById[k]===__meEmail) return k; } return ''; }
+      window.__meId=meId;
       async function loadMemberEmails(){
         try{
           const r=await fetch('/api/team'); if(!r.ok) return;
           const {members}=await r.json();
           (members||[]).forEach(function(m){ __emailById[m.id]=m.email; });
+          __posters=(members||[]).filter(function(m){ return ['editor','approver','admin','owner'].indexOf(m.role)>=0; });
           render();
         }catch(e){}
       }
@@ -1648,9 +1669,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +retryButton(p)
           // Review rounds. Collapsed by default so the list stays skimmable.
           +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(p.id)+'" aria-controls="cmt_'+esc(p.id)+'" aria-expanded="'+(__threadOpen[p.id]?'true':'false')+'">Comments</button>'
-          +(__canReview && __handoff.indexOf(p.platform)>=0 && (p.status==='approved'||p.status==='ready'||p.status==='scheduled')
+          +((__canReview||(p.assignee_id&&p.assignee_id===meId())) && __handoff.indexOf(p.platform)>=0 && (p.status==='approved'||p.status==='ready'||p.status==='scheduled')
             ? '<button type="button" class="btn btn-sm'+(p.status==='scheduled'&&p.scheduled_at&&p.scheduled_at<=Date.now()?' btn-accent':'')+'" data-act="handoff" data-id="'+esc(p.id)+'">'
               +(p.status==='scheduled'&&p.scheduled_at&&p.scheduled_at<=Date.now()?'Due now: post it':'Post it yourself')+'</button>' : '')
+          +assignHtml(p)
           +'<span class="pm-spacer"></span>'
           +(p.status==='published'?''
             :'<input type="datetime-local" id="sch_'+esc(p.id)+'" aria-label="When to publish" style="width:auto;margin:0">'
@@ -2091,7 +2113,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             return '<li class="st-row"><div><p id="nh_'+esc(p.id)+'"'+(isAr(p.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(p.snippet)+'</p>'
               +'<div class="st-meta"><span>Post it yourself</span><span>'+esc(plat(p.platform))+'</span><span>'+esc(waited(now-Number(p.due_at)))+'</span></div></div>'
               +'<div class="st-row-acts"><a class="btn btn-sm" href="#post-'+esc(p.id)+'">Open</a>'
-              +(window.__canReview?'<button type="button" class="btn btn-sm btn-accent" data-hand="'+esc(p.id)+'" aria-describedby="nh_'+esc(p.id)+'">Post it</button>':'')+'</div></li>';
+              +((window.__canReview||(p.assignee_id&&typeof window.__meId==='function'&&p.assignee_id===window.__meId()))?'<button type="button" class="btn btn-sm btn-accent" data-hand="'+esc(p.id)+'" aria-describedby="nh_'+esc(p.id)+'">Post it</button>':'')+'</div></li>';
           }).join('')+(nhand>4?'<li class="st-more">'+(nhand-4)+' more to post by hand</li>':'')
           +failed.slice(0,3).map(function(p){
             return '<li class="st-row"><div><p'+(isAr(p.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(p.snippet)+'</p>'

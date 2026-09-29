@@ -49,10 +49,12 @@ export async function notifySales(db, accountId: string, postId: string, title: 
  * One line per person per post for the given roles; asking again re-marks it
  * unread instead of adding a second line.
  */
-async function notifyPostTeam(db, post, kind: string, roles: string[], title: string, body: string | null, now: number) {
-  const { results } = await db.prepare(
-    `SELECT user_id FROM memberships WHERE account_id = ? AND role IN (${roles.map(() => "?").join(",")})`
-  ).bind(post.account_id, ...roles).all();
+async function notifyPostTeam(db, post, kind: string, roles: string[], title: string, body: string | null, now: number, onlyUser?: string | null) {
+  const { results } = onlyUser
+    ? await db.prepare("SELECT user_id FROM memberships WHERE account_id = ? AND user_id = ?").bind(post.account_id, onlyUser).all()
+    : await db.prepare(
+      `SELECT user_id FROM memberships WHERE account_id = ? AND role IN (${roles.map(() => "?").join(",")})`
+    ).bind(post.account_id, ...roles).all();
   for (const r of results || []) {
     try {
       await db.prepare(
@@ -64,9 +66,15 @@ async function notifyPostTeam(db, post, kind: string, roles: string[], title: st
     }
   }
 }
-/** A hand-posted post is due: tell everyone who can post it. */
+/**
+ * A hand-posted post is due: tell the person it is assigned to, or, when it
+ * is nobody's (or they have left), everyone who can post it.
+ */
 export async function notifyHandoffDue(db, post, title: string, body: string | null, now = Date.now()) {
-  await notifyPostTeam(db, post, "post.handoff_due", ["owner", "admin", "approver"], title, body, now);
+  const assignee = post.assignee_id
+    ? (await db.prepare("SELECT user_id FROM memberships WHERE account_id = ? AND user_id = ?").bind(post.account_id, post.assignee_id).first())?.user_id
+    : null;
+  await notifyPostTeam(db, post, "post.handoff_due", ["owner", "admin", "approver"], title, body, now, assignee ?? null);
 }
 /** A post has been out three days with no numbers: ask the people who can enter them. */
 export async function notifyResultsDue(db, post, title: string, body: string | null, now = Date.now()) {
