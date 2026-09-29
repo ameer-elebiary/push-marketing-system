@@ -68,6 +68,8 @@ export async function checkPublishable(env: Env, post): Promise<PublishCheck> {
  * answering here, deliberately: a rotated CREDENTIALS_KEY must never read as
  * "not connected".
  */
+export const INSTAGRAM_MAX_HASHTAGS = 30;
+
 export async function checkSchedulable(
   env: Env, post, fetchImpl: typeof fetch = fetch, opts: { linkBudget?: { left: number } } = {},
 ): Promise<PublishCheck> {
@@ -90,6 +92,11 @@ export async function checkSchedulable(
       captionMax: post.platform === "telegram" ? TELEGRAM_CAPTION_MAX : undefined,
     });
     if (warn) warnings.push(warn);
+  }
+  // Instagram refuses a caption with more than 30 hashtags outright.
+  const tags = (ready.body.match(/(^|\s)#[\p{L}\p{N}_]+/gu) ?? []).length;
+  if (post.platform === "instagram" && tags > INSTAGRAM_MAX_HASHTAGS) {
+    warnings.push(`Instagram allows ${INSTAGRAM_MAX_HASHTAGS} hashtags and this has ${tags}; Instagram will not post it until some go`);
   }
   // Checked on the tagged body, before tracking: the destination is what has
   // to exist, not mrkd's own redirect.

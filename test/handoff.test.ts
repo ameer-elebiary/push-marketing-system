@@ -196,3 +196,14 @@ describe("who posts it", () => {
     expect((await ed.b.req("POST", `/api/studio/posts/${post.id}/posted`, {})).status).toBe(200);
   });
 });
+
+describe("instagram hashtags", () => {
+  it("warns when a caption has more than 30", async () => {
+    const { w, a, post } = await world();
+    const many = "Beans " + Array.from({ length: 31 }, (_, i) => `#tag${i}`).join(" ");
+    w.db.sqlite.prepare("UPDATE posts SET body = ? WHERE id = ?").run(many, post.id);
+    const r = await a.b.req("POST", `/api/studio/posts/${post.id}/schedule`, { when: Date.now() + 3_600_000 });
+    expect(r.status).toBe(200);
+    expect(r.json.warnings.join(" ")).toContain("Instagram allows 30 hashtags and this has 31");
+  });
+});
