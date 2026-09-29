@@ -10,6 +10,8 @@ import { listCampaigns } from "../db/campaigns";
 import { audienceByPlatform } from "../measure/audience";
 import { TREND_DEFAULT_DAYS, TREND_MAX_DAYS, bucketByDay, summarize, summarizeByGroup, summarizeByPost } from "../measure/roi";
 import { snippet } from "../notify/workflow";
+import { rateLimit } from "../mw/ratelimit";
+import { INSIGHT_MAX_BYTES, readInsights } from "../measure/insights";
 import type { Post } from "../types";
 
 // src/routes/metrics.ts
@@ -87,6 +89,35 @@ metricsRoutes.put("/:postId/entered", requireRole("editor"), async (c) => {
   }
   await setEnteredResults(c.env.DB, accountId, post.id, body);
   return c.json({ ok: true, results: (await enteredTotals(c.env.DB, accountId))[post.id] });
+});
+// What the bytes actually are, not what the upload claims.
+function imageType(b: Uint8Array): string | null {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP") return "image/webp";
+  return null;
+}
+// Read a post's numbers off a screenshot of its insights. Fills the form for
+// a person to check; saves nothing.
+metricsRoutes.post("/:postId/read-screenshot", requireRole("editor"),
+  rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `insights:${c.get("accountId")}` }), async (c) => {
+  if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: "reading screenshots is not set up on this server", configured: false }, 503);
+  const post = await getPost(c.env.DB, c.get("accountId"), c.req.param("postId"));
+  if (!post) return c.json({ error: "not found" }, 404);
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get("image");
+  if (!file || typeof file === "string") return c.json({ error: "attach a screenshot" }, 400);
+  if (file.size > INSIGHT_MAX_BYTES) return c.json({ error: "that screenshot is over 5 MB" }, 413);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = imageType(bytes);
+  if (!type) return c.json({ error: "send a PNG, JPEG or WebP screenshot" }, 415);
+  try {
+    const read = await readInsights({ apiKey: c.env.ANTHROPIC_API_KEY, model: c.env.ANTHROPIC_MODEL, bytes, mediaType: type });
+    const found = Object.values(read).filter((v) => v != null).length;
+    return c.json({ read, found });
+  } catch {
+    return c.json({ error: "could not read that screenshot \u2014 try again, or type the numbers" }, 502);
+  }
 });
 metricsRoutes.post("/:postId", requireRole("editor"), async (c) => {
   const accountId = c.get("accountId");

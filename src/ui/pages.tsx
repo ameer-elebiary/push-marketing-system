@@ -2492,7 +2492,9 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           +'<div><label>Likes</label><input type="number" min="0" id="lik_'+esc(p.id)+'"'+val(p,'likes',false)+'></div>'
           +'<div><label>Comments</label><input type="number" min="0" id="cmt_'+esc(p.id)+'"'+val(p,'comments',false)+'></div>'
           +'<div><label>Shares</label><input type="number" min="0" id="shr_'+esc(p.id)+'"'+val(p,'shares',false)+'></div>'
-          +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'">Save</button> <span class="pm-meta" id="resMsg_'+esc(p.id)+'" role="status"></span></div>'
+          +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'">Save</button>'
+          +' <label class="btn btn-sm btn-quiet" style="margin:0" title="Upload a screenshot of this post\'s insights; mrkd fills the numbers for you to check">Read from screenshot<input type="file" accept="image/png,image/jpeg,image/webp" data-shot-id="'+esc(p.id)+'" hidden></label>'
+          +' <span class="pm-meta" id="resMsg_'+esc(p.id)+'" role="status"></span></div>'
           +'</div></div>').join('')
           || '<div class="pm-empty"><strong>Nothing to measure yet</strong>Generate and publish something in the Studio, then record how it did.</div>';
         jumpToResult();
@@ -2504,6 +2506,21 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         var row=document.getElementById('res-'+decodeURIComponent(m[1])); if(!row) return;
         row.scrollIntoView({block:'center'}); var i=row.querySelector('input'); if(i) i.focus({preventScroll:true});
       }
+      // A screenshot of the post's insights fills the boxes; a person checks, then saves.
+      document.getElementById('postList').addEventListener('change',async function(ev){
+        var inp=ev.target; if(!inp||!inp.dataset||!inp.dataset.shotId) return;
+        var id=inp.dataset.shotId, f=inp.files&&inp.files[0], msg=document.getElementById('resMsg_'+id); if(!f) return;
+        if(msg){ msg.textContent='Reading the screenshot\u2026'; msg.style.color='var(--ink-3)'; }
+        var fd=new FormData(); fd.append('image',f); inp.value='';
+        try{
+          var r=await fetch('/api/metrics/'+encodeURIComponent(id)+'/read-screenshot',{method:'POST',body:fd});
+          var j=await r.json().catch(function(){return {};});
+          if(!r.ok){ if(msg){ msg.textContent=j.error||'Could not read it'; msg.style.color='var(--bad)'; } return; }
+          var map={impressions:'imp_',clicks:'clk_',likes:'lik_',comments:'cmt_',shares:'shr_'};
+          Object.keys(map).forEach(function(k){ var v=j.read&&j.read[k]; if(v!=null){ var el=document.getElementById(map[k]+id); if(el) el.value=String(v); } });
+          if(msg){ msg.textContent=j.found?'Filled '+j.found+' number'+(j.found===1?'':'s')+' from the screenshot. Check them, then Save.':'No numbers found in that image. Type them instead.'; msg.style.color=j.found?'var(--ink-2)':'var(--bad)'; }
+        }catch(e){ if(msg){ msg.textContent='Could not reach the server'; msg.style.color='var(--bad)'; } }
+      });
       document.getElementById('postList').addEventListener('click',function(ev){
         var b=ev.target&&ev.target.closest?ev.target.closest('[data-record-id]'):null;
         if(b) record(b.dataset.recordId);
