@@ -1247,9 +1247,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(/^urn:li:(share|ugcPost|activity):\\d+$/.test(id)) return 'https://www.linkedin.com/feed/update/'+id+'/';
         try{ var u=new URL(id); return u.protocol==='https:'||u.protocol==='http:'?u.href:null; }catch(e){ return null; }
       }
-      // "Who posts it", on posts a person publishes by hand. Editors and up.
+      // "Who posts it", on posts a person publishes by hand. Approvers choose.
       function assignHtml(p){
-        if(!__canEdit||__handoff.indexOf(p.platform)<0||p.status==='published'||!__posters.length) return '';
+        if(!__canReview||__handoff.indexOf(p.platform)<0||p.status==='published'||!__posters.length) return '';
         var opts='<option value="">Any approver</option>'+__posters.map(function(m){
           return '<option value="'+esc(m.id)+'"'+(m.id===p.assignee_id?' selected':'')+'>'+esc(String(m.email).split('@')[0])+'</option>'; }).join('');
         return '<label class="pm-meta" style="margin:0;display:inline-flex;gap:6px;align-items:center">Who posts it'
@@ -1286,7 +1286,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           __canReview=['approver','admin','owner'].indexOf(a.role)>=0;
           __canEdit=['editor','approver','admin','owner'].indexOf(a.role)>=0;
           __isAdmin=['admin','owner'].indexOf(a.role)>=0;
-          __meEmail=a.email||'';
+          __meEmail=a.email||''; __meIdKnown=a.userId||'';
           document.getElementById('bulkApprove').style.display=__canReview?'':'none';
           document.getElementById('bulkReject').style.display=__canReview?'':'none';
           // The Audit tab lives in the shared toolbar now, so its admin+ reveal lives
@@ -1314,7 +1314,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       var __emailById=Object.create(null);
       // Who can be handed a post to publish by hand: editors and above.
       var __posters=[];
-      function meId(){ for(var k in __emailById){ if(__emailById[k]===__meEmail) return k; } return ''; }
+      var __meIdKnown='';
+      function meId(){ if(__meIdKnown) return __meIdKnown; for(var k in __emailById){ if(__emailById[k]===__meEmail) return k; } return ''; }
       window.__meId=meId;
       async function loadMemberEmails(){
         try{
@@ -2561,7 +2562,8 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
       // the post and put the cursor in its first box by hand.
       function jumpToResult(){
         var m=/^#res-(.+)$/.exec(location.hash); if(!m) return;
-        var row=document.getElementById('res-'+decodeURIComponent(m[1])); if(!row) return;
+        var id; try{ id=decodeURIComponent(m[1]); }catch(e){ return; }
+        var row=document.getElementById('res-'+id); if(!row) return;
         row.scrollIntoView({block:'center'}); var i=row.querySelector('input'); if(i) i.focus({preventScroll:true});
       }
       // A screenshot of the post's insights fills the boxes; a person checks, then saves.
@@ -4033,7 +4035,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           var warn=document.getElementById('bioWarn');
           if(warn) warn.hidden=d.tracking!==false;
           var tp=document.getElementById('bioTaps');
-          if(tp){ tp.hidden=!d.url; tp.textContent=d.taps?d.taps.toLocaleString()+' tap'+(d.taps===1?'':'s')+' on your Instagram and TikTok links so far. Each one counts on its post.':'No taps yet. They show here, and on each post, once people use the page.'; }
+          if(tp){ tp.hidden=!d.url; tp.textContent=d.taps?d.taps.toLocaleString()+' tap'+(d.taps===1?'':'s')+' on your Instagram and TikTok links since you started. Each one counts on its post.':'No taps yet. They show here, and on each post, once people use the page.'; }
         }
         async function save(slug){
           msg.textContent='';
@@ -5613,7 +5615,7 @@ export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_
         return n.kind==='post.submitted' ? '/queue' : '/app#post-'+encodeURIComponent(n.entity_id);
       }
       // People read words, not event codes.
-      var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.results_due':'Add results','connection.expiring':'Channel sign-in','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
+      var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.results_due':'Add results','post.assigned':'Assigned to you','connection.expiring':'Channel sign-in','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
         'post.commented':'Comment','post.publish_abandoned':'Publishing failed','post.approved':'Approved','post.rejected':'Rejected',
         'campaign.budget_approval_needed':'Budget needs approval','campaign.budget_submitted':'Budget submitted','join':'Joined'};
       function kindLabel(k){ return Object.prototype.hasOwnProperty.call(KIND_LABEL,k)?KIND_LABEL[k]:'Update'; }

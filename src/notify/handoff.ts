@@ -24,7 +24,7 @@ export async function handoffEmails(env: Env, post, snippet: string, fullText?: 
   const off = new Set((results || []).map((r: any) => r.user_id));
   const out: any[] = [];
   // Assigned to someone still on the team: only them. Otherwise approvers.
-  const assignee = post.assignee_id ? members.find((m) => m.id === post.assignee_id) : null;
+  const assignee = post.assignee_id ? members.find((m) => m.id === post.assignee_id && atLeast(m.role, "editor")) : null;
   for (const m of members) {
     if (assignee ? m.id !== assignee.id : !atLeast(m.role, "approver")) continue;
     if (off.has(m.id) || !m.email) continue;

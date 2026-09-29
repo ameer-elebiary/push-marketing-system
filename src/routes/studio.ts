@@ -30,6 +30,7 @@ import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
 import { checkRate, rateLimit, rateLimited } from "../mw/ratelimit";
 import { notifyApprovalNeeded, notifyComment, notifyDecision, notifySubmitted, snippet } from "../notify/workflow";
+import { notify } from "../db/notifications";
 import { handoffOpenUrl, isHandoff, needsHand, publishToChannel } from "../publish/connector";
 import { safeHttpUrl } from "../research/url";
 import { platformName } from "../email/templates";
@@ -336,6 +337,11 @@ ${learnings}` : brandContext;
 // who can review; the rest is the same for everyone on the account.
 studioRoutes.get("/today", requireRole("viewer"), async (c) => {
   const t = await todayFor(c.env.DB, c.get("accountId"), { autoSynced: SYNC_PLATFORMS });
+  // Editors see only the hand posts given to them: the rest are not theirs to post.
+  if (!atLeast(c.get("role"), "approver")) {
+    t.hand = t.hand.filter((p) => p.assignee_id && p.assignee_id === c.get("userId"));
+    t.handCount = t.hand.length;
+  }
   const snip = (s) => { const x = String(s ?? "").replace(/\s+/g, " ").trim(); return x.length > 70 ? x.slice(0, 69) + "\u2026" : x; };
   return c.json({
     hand: t.hand.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body), due_at: p.scheduled_at, assignee_id: p.assignee_id ?? null })),
@@ -872,7 +878,10 @@ async function handoffPost(c) {
   const refusal = terminalRefusal(post.status, "published");
   if (refusal) return { error: c.json({ error: refusal }, 409) };
   const settings = await getSettings(c.env.DB, accountId);
-  if (settings.social_requires_approval && !["approved", "ready", "scheduled"].includes(post.status)) {
+  // An editor posting their assignment never skips approval, whatever the setting:
+  // otherwise assigning a draft would be a way round an approver.
+  const mustBeApproved = settings.social_requires_approval || !atLeast(c.get("role"), "approver");
+  if (mustBeApproved && !["approved", "ready", "scheduled"].includes(post.status)) {
     return { error: c.json({ error: "approval required before posting" }, 409) };
   }
   return { post };
@@ -880,7 +889,7 @@ async function handoffPost(c) {
 // Who posts a hand-posted post: a member who can at least edit, or nobody
 // (then anyone who can approve). Changing it re-arms the reminder only by
 // rescheduling; the assignment itself sends nothing.
-studioRoutes.put("/posts/:id/assignee", requireRole("editor"), async (c) => {
+studioRoutes.put("/posts/:id/assignee", requireRole("approver"), async (c) => {
   const accountId = c.get("accountId");
   const post = await getPost(c.env.DB, accountId, c.req.param("id"));
   if (!post) return c.json({ error: "not found" }, 404);
@@ -894,6 +903,16 @@ studioRoutes.put("/posts/:id/assignee", requireRole("editor"), async (c) => {
     if (!atLeast(m.role, "editor")) return c.json({ error: "a viewer cannot post; pick an editor or above" }, 400);
   }
   await c.env.DB.prepare("UPDATE posts SET assignee_id = ? WHERE id = ? AND account_id = ?").bind(userId, post.id, accountId).run();
+  // Tell the person, unless they picked themselves.
+  if (userId && userId !== c.get("userId") && userId !== post.assignee_id) {
+    const lead = String(post.body ?? "").replace(/\s+/g, " ").trim();
+    const when = post.status === "scheduled" && post.scheduled_at ? ` It is due ${new Date(Number(post.scheduled_at)).toISOString().slice(0, 16).replace("T", " ")} UTC.` : "";
+    await notify(c.env.DB, {
+      account_id: accountId, user_id: userId, kind: "post.assigned", entity_type: "post", entity_id: post.id,
+      title: `You post this on ${platformName(post.platform)}`,
+      body: (lead.length > 90 ? lead.slice(0, 89) + "\u2026" : lead) + when,
+    });
+  }
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
     action: "post.assigned",
     entity_type: "post",

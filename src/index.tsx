@@ -299,17 +299,20 @@ app.get("/api/public/dashboard/:token", async (c) => {
 // A brand's link-in-bio page: public, cached briefly, never a sample's.
 app.get("/b/:slug", async (c) => {
   // A minute at the edge: a busy bio page is not two D1 reads per visitor.
-  const cache = (globalThis as any).caches?.default;
-  const hit = cache ? await cache.match(c.req.raw).catch(() => null) : null;
-  if (hit) return hit;
+  // Keyed on the path alone: Instagram adds its own ?igsh= to every share.
   const slug = normalizeSlug(c.req.param("slug"));
+  const cache = c.req.method === "GET" && slug ? (globalThis as any).caches?.default : null;
+  const key = cache ? new Request(new URL(`/b/${slug}`, c.req.url).toString()) : null;
+  const hit = cache ? await cache.match(key).catch(() => null) : null;
+  // A cached Response has read-only headers; the security middleware adds its own.
+  if (hit) return new Response(hit.body, hit);
   const brand = slug ? await brandBySlug(c.env.DB, slug) : null;
   if (!brand) return c.html('<!doctype html><meta charset=utf-8><title>Page not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#0B0D12"><h1>Page not found</h1><p style="color:#636B7A">This link-in-bio page does not exist or was turned off.</p></body>', 404);
   const links = await bioLinks(c.env.DB, String(brand.account_id), String(brand.id));
   const res = new Response(String(await (<BioPage name={String(brand.name)} links={links} />)), {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" },
   });
-  if (cache) { try { c.executionCtx.waitUntil(cache.put(c.req.raw, res.clone())); } catch { /* no ctx in tests */ } }
+  if (cache) { try { c.executionCtx.waitUntil(cache.put(key, res.clone())); } catch { /* no ctx in tests */ } }
   return res;
 });
 app.get("/l/:code", async (c) => {

@@ -32,11 +32,12 @@ describe("GET /api/studio/today", () => {
     expect(t.failed.map((p: any) => p.id)).toEqual([failed]);
     expect([t.review, t.results]).toEqual([1, 1]);
 
-    // A viewer sees the work, not the review queue or results to enter.
+    // A viewer is shown nothing to act on: no reviews, no results, and no
+    // hand posts, since none are assigned to them.
     const v = await w.signup("vic");
     w.addSeat(v.userId, a.accountId, "viewer");
     await v.b.req("POST", "/auth/switch", { accountId: a.accountId });
     const tv = (await v.b.req("GET", "/api/studio/today")).json;
-    expect([tv.review, tv.results, tv.hand.length]).toEqual([0, 0, 1]);
+    expect([tv.review, tv.results, tv.hand.length]).toEqual([0, 0, 0]);
   });
 });

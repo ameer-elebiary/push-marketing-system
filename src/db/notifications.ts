@@ -72,7 +72,7 @@ async function notifyPostTeam(db, post, kind: string, roles: string[], title: st
  */
 export async function notifyHandoffDue(db, post, title: string, body: string | null, now = Date.now()) {
   const assignee = post.assignee_id
-    ? (await db.prepare("SELECT user_id FROM memberships WHERE account_id = ? AND user_id = ?").bind(post.account_id, post.assignee_id).first())?.user_id
+    ? (await db.prepare("SELECT user_id FROM memberships WHERE account_id = ? AND user_id = ? AND role IN ('editor','approver','admin','owner')").bind(post.account_id, post.assignee_id).first())?.user_id
     : null;
   await notifyPostTeam(db, post, "post.handoff_due", ["owner", "admin", "approver"], title, body, now, assignee ?? null);
 }

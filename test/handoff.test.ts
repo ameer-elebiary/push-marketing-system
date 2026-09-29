@@ -207,3 +207,33 @@ describe("instagram hashtags", () => {
     expect(r.json.warnings.join(" ")).toContain("Instagram allows 30 hashtags and this has 31");
   });
 });
+
+describe("who posts it: review fixes", () => {
+  it("only approvers assign, an editor never posts an unapproved post, and a demoted assignee falls back", async () => {
+    const { w, a, post } = await world();
+    const ed = await w.signup("ed");
+    w.addSeat(ed.userId, a.accountId, "editor");
+    await ed.b.req("POST", "/auth/switch", { accountId: a.accountId });
+    // An editor cannot hand themselves a post.
+    expect((await ed.b.req("PUT", `/api/studio/posts/${post.id}/assignee`, { userId: ed.userId })).status).toBe(403);
+
+    // Approval off, post a draft, assigned by an approver: the editor still cannot post it.
+    w.db.sqlite.prepare("UPDATE settings SET social_requires_approval = 0 WHERE account_id = ?").run(a.accountId);
+    w.db.sqlite.prepare("UPDATE posts SET status = 'draft' WHERE id = ?").run(post.id);
+    expect((await a.b.req("PUT", `/api/studio/posts/${post.id}/assignee`, { userId: ed.userId })).status).toBe(200);
+    expect((await ed.b.req("POST", `/api/studio/posts/${post.id}/posted`, {})).status).toBe(409);
+    // The assignee was told.
+    expect((w.db.sqlite.prepare("SELECT title FROM notifications WHERE user_id = ? AND kind = 'post.assigned'").get(ed.userId) as any).title).toBe("You post this on Instagram");
+
+    // Their Today list shows only what is theirs.
+    w.db.sqlite.prepare("UPDATE posts SET status = 'scheduled', scheduled_at = 1, handoff_notified_at = 2 WHERE id = ?").run(post.id);
+    expect((await ed.b.req("GET", "/api/studio/today")).json.hand.map((p: any) => p.id)).toEqual([post.id]);
+
+    // Demoted to viewer: the reminder goes to approvers instead.
+    w.db.sqlite.prepare("UPDATE memberships SET role = 'viewer' WHERE user_id = ? AND account_id = ?").run(ed.userId, a.accountId);
+    w.db.sqlite.prepare("DELETE FROM notifications").run();
+    const fresh = w.db.sqlite.prepare("SELECT * FROM posts WHERE id = ?").get(post.id) as any;
+    await notifyHandoffDue(w.db, fresh, "Time", "x");
+    expect((w.db.sqlite.prepare("SELECT user_id FROM notifications").all() as any[]).map((r) => r.user_id)).toEqual([a.userId]);
+  });
+});
