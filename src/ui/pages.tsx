@@ -3303,6 +3303,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           <input id="dashUrl" readonly onclick="this.select()" style="flex:1;min-width:240px;font-family:monospace;font-size:13px" />
           <button type="button" onclick="copyDashLink()">Copy</button>
           <a id="dashOpen" href="#" target="_blank" rel="noopener"><button type="button">Open</button></a>
+          <a id="dashWa" class="btn" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
           <button type="button" onclick="revokeDashLink()" style="background:var(--bad)">Revoke</button>
         </div>
         <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">Revoking disables the link immediately.</p>
@@ -3780,6 +3781,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         document.getElementById('dashHasLink').style.display='block';
         document.getElementById('dashUrl').value=url;
         document.getElementById('dashOpen').href=url;
+        document.getElementById('dashWa').href=pmWhatsApp('Your live marketing results, updated as they come in: '+url);
       }
       async function createDashLink(btn){
         if(btn){ btn.disabled=true; btn.textContent='Creating\u2026'; }
@@ -4898,6 +4900,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
           +'<input readonly class="mono shareUrl" value="'+esc(d.url)+'" onclick="this.select()" style="flex:1;min-width:220px;margin:0" />'
           +'<button type="button" class="btn btn-sm" data-share-act="copy" data-rep-id="'+esc(id)+'">Copy</button>'
           +'<a class="btn btn-sm" href="'+encodeURI(d.url)+'" target="_blank" rel="noopener">Open</a>'
+          +'<a class="btn btn-sm" href="'+esc(pmWhatsApp('The report: '+d.url))+'" target="_blank" rel="noopener">Send on WhatsApp</a>'
           +'<button type="button" class="btn btn-sm btn-danger" data-share-act="revoke" data-rep-id="'+esc(id)+'">Revoke</button>'
           +'</div>';
         var b=box.querySelector('[data-share-act="copy"]');

@@ -759,6 +759,8 @@ async function loadNavRole(){
 // --- Sample workspace -------------------------------------------------------
 // A separate, read-only account per person (src/demo/sample.ts). Inside it, one
 // bar on every page says so and leads back; nothing in it passes for a result.
+// A wa.me link that opens WhatsApp with the message filled in (the sender picks who).
+function pmWhatsApp(text){ return 'https://wa.me/?text='+encodeURIComponent(String(text||'')); }
 async function pmOpenSample(el){
   if(el) el.disabled=true;
   try{
