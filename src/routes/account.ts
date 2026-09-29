@@ -1,4 +1,5 @@
 import type { AppEnv } from "../types";
+import { sniffImageType } from "../ai/selfhosted";
 import { encryptSecret } from "../crypto/secrets";
 import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
@@ -266,10 +267,12 @@ whitelabelRoutes.post("/logo", requireRole("admin"), async (c) => {
   const form2 = await c.req.formData().catch(() => null);
   const file = form2?.get("logo");
   if (!file || typeof file === "string") return c.json({ error: "provide a logo image file" }, 400);
-  const type = file.type || "";
-  if (!type.startsWith("image/")) return c.json({ error: "logo must be an image" }, 400);
   const buf = await file.arrayBuffer();
   if (buf.byteLength > 1024 * 1024) return c.json({ error: "logo too large (max 1MB)" }, 400);
+  // The type comes from the bytes, never from the upload's claim: an SVG
+  // "logo" is a script on this origin for anyone who opens its link.
+  const type = sniffImageType(new Uint8Array(buf));
+  if (!type) return c.json({ error: "the logo must be a PNG, JPEG or WebP image" }, 400);
   const accountId = c.get("accountId");
   const key = `wl/${accountId}.png`;
   const previous = await getWhiteLabelLogoKey(c.env.DB, accountId).catch(() => null);

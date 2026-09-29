@@ -128,6 +128,21 @@ app.get("/api/me", requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(c.get("userId")).all();
   return c.json({ email: results[0]?.email });
 });
+/**
+ * Stored files are served only as the image and video types mrkd writes,
+ * sandboxed and never sniffed: whatever a stored object claims to be, it can
+ * never run as a page on this origin.
+ */
+const SAFE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4"];
+function mediaHeaders(stored: string | undefined): Record<string, string> {
+  const t = String(stored ?? "").toLowerCase().split(";")[0].trim();
+  return {
+    "content-type": SAFE_MEDIA_TYPES.includes(t) ? t : "application/octet-stream",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox",
+    "content-disposition": "inline",
+  };
+}
 app.get("/media/:key{.+}", requireAuth, async (c) => {
   const key = c.req.param("key");
   const accountId = c.get("accountId");
@@ -137,10 +152,7 @@ app.get("/media/:key{.+}", requireAuth, async (c) => {
   const range = parseRange(c.req.header("range"));
   const obj = await c.env.MEDIA.get(key, range ? { range } : undefined);
   if (!obj) return c.json({ error: "not found" }, 404);
-  const headers: Record<string, string> = {
-    "content-type": obj.httpMetadata?.contentType ?? "image/jpeg",
-    "accept-ranges": "bytes",
-  };
+  const headers: Record<string, string> = { ...mediaHeaders(obj.httpMetadata?.contentType ?? "image/jpeg"), "accept-ranges": "bytes" };
   if (range && "range" in obj && obj.range) {
     const r = obj.range as { offset: number; length: number };
     headers["content-range"] = `bytes ${r.offset}-${r.offset + r.length - 1}/${obj.size}`;
@@ -167,7 +179,7 @@ app.get("/wl-logo/:accountId", async (c) => {
   if (!key) return c.json({ error: "not found" }, 404);
   const obj = await c.env.MEDIA.get(key);
   if (!obj) return c.json({ error: "not found" }, 404);
-  return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "image/png" } });
+  return new Response(obj.body, { headers: mediaHeaders(obj.httpMetadata?.contentType ?? "image/png") });
 });
 app.get("/api/plans", (c) => c.json({ plans: Object.values(PLANS) }));
 // Public: the composer needs these to show a live counter, and they are the
