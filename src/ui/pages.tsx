@@ -40,8 +40,11 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
 var PLATFORM_LABEL: Record<string, string> = { telegram: "Telegram", bluesky: "Bluesky", mastodon: "Mastodon", discord: "Discord",
   instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads", slack: "Slack" };
 var platformLabel = (p: string) => PLATFORM_LABEL[p] || p;
+// The order people pick from: where small businesses actually post first.
+var CHANNEL_ORDER = ["instagram", "facebook", "tiktok", "linkedin", "x", "threads", "telegram", "discord", "slack", "bluesky", "mastodon"];
+var byChannelOrder = (list: string[]) => [...list].sort((a, b) => (CHANNEL_ORDER.indexOf(a) + 1 || 99) - (CHANNEL_ORDER.indexOf(b) + 1 || 99));
 var PlatformOptions = ({ plain }: { plain?: any }) => <>
-  {GENERATABLE_PLATFORMS.map((p) => (
+  {byChannelOrder(GENERATABLE_PLATFORMS).map((p) => (
     <option value={p}>
       {plain || IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : HANDOFF_PLATFORMS.includes(p) ? `${platformLabel(p)} \u2014 you post it` : `${platformLabel(p)} \u2014 draft only`}
     </option>
@@ -842,7 +845,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           <label style="display:block;margin-top:10px">Repurpose to</label>
           <div id="rpPlatforms" class="pm-row" style="gap:14px;margin:8px 0 14px">
             {/* Channels that can publish are pre-checked; the rest say they are draft only. */}
-            {GENERATABLE_PLATFORMS.map((p) => (
+            {byChannelOrder(GENERATABLE_PLATFORMS).map((p) => (
               <label class="pm-row" style="gap:6px">
                 <input type="checkbox" value={p} checked={IMPLEMENTED_PLATFORMS.includes(p)} />
                 {IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : HANDOFF_PLATFORMS.includes(p) ? `${platformLabel(p)} (you post it)` : `${platformLabel(p)} (draft only)`}
@@ -2076,11 +2079,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           var q=new URLSearchParams(location.search);
           var goal=q.get('goal'); var platform=q.get('platform');
           if(goal){ var gi=document.querySelector('#genCard [name=goal]'); if(gi) gi.value=goal; }
-          if(platform){
-            var ps=document.querySelector('#genCard [name=platform]');
-            if(ps){ var opts=Array.prototype.slice.call(ps.options);
-              if(opts.some(function(o){return o.value===platform;})) ps.value=platform; }
-          }
+          var ps=document.querySelector('#genCard [name=platform]');
+          // A link's ?platform= wins; otherwise the channel this person used last.
+          var last=''; try{ last=localStorage.getItem('mrkd.genPlatform')||''; }catch(e){}
+          var want=platform||last;
+          if(ps&&want){ var opts=Array.prototype.slice.call(ps.options);
+            if(opts.some(function(o){return o.value===want;})) ps.value=want; }
+          if(ps) ps.addEventListener('change',function(){ try{ localStorage.setItem('mrkd.genPlatform',ps.value); }catch(e){} });
           if(goal||platform){ var gc=document.getElementById('genCard'); if(gc) gc.scrollIntoView({behavior:'smooth'}); }
         }catch(e){}
       }
