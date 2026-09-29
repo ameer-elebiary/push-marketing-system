@@ -28,9 +28,15 @@ describe("sample workspace", () => {
     const posts = w.db.sqlite.prepare("SELECT id, platform, status FROM posts WHERE account_id = ?").all(sampleId) as any[];
     const live = posts.filter((p) => p.status === "published");
     expect(live.length).toBeGreaterThan(0);
-    for (const p of live) expect(["telegram", "bluesky", "mastodon", "discord"]).toContain(p.platform);
-    const measured = w.db.sqlite.prepare("SELECT DISTINCT post_id FROM metrics WHERE account_id = ?").all(sampleId) as any[];
+    // Live only where mrkd posts, or where a person posts by hand; a hand-posted
+    // post claims no revenue (that could only come from a store).
+    for (const p of live) expect(["telegram", "bluesky", "mastodon", "discord", "instagram"]).toContain(p.platform);
+    const measured = w.db.sqlite.prepare("SELECT post_id, SUM(revenue_cents) AS rev FROM metrics WHERE account_id = ? GROUP BY post_id").all(sampleId) as any[];
     for (const m of measured) expect(live.map((p) => p.id)).toContain(m.post_id);
+    const handLive = live.filter((p) => p.platform === "instagram").map((p) => p.id);
+    expect(handLive.length).toBe(1);
+    for (const m of measured) if (handLive.includes(m.post_id)) expect(m.rev).toBe(0);
+    expect(posts.some((p) => p.platform === "instagram" && p.status === "scheduled")).toBe(true);
 
     // Read-only: a viewer cannot change it.
     expect((await a.b.req("PATCH", `/api/studio/posts/${live[0].id}`, { body: "new words" })).status).toBe(403);
