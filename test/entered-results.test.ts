@@ -44,3 +44,22 @@ describe("entered results are totals", () => {
     expect((await b.b.req("PUT", `/api/metrics/${post.id}/entered`, { likes: 1 })).status).toBe(404);
   });
 });
+
+describe("results CSV", () => {
+  it("one row per published post, money in the account currency, formulas neutralised", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "instagram", "g", ["=HYPERLINK(\"x\") beans"]);
+    await insertDrafts(w.db, a.accountId, brand.id, "telegram", "g", ["still a draft"]);
+    const post = w.db.sqlite.prepare("SELECT id FROM posts WHERE platform = 'instagram'").get() as any;
+    w.db.sqlite.prepare("UPDATE posts SET status='published', published_at=?, external_id=? WHERE id=?").run(Date.UTC(2026, 8, 20), "https://instagram.com/p/1", post.id);
+    await a.b.req("PUT", `/api/metrics/${post.id}/entered`, { impressions: 3100, likes: 260, spend_cents: 1000, revenue_cents: 4550 });
+    const res = await w.app.request("https://app.test/api/metrics/export.csv", { headers: { cookie: `sid=${a.b.sid}` } }, w.env);
+    expect(res.headers.get("content-disposition")).toContain("mrkd-results.csv");
+    const lines = (await res.text()).replace(/^﻿/, "").split("\r\n");
+    expect(lines[0]).toBe("published,channel,campaign,post,impressions,clicks,likes,comments,shares,spend_USD,revenue_USD,roi_pct,revenue_from,link");
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toBe('"2026-09-20","instagram","","\'=HYPERLINK(""x"") beans","3100","0","260","0","0","10.00","45.50","355","entered","https://instagram.com/p/1"');
+  });
+});

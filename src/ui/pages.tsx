@@ -2424,6 +2424,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         <button type="button" class="btn" onclick="recordFollowers()">Save</button>
       </div>
     </section>
+    <p style="margin:0 0 -6px;text-align:right"><a class="btn btn-sm" href="/api/metrics/export.csv" download>Download results (CSV)</a></p>
     <Panel title="Results per post" sub="Type each post's totals so far, as the platform shows them. Saving again replaces them, so nothing is counted twice. Store sales and link clicks are added on their own."><div id="postList"><Skeleton rows={3} /></div></Panel>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `

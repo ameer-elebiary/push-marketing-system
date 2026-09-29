@@ -10,6 +10,7 @@ import { listCampaigns } from "../db/campaigns";
 import { audienceByPlatform } from "../measure/audience";
 import { TREND_DEFAULT_DAYS, TREND_MAX_DAYS, bucketByDay, summarize, summarizeByGroup, summarizeByPost } from "../measure/roi";
 import { snippet } from "../notify/workflow";
+import { accountCurrency } from "../measure/currency";
 import { rateLimit } from "../mw/ratelimit";
 import { INSIGHT_MAX_BYTES, readInsights } from "../measure/insights";
 import type { Post } from "../types";
@@ -32,6 +33,38 @@ metricsRoutes.get("/by-post", requireRole("viewer"), async (c) => {
     snippet: (pmap.get(r.post_id)?.body ?? "").slice(0, 80)
   })).sort((a, b) => b.revenue_cents - a.revenue_cents);
   return c.json({ posts: rows });
+});
+// Every published post and what it did, for a client report or a spreadsheet.
+// Money in the account's currency, as plain decimals; cells that would start a
+// formula are neutralised.
+metricsRoutes.get("/export.csv", requireRole("viewer"), async (c) => {
+  const accountId = c.get("accountId");
+  const [metrics, posts, campaigns, cur] = await Promise.all([
+    listMetrics(c.env.DB, accountId), listPosts(c.env.DB, accountId), listCampaigns(c.env.DB, accountId), accountCurrency(c.env.DB, accountId),
+  ]);
+  const byPost = new Map(summarizeByPost(metrics).map((r) => [r.post_id, r]));
+  const camp = new Map(campaigns.map((x) => [x.id, x.name]));
+  const cell = (v) => {
+    let s = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const dec = (cents) => (Number(cents || 0) / 100).toFixed(2);
+  const src = { store: "store", scroll: "scroll", entered: "entered" };
+  const head = ["published", "channel", "campaign", "post", "impressions", "clicks", "likes", "comments", "shares", `spend_${cur}`, `revenue_${cur}`, "roi_pct", "revenue_from", "link"];
+  const rows = (posts as Post[]).filter((p) => p.status === "published")
+    .sort((a, b) => Number(b.published_at) - Number(a.published_at))
+    .map((p) => {
+      const r: any = byPost.get(p.id) ?? {};
+      const at = p.published_at ? new Date(Number(p.published_at)).toISOString().slice(0, 10) : "";
+      const link = /^https?:\/\//.test(String((p as any).external_id ?? "")) ? (p as any).external_id : "";
+      return [at, p.platform, p.campaign_id ? camp.get(p.campaign_id) ?? "" : "", String(p.body ?? "").replace(/\s+/g, " ").slice(0, 200),
+        r.impressions ?? 0, r.clicks ?? 0, r.likes ?? 0, r.comments ?? 0, r.shares ?? 0, dec(r.spend_cents), dec(r.revenue_cents),
+        r.roi_pct == null ? "" : Math.round(r.roi_pct), (r.revenue_sources ?? []).map((s) => src[s] ?? s).join(" + "), link].map(cell).join(",");
+    });
+  return new Response("\ufeff" + [head.join(","), ...rows].join("\r\n"), {
+    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="mrkd-results.csv"', "cache-control": "no-store" },
+  });
 });
 metricsRoutes.get("/by-platform", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");
