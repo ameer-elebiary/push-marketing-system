@@ -2493,7 +2493,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
           +'<div><label>Comments</label><input type="number" min="0" id="cmt_'+esc(p.id)+'"'+val(p,'comments',false)+'></div>'
           +'<div><label>Shares</label><input type="number" min="0" id="shr_'+esc(p.id)+'"'+val(p,'shares',false)+'></div>'
           +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'">Save</button>'
-          +' <label class="btn btn-sm btn-quiet" style="margin:0" title="Upload a screenshot of this post\'s insights; mrkd fills the numbers for you to check">Read from screenshot<input type="file" accept="image/png,image/jpeg,image/webp" data-shot-id="'+esc(p.id)+'" hidden></label>'
+          +' <label class="btn btn-sm btn-quiet" style="margin:0" title="Upload a screenshot of this post\\'s insights; mrkd fills the numbers for you to check">Read from screenshot<input type="file" accept="image/png,image/jpeg,image/webp" data-shot-id="'+esc(p.id)+'" hidden></label>'
           +' <span class="pm-meta" id="resMsg_'+esc(p.id)+'" role="status"></span></div>'
           +'</div></div>').join('')
           || '<div class="pm-empty"><strong>Nothing to measure yet</strong>Generate and publish something in the Studio, then record how it did.</div>';
