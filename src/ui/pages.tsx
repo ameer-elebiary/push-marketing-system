@@ -999,6 +999,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     <textarea id="hoText" dir="auto" readonly />
     <div class="pm-row" style="gap:8px;margin:8px 0 4px;flex-wrap:wrap">
       <button type="button" class="btn btn-sm" id="hoCopy">Copy text</button>
+      <button type="button" class="btn btn-sm btn-accent" id="hoShare" hidden>Share to the app</button>
       <a class="btn btn-sm" id="hoMedia" download hidden>Download image</a>
       <a class="btn btn-sm" id="hoOpen" target="_blank" rel="noopener noreferrer" hidden>Open</a>
       <span class="pm-meta" id="hoCopied" role="status" />
@@ -1928,7 +1929,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
         if(j.skipped&&j.skipped.length){ msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\\n')+(j.skipped.length>8?'\\n\u2026':''); }
         alert(msg); await load(); }
-      var __hoId=null;
+      var __hoId=null, __hoMedia=null;
       async function openHandoff(id){
         var dlg=document.getElementById('hoDlg'); if(!dlg) return;
         const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/handoff',{method:'POST',headers:{'content-type':'application/json'}});
@@ -1951,6 +1952,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             ?'<video src="'+esc(j.media.url)+'" controls muted playsinline preload="metadata"></video>'
             :'<img src="'+esc(j.media.url)+'" alt="'+esc(j.media.alt||'The image for this post')+'">';
         } else { dl.hidden=true; }
+        // Phones: the share sheet sends the image straight into Instagram or TikTok.
+        __hoMedia=j.media||null;
+        document.getElementById('hoShare').hidden=!(navigator.share&&(!__hoMedia||navigator.canShare));
         if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
       }
       (function(){
@@ -1959,6 +1963,22 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           var t=document.getElementById('hoText');
           try{ await navigator.clipboard.writeText(t.value); }catch(e){ t.select(); document.execCommand&&document.execCommand('copy'); }
           var hc=document.getElementById('hoCopied'); hc.textContent=''; setTimeout(function(){ hc.textContent='Copied.'; },50);
+        });
+        document.getElementById('hoShare').addEventListener('click',async function(){
+          var t=document.getElementById('hoText').value, note=document.getElementById('hoCopied');
+          // Instagram drops shared text: put the caption on the clipboard first, to paste.
+          try{ await navigator.clipboard.writeText(t); }catch(e){}
+          var data={text:t};
+          try{
+            if(__hoMedia&&__hoMedia.url){
+              var blob=await (await fetch(__hoMedia.url)).blob();
+              var ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+              var file=new File([blob],'post.'+ext,{type:blob.type});
+              if(navigator.canShare&&navigator.canShare({files:[file]})) data={files:[file],text:t};
+            }
+            await navigator.share(data);
+            note.textContent=''; setTimeout(function(){ note.textContent='Caption copied. Paste it in the app, then come back and press I posted it.'; },50);
+          }catch(e){ if(e&&e.name!=='AbortError'){ note.textContent='Sharing did not work here. Use Copy text and Download instead.'; } }
         });
         document.getElementById('hoCancel').addEventListener('click',function(){ dlg.close?dlg.close():dlg.removeAttribute('open'); });
         document.getElementById('hoDone').addEventListener('click',async function(){
