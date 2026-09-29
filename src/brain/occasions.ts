@@ -37,17 +37,19 @@ const FIXED: [number, number, string, string, Market[]][] = [
   [3, 21, "Mother's Day", "Mother's Day gift ideas or a thank-you to mothers", ["eg", "ae", "gulf"]],
   [9, 23, "Saudi National Day", "A National Day post in green, with an offer if you run one", ["sa"]],
   [12, 2, "UAE National Day", "A National Day (Eid Al Etihad) post, with an offer if you run one", ["ae"]],
+  [12, 18, "Qatar National Day", "A National Day post, with an offer if you run one", ["gulf"]],
   [12, 25, "Christmas", "Holiday greeting and gift ideas", ["global"]],
   [12, 31, "New Year's Eve", "Thank customers for the year; tease what's next", ALL],
 ];
 
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-/** Last Friday of November: Black Friday (White Friday in the Gulf). */
+/** The day after the fourth Thursday of November: Black Friday ("White Friday" in the Arab markets). */
 function fridayOffer(year: number, market: Market): Occasion {
-  const d = new Date(Date.UTC(year, 10, 30));
-  while (d.getUTCDay() !== 5) d.setUTCDate(d.getUTCDate() - 1);
-  const name = market === "global" || market === "eg" ? "Black Friday" : "White Friday";
+  const d = new Date(Date.UTC(year, 10, 1));
+  while (d.getUTCDay() !== 4) d.setUTCDate(d.getUTCDate() + 1);
+  d.setUTCDate(d.getUTCDate() + 22);
+  const name = market === "global" ? "Black Friday" : "White Friday";
   return { date: iso(d.getTime()), name, idea: `${name} offer: what, how much, until when` };
 }
 

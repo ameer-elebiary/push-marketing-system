@@ -7,7 +7,9 @@ describe("View post link", () => {
   it("turns platform ids into links, and nothing else", async () => {
     // As the browser gets it: the template literal turns every "\\\\" into "\\".
     const page = readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
-    const src = /function liveUrl\(p\)\{[\s\S]*?\n      \}/.exec(page)![0].replace(/\\\\/g, "\\");
+    const raw = /function liveUrl\(p\)\{[\s\S]*?\n      \}/.exec(page)![0];
+    // Exactly as the browser gets it: evaluated as the template literal it sits in.
+    const src = new Function("return `" + raw.replace(/`/g, "\\`") + "`")();
     const liveUrl = new Function(`${src}; return liveUrl;`)();
     expect(liveUrl({ external_id: "at://did:plc:abc/app.bsky.feed.post/3k2" })).toBe("https://bsky.app/profile/did%3Aplc%3Aabc/post/3k2");
     expect(liveUrl({ external_id: "urn:li:share:123" })).toBe("https://www.linkedin.com/feed/update/urn:li:share:123/");

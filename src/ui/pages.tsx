@@ -1934,7 +1934,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
         if(j.skipped&&j.skipped.length){ msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\\n')+(j.skipped.length>8?'\\n\u2026':''); }
         alert(msg); await load(); }
-      var __hoId=null, __hoMedia=null;
+      var __hoId=null, __hoMedia=null, __hoFile=null;
       async function openHandoff(id){
         var dlg=document.getElementById('hoDlg'); if(!dlg) return;
         const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/handoff',{method:'POST',headers:{'content-type':'application/json'}});
@@ -1958,8 +1958,17 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             :'<img src="'+esc(j.media.url)+'" alt="'+esc(j.media.alt||'The image for this post')+'">';
         } else { dl.hidden=true; }
         // Phones: the share sheet sends the image straight into Instagram or TikTok.
-        __hoMedia=j.media||null;
+        __hoMedia=j.media||null; __hoFile=null;
         document.getElementById('hoShare').hidden=!(navigator.share&&(!__hoMedia||navigator.canShare));
+        // The file is fetched now: a phone only shares inside the tap itself,
+        // and a download between tap and share loses it.
+        if(navigator.share&&__hoMedia&&__hoMedia.url){
+          fetch(__hoMedia.url).then(function(r){ return r.blob(); }).then(function(blob){
+            var ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+            var file=new File([blob],'post.'+ext,{type:blob.type});
+            if(navigator.canShare&&navigator.canShare({files:[file]})) __hoFile=file;
+          }).catch(function(){});
+        }
         if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
       }
       (function(){
@@ -1971,16 +1980,11 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         });
         document.getElementById('hoShare').addEventListener('click',async function(){
           var t=document.getElementById('hoText').value, note=document.getElementById('hoCopied');
-          // Instagram drops shared text: put the caption on the clipboard first, to paste.
-          try{ await navigator.clipboard.writeText(t); }catch(e){}
-          var data={text:t};
+          // Instagram drops shared text: put the caption on the clipboard to paste.
+          // Not awaited: share() must run inside the tap.
+          try{ navigator.clipboard.writeText(t).catch(function(){}); }catch(e){}
+          var data=__hoFile?{files:[__hoFile],text:t}:{text:t};
           try{
-            if(__hoMedia&&__hoMedia.url){
-              var blob=await (await fetch(__hoMedia.url)).blob();
-              var ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
-              var file=new File([blob],'post.'+ext,{type:blob.type});
-              if(navigator.canShare&&navigator.canShare({files:[file]})) data={files:[file],text:t};
-            }
             await navigator.share(data);
             note.textContent=''; setTimeout(function(){ note.textContent='Caption copied. Paste it in the app, then come back and press I posted it.'; },50);
           }catch(e){ if(e&&e.name!=='AbortError'){ note.textContent='Sharing did not work here. Use Copy text and Download instead.'; } }
@@ -2342,7 +2346,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function loadNextOccasion(){
         try{
           var r=await fetch('/api/studio/occasions'); if(!r.ok) return;
-          var d=await r.json(), today=new Date().toISOString().slice(0,10);
+          var n=new Date(), today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+          var d=await r.json();
           var o=(d.occasions||[]).find(function(x){ return x.date>=today; }); if(!o) return;
           var days=Math.round((Date.parse(o.date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5); if(days>45) return;
           var a=document.getElementById('nextOccLink');
@@ -3442,7 +3447,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   <Section id="s-channels" title="Connected channels" sub="Where mrkd can publish for you. Channels it cannot post to yet, you post by hand, with mrkd reminding you and handing over the words.">
     <div class="card">
       <p style="margin-top:0;color:var(--ink-3)">
-        {"Telegram, Discord, Slack, Bluesky, Mastodon and your LinkedIn profile publish straight from mrkd. Instagram, TikTok, Facebook, X, Threads and LinkedIn company pages need each platform's approval first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
+        {"Telegram, Discord, Slack, Bluesky, Mastodon and your LinkedIn profile publish straight from mrkd. Instagram, TikTok, Facebook, X, Threads, WhatsApp and LinkedIn company pages need each platform's approval (or a paid API) first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
       </p>
       <p id="liMsg" class="pm-note" role="status" hidden />
       <div id="connList"><Skeleton rows={2} /></div>
@@ -4397,7 +4402,7 @@ export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
       function nextUrl(){
         var n=new URLSearchParams(location.search).get('next');
         // A link to a post in Studio (/app#post-...) arrives here as a bare #hash.
-        if(!n || n.charAt(0)!=='/') return '/app'+(/^#[\w-]+$/.test(location.hash)?location.hash:'');
+        if(!n || n.charAt(0)!=='/') return '/app'+(/^#[\\w-]+$/.test(location.hash)?location.hash:'');
         // pathname is checked too: "/.//evil.example" normalises to "//evil.example",
         // which a browser would read as another host.
         try{ var u=new URL(n, location.origin); if(u.origin===location.origin && u.pathname.charAt(1)!=='/') return u.pathname+u.search+(u.hash||location.hash); }catch(e){}

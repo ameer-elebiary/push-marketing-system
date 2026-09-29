@@ -16,7 +16,9 @@ describe("logged-out page visits", () => {
 
   it("the login page keeps a post's #anchor", () => {
     const page = readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
-    const src = /function nextUrl\(\)\{[\s\S]*?\n      \}/.exec(page)![0].replace(/\\\\/g, "\\");
+    const raw = /function nextUrl\(\)\{[\s\S]*?\n      \}/.exec(page)![0];
+    // Exactly as the browser gets it: evaluated as the template literal it sits in.
+    const src = new Function("return `" + raw.replace(/`/g, "\\`") + "`")();
     const run = (search: string, hash: string) => new Function("location", "URL", "URLSearchParams", `${src}; return nextUrl();`)(
       { search, hash, origin: "https://app.test" }, URL, URLSearchParams);
     expect(run("", "#post-abc")).toBe("/app#post-abc");

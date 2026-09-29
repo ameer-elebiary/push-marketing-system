@@ -331,7 +331,7 @@ studioRoutes.post(
       return c.json({ error: "provide a source idea/post or a postId" }, 400);
     }
     if (!Array.isArray(platforms) || platforms.length === 0) return c.json({ error: "select at least one platform" }, 400);
-    const valid = [...new Set(platforms.map((p) => String(p)))].filter((p) => GENERATABLE_PLATFORMS.includes(p)).slice(0, 8);
+    const valid = [...new Set(platforms.map((p) => String(p)))].filter((p) => GENERATABLE_PLATFORMS.includes(p));
     if (valid.length === 0) return c.json({ error: "no valid platforms" }, 400);
     const brand = await resolveActiveBrand(c.env.DB, accountId);
     if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);

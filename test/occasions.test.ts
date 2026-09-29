@@ -15,7 +15,10 @@ describe("occasions", () => {
     expect(byName["Eid al-Fitr"].date).toBe("2026-03-20");
     expect(byName["Eid al-Adha"].date).toBe("2026-05-27");
     expect(byName["Coptic Christmas"].date).toBe("2026-01-07");
-    expect(byName["Black Friday"].date).toBe("2026-11-27");
+    expect(byName["White Friday"].date).toBe("2026-11-27");
+    // November 2029 starts on a Thursday: the day after the fourth Thursday is the 23rd, not the last Friday.
+    expect(occasionsBetween(D("2029-11-01"), D("2029-11-30"), "global").map((o) => o.date)).toEqual(["2029-11-23"]);
+    expect(occasionsBetween(D("2026-12-01"), D("2026-12-31"), "gulf").map((o) => o.name)).toContain("Qatar National Day");
     expect(eg.map((o) => o.date)).toEqual([...eg.map((o) => o.date)].sort());
   });
 
