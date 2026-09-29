@@ -43,17 +43,32 @@ export async function createPortalSession(env: Env, opts, fetchImpl = fetch) {
     return null;
   }
 }
-export async function verifyStripeSignature(payload, sigHeader, secret) {
+/**
+ * Stripe's scheme: HMAC of "t.payload", in one or more v1= entries (several
+ * while a secret is being rolled). The timestamp must be within five minutes,
+ * or a captured event could be replayed later (say, to restore a cancelled plan).
+ */
+export const STRIPE_TOLERANCE_SEC = 300;
+export async function verifyStripeSignature(payload, sigHeader, secret, nowMs = Date.now()) {
   if (!sigHeader) return false;
-  const parts = Object.fromEntries(sigHeader.split(",").map((kv) => kv.split("=")));
-  const t = parts["t"];
-  const v1 = parts["v1"];
-  if (!t || !v1) return false;
+  let t = "";
+  const v1s: string[] = [];
+  for (const kv of String(sigHeader).split(",")) {
+    const i = kv.indexOf("=");
+    if (i < 0) continue;
+    const k = kv.slice(0, i).trim(), v = kv.slice(i + 1).trim();
+    if (k === "t") t = v;
+    else if (k === "v1") v1s.push(v);
+  }
+  if (!/^\d+$/.test(t) || v1s.length === 0) return false;
+  if (Math.abs(nowMs / 1000 - Number(t)) > STRIPE_TOLERANCE_SEC) return false;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${payload}`));
   const hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  if (hex.length !== v1.length) return false;
-  let diff = 0;
-  for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ v1.charCodeAt(i);
-  return diff === 0;
+  return v1s.some((v1) => {
+    if (hex.length !== v1.length) return false;
+    let diff = 0;
+    for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ v1.charCodeAt(i);
+    return diff === 0;
+  });
 }

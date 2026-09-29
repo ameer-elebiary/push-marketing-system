@@ -1,4 +1,5 @@
 import type { AppEnv } from "../types";
+import { aiQuota } from "../billing/quota";
 import { Hono } from "hono";
 import { makeModelFn } from "../ai/model";
 import { requireAuth } from "../auth/middleware";
@@ -36,6 +37,7 @@ researchRoutes.post(
   "/competitor",
   requireRole("editor"),
   researchLimit,
+  aiQuota,
   async (c) => {
     const accountId = c.get("accountId");
     const { url } = await c.req.json();
@@ -55,6 +57,7 @@ researchRoutes.post(
   "/market",
   requireRole("editor"),
   researchLimit,
+  aiQuota,
   async (c) => {
     const accountId = c.get("accountId");
     const { topic, sourceUrls, search } = await c.req.json();
@@ -91,6 +94,7 @@ researchRoutes.post(
   "/personas",
   requireRole("editor"),
   researchLimit,
+  aiQuota,
   async (c) => {
     const accountId = c.get("accountId");
     const { notes } = await c.req.json().catch(() => ({}));
@@ -112,6 +116,7 @@ researchRoutes.post(
   "/benchmark",
   requireRole("editor"),
   researchLimit,
+  aiQuota,
   async (c) => {
     const accountId = c.get("accountId");
     const { topic, sourceUrls } = await c.req.json();
@@ -145,6 +150,7 @@ researchRoutes.post(
   "/strategy",
   requireRole("editor"),
   researchLimit,
+  aiQuota,
   async (c) => {
     const accountId = c.get("accountId");
     const { notes } = await c.req.json().catch(() => ({}));

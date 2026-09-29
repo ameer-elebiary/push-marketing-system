@@ -12,6 +12,7 @@ import { TREND_DEFAULT_DAYS, TREND_MAX_DAYS, bucketByDay, summarize, summarizeBy
 import { snippet } from "../notify/workflow";
 import { accountCurrency } from "../measure/currency";
 import { rateLimit } from "../mw/ratelimit";
+import { aiQuota } from "../billing/quota";
 import { INSIGHT_MAX_BYTES, readInsights } from "../measure/insights";
 import type { Post } from "../types";
 
@@ -134,7 +135,7 @@ function imageType(b: Uint8Array): string | null {
 // Read a post's numbers off a screenshot of its insights. Fills the form for
 // a person to check; saves nothing.
 metricsRoutes.post("/:postId/read-screenshot", requireRole("editor"),
-  rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `insights:${c.get("accountId")}` }), async (c) => {
+  rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `insights:${c.get("accountId")}` }), aiQuota, async (c) => {
   if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: "reading screenshots is not set up on this server", configured: false }, 503);
   const post = await getPost(c.env.DB, c.get("accountId"), c.req.param("postId"));
   if (!post) return c.json({ error: "not found" }, 404);

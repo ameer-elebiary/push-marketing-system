@@ -12,12 +12,13 @@ import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBr
 import { deleteMediaKeys } from "../db/media";
 import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
+import { aiQuota } from "../billing/quota";
 import { bioOff, bioTaps, isReservedSlug, normalizeSlug, setBioSlug } from "../db/bio";
 
 // src/routes/onboarding.ts
 export var brandRoutes = new Hono<AppEnv>();
 brandRoutes.use("*", requireAuth);
-brandRoutes.post("/import", requireRole("editor"), rateLimit({ limit: 30, windowSec: 86400, keyFn: (c) => `import:${c.get("accountId")}` }), async (c) => {
+brandRoutes.post("/import", requireRole("editor"), rateLimit({ limit: 30, windowSec: 86400, keyFn: (c) => `import:${c.get("accountId")}` }), aiQuota, async (c) => {
   const { url } = await c.req.json();
   if (typeof url !== "string" || !url) return c.json({ error: "url required" }, 400);
   try {

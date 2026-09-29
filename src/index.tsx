@@ -300,10 +300,20 @@ app.get("/r/:token", async (c) => {
   const branding = await getBranding(c.env.DB, r.account_id);
   return c.html(<PublicReport kind={r.kind} title={r.title} createdAt={r.created_at} data={data} branding={branding} />);
 });
-app.get("/api/public/dashboard/:token", async (c) => {
+// A shared client link: rate-limited per link and cached for a minute, so a
+// forwarded link on a loop cannot turn into heavy reads for the account.
+app.get("/api/public/dashboard/:token", rateLimit({ limit: 600, windowSec: 3600, keyFn: (c) => `pubdash:${c.req.param("token").slice(0, 64)}` }), async (c) => {
+  const cache = (globalThis as any).caches?.default;
+  const key = cache ? new Request(new URL(`/api/public/dashboard/${encodeURIComponent(c.req.param("token"))}`, c.req.url).toString()) : null;
+  const hit = cache ? await cache.match(key).catch(() => null) : null;
+  if (hit) return new Response(hit.body, hit);
   const accountId = await getAccountByDashboardToken(c.env.DB, c.req.param("token"));
   if (!accountId) return c.json({ error: "not found" }, 404);
-  return c.json(await buildPublicDashboard(c.env, accountId, Date.now()));
+  const res = new Response(JSON.stringify(await buildPublicDashboard(c.env, accountId, Date.now())), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" },
+  });
+  if (cache) { try { c.executionCtx.waitUntil(cache.put(key, res.clone())); } catch { /* no ctx in tests */ } }
+  return res;
 });
 // A tracked link. Public by design -- it is what the audience clicks. Only a
 // GET from something that looks like a person counts; HEAD requests and
