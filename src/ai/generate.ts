@@ -1,4 +1,5 @@
 import { limitGuidance } from "../publish/limits";
+import { platformCraft } from "./craft";
 import { firstBalancedJsonArray } from "./json";
 
 // src/ai/generate.ts
@@ -11,6 +12,7 @@ export async function generatePosts(input, claude) {
     // Without this the model writes an 800-character Bluesky post that can
     // never publish, then burns five retries and an abandon notification.
     limitGuidance(input.platform) ?? "",
+    platformCraft(input.platform) ?? "",
     `Goal of this batch: ${input.goal}`,
     `Write ${input.count} distinct posts. Return ONLY a JSON array of ${input.count} strings.`
   ].filter(Boolean).join("\n");
@@ -26,6 +28,7 @@ export async function generateVariations(input, claude) {
     "",
     `Platform: ${input.platform}`,
     limitGuidance(input.platform) ?? "",
+    platformCraft(input.platform) ?? "",
     `The post that works (write ${input.count} fresh variations of it):`,
     input.seedBody,
     "",
