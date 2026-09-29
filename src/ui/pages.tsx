@@ -729,6 +729,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     <div class="st-heads">
       <p class="st-brandline">Brand <b id="deskBrand">{"\u2014"}</b><button type="button" class="btn btn-sm btn-quiet" id="deskBrandSwitch">Switch</button></p>
       <p id="nextPost" class="st-next" hidden><span class="dot" /><span id="nextPostText" /></p>
+      <p id="nextOcc" class="st-next" hidden><a id="nextOccLink" /></p>
     </div>
   </PageHead>
   <div class="pm-stack">
@@ -2337,7 +2338,20 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       if(goal) goal.addEventListener('keydown',function(ev){
         if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ ev.preventDefault(); var f=goal.form; if(f&&f.requestSubmit) f.requestSubmit(); }
       });
-      loadNeeds(); loadEarned(); loadWeek(); loadIdeas(); loadLang();
+      // The next occasion within 45 days, as a nudge to plan for it now.
+      async function loadNextOccasion(){
+        try{
+          var r=await fetch('/api/studio/occasions'); if(!r.ok) return;
+          var d=await r.json(), today=new Date().toISOString().slice(0,10);
+          var o=(d.occasions||[]).find(function(x){ return x.date>=today; }); if(!o) return;
+          var days=Math.round((Date.parse(o.date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5); if(days>45) return;
+          var a=document.getElementById('nextOccLink');
+          a.textContent=o.name+(days===0?' is today':days===1?' is tomorrow':' in '+days+' days')+(o.expected?' (expected)':'')+'. Plan posts for it';
+          a.href='/app?goal='+encodeURIComponent(o.idea+' ('+o.name+', '+o.date+')')+'#genCard';
+          document.getElementById('nextOcc').hidden=false;
+        }catch(e){}
+      }
+      loadNeeds(); loadEarned(); loadWeek(); loadIdeas(); loadLang(); loadNextOccasion();
     })();
   ` }} />
 </Layout>;
