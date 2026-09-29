@@ -3342,6 +3342,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
       <p class="pm-meta" id="bioWarn" hidden style="margin:8px 0 0;color:var(--warn)">{"Link tracking is off, so this page would stay empty. Turn it on above first."}</p>
       <p class="pm-meta" id="bioMsg" role="status" style="margin:8px 0 0" />
+      <p id="bioTaps" class="pm-meta" hidden style="margin:8px 0 0" />
       <p id="bioLive" hidden style="margin:8px 0 0"><a id="bioUrl" target="_blank" rel="noopener" /> <button type="button" class="btn btn-sm" id="bioCopy">Copy</button></p>
     </div>
   </Section>
@@ -4011,6 +4012,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           else { live.hidden=true; document.getElementById('bioOff').hidden=true; }
           var warn=document.getElementById('bioWarn');
           if(warn) warn.hidden=d.tracking!==false;
+          var tp=document.getElementById('bioTaps');
+          if(tp){ tp.hidden=!d.url; tp.textContent=d.taps?d.taps.toLocaleString()+' tap'+(d.taps===1?'':'s')+' on your Instagram and TikTok links so far. Each one counts on its post.':'No taps yet. They show here, and on each post, once people use the page.'; }
         }
         async function save(slug){
           msg.textContent='';

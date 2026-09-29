@@ -44,6 +44,18 @@ export async function bioOff(db, accountId: string, brandId: string) {
   await db.prepare("UPDATE brands SET bio_on = 0 WHERE id = ? AND account_id = ?").bind(brandId, accountId).run();
 }
 
+/**
+ * Taps on the brand's Instagram and TikTok posts' tracked links. Caption links
+ * do not click there, so these came through the bio page (or a story link).
+ */
+export async function bioTaps(db, accountId: string, brandId: string) {
+  const r = await db.prepare(
+    `SELECT COALESCE(SUM(t.clicks), 0) AS n FROM tracked_links t JOIN posts p ON p.id = t.post_id
+     WHERE t.account_id = ? AND p.account_id = ? AND p.brand_id = ? AND p.platform IN (${BIO_PLATFORMS.map(() => "?").join(",")})`
+  ).bind(accountId, accountId, brandId, ...BIO_PLATFORMS).first();
+  return Number(r?.n) || 0;
+}
+
 /** The page behind a slug: the brand and its account. Never a sample workspace. */
 export async function brandBySlug(db, slug: string) {
   return await db.prepare(

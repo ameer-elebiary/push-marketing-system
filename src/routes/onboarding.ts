@@ -12,7 +12,7 @@ import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBr
 import { deleteMediaKeys } from "../db/media";
 import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
-import { bioOff, isReservedSlug, normalizeSlug, setBioSlug } from "../db/bio";
+import { bioOff, bioTaps, isReservedSlug, normalizeSlug, setBioSlug } from "../db/bio";
 
 // src/routes/onboarding.ts
 export var brandRoutes = new Hono<AppEnv>();
@@ -61,7 +61,8 @@ brandRoutes.get("/bio", requireRole("viewer"), async (c) => {
   const on = !!(brand.bio_slug && brand.bio_on);
   // The page lists tracked links: with tracking off it would stay empty.
   const tracking = !!(await getSettings(c.env.DB, c.get("accountId"))).link_tracking;
-  return c.json({ brand: { id: brand.id, name: brand.name }, slug: brand.bio_slug ?? null, on, tracking, url: on ? `${origin}/b/${brand.bio_slug}` : null });
+  const taps = on ? await bioTaps(c.env.DB, c.get("accountId"), brand.id) : 0;
+  return c.json({ brand: { id: brand.id, name: brand.name }, slug: brand.bio_slug ?? null, on, tracking, taps, url: on ? `${origin}/b/${brand.bio_slug}` : null });
 });
 brandRoutes.put("/bio", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");

@@ -56,7 +56,7 @@ describe("link-in-bio page", () => {
     expect((await a.b.req("PUT", "/api/brand/bio", { slug: "support" })).status).toBe(409);
     const on = await a.b.req("PUT", "/api/brand/bio", { slug: "acme-coffee" });
     expect(on.json).toMatchObject({ ok: true, slug: "acme-coffee", url: "https://app.test/b/acme-coffee" });
-    expect((await a.b.req("GET", "/api/brand/bio")).json).toMatchObject({ slug: "acme-coffee", brand: { name: "Acme Coffee" } });
+    expect((await a.b.req("GET", "/api/brand/bio")).json).toMatchObject({ slug: "acme-coffee", brand: { name: "Acme Coffee" }, taps: 0 });
     // Off keeps the address: nobody else can take it, and the page is gone.
     const off = (await a.b.req("PUT", "/api/brand/bio", { slug: null })).json;
     expect([off.on, off.slug, off.url]).toEqual([false, "acme-coffee", null]);
