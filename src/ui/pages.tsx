@@ -213,8 +213,8 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         <ol class="lp-bsteps">
           <li><BigShard cls="first" /><b>Draft</b><span>{"Written in your brand's voice, from your website or your notes."}</span></li>
           <li><BigShard cls="review" /><b>In review</b><span>{"Nothing goes out until the right person approves it."}</span></li>
-          <li><BigShard cls="on" /><b>Scheduled</b><span>{"Out on time, on the channels you connect."}</span></li>
-          <li><BigShard cls="on" /><b>Live</b><span>{"Measured in money, post by post."}</span></li>
+          <li><BigShard cls="on" /><b>Scheduled</b><span>{"Out on time where mrkd posts for you. On Instagram and TikTok, a reminder with the post ready to paste."}</span></li>
+          <li><BigShard cls="on" /><b>Live</b><span>{"Measured in money, post by post, bio link included."}</span></li>
         </ol>
       </div>
     </section>
