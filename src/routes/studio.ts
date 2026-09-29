@@ -1083,6 +1083,10 @@ studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 
 });
 studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
   const posts = await listPosts(c.env.DB, c.get("accountId"));
+  // Which channels a person posts by hand for this account: LinkedIn only
+  // when no live sign-in, the rest always.
+  const li = await resolveConnection(c.env, c.get("accountId"), "linkedin").catch(() => null);
+  const byHand = (p) => needsHand(p, p === "linkedin" ? li : null);
   const items = posts.filter((p) => p.scheduled_at != null || p.published_at != null).map((p) => ({
     id: p.id,
     when: p.published_at ?? p.scheduled_at,
@@ -1095,7 +1099,8 @@ studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
     // text, the attempt budget and the Retry control stay on the studio row; widening
     // this payload to carry them would put a third-party error string on a surface
     // that has no room to show it.
-    publish_attempts: p.publish_attempts ?? 0
+    publish_attempts: p.publish_attempts ?? 0,
+    hand: byHand(p.platform)
   }));
   return c.json({ items });
 });

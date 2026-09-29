@@ -2690,6 +2690,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       .cal-dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none;background:var(--accent)}
       .published .cal-dot,.cal-dot.published{background:var(--ink)}
       .failed .cal-dot,.cal-dot.failed{background:var(--bad)}
+      .hand .cal-dot,.cal-dot.hand{background:var(--warn)}
+      .cal-chip.due{background:var(--warn-wash)}
+      .cal-chip.due .s{color:var(--warn)}
       .cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
       .cal-dow div{font-size:12.5px;font-weight:600;color:var(--ink-3);padding-left:8px}
       .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
@@ -2704,8 +2707,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       .cal-chip{display:block;min-width:0;border-radius:7px;padding:5px 7px;background:var(--glass-2);
         text-decoration:none;color:var(--ink)}
       a.cal-chip:hover{background:var(--hover-bg)}
-      .cal-chip .top{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650;line-height:1.2}
-      .cal-chip .top .t{margin-left:auto;font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
+      .cal-chip .top{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650;line-height:1.2;min-width:0}
+      .cal-chip .top .p{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .cal-chip .top .t{margin-left:auto;flex:none;font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
       .cal-chip .s{display:block;margin-top:2px;font-size:11.5px;line-height:1.3;color:var(--ink-3);
         white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .cal-chip.failed{background:var(--bad-wash)}
@@ -2740,6 +2744,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       <div class="cal-legend">
         <span><i class="cal-dot" />{"Scheduled"}</span>
         <span><i class="cal-dot published" />{"Live"}</span>
+        <span><i class="cal-dot hand" />{"You post it"}</span>
         <span><i class="cal-dot failed" />{"Failed"}</span>
       </div>
     </div>
@@ -2776,14 +2781,19 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         // Still \`scheduled\`, but it has already failed at least once: mid-backoff.
         // Said in words, not a glyph, so it cannot pass for a post publishing normally.
         var retrying = st==='scheduled' && n>0;
+        // Instagram, TikTok and the like: a person posts it. Once due it is a
+        // to-do, and opens the post in Studio where Post it lives.
+        var hand = st==='scheduled' && !!it.hand, due = hand && Number(it.when)<=Date.now();
         var t = new Date(it.when).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
         var sub = st==='failed' ? 'Failed. Open to retry'
-                : (retrying ? 'Retrying, '+n+(n===1?' attempt':' attempts')+' failed' : it.snippet);
-        var inner = '<span class="top"><i class="cal-dot"></i>'+esc(pmPlat(it.platform))+'<span class="t">'+esc(t)+'</span></span>'
+                : due ? 'Due: post it now'
+                : (retrying ? 'Retrying, '+n+(n===1?' attempt':' attempts')+' failed' : (hand?'You post it \u00b7 ':'')+it.snippet);
+        var inner = '<span class="top"><i class="cal-dot"></i><span class="p">'+esc(pmPlat(it.platform))+'</span><span class="t">'+esc(t)+'</span></span>'
           +'<span class="s">'+esc(sub)+'</span>';
-        var cls = 'cal-chip '+st+(retrying?' retrying':'')+(i>=3?' cal-x':'');
+        var cls = 'cal-chip '+st+(retrying?' retrying':'')+(hand?' hand':'')+(due?' due':'')+(i>=3?' cal-x':'');
         // A scheduled post can be dragged to another day; it keeps its time of day.
-        var movable=st==='scheduled';
+        var movable=st==='scheduled'&&!due;
+        if(due) return '<a class="'+cls+'" href="/app#post-'+esc(it.id)+'" title="'+esc('Due now. Open in Studio to post it: '+it.snippet)+'">'+inner+'</a>';
         return st==='failed'
           ? '<a class="'+cls+'" href="/app#post-'+esc(it.id)+'" title="'+esc('Publishing failed. Open in Studio to see why and retry: '+it.snippet)+'">'+inner+'</a>'
           : '<div class="'+cls+(movable?' movable':'')+'"'+(movable?' draggable="true" tabindex="0" data-id="'+esc(it.id)+'" data-when="'+esc(String(it.when))+'" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"':'')

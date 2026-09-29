@@ -153,3 +153,16 @@ describe("review fixes", () => {
     expect(w.db.sqlite.prepare("SELECT external_id, published_at FROM posts WHERE id = ?").get(post.id)).toEqual({ external_id: "https://first", published_at: 1 });
   });
 });
+
+describe("calendar", () => {
+  it("marks the posts a person posts", async () => {
+    const { w, a, post } = await world();
+    await schedulePost(w.db, a.accountId, post.id, Date.now() + 60_000);
+    const brand = w.db.sqlite.prepare("SELECT id FROM brands WHERE account_id = ?").get(a.accountId) as any;
+    await insertDrafts(w.db, a.accountId, brand.id, "telegram", "g", ["tg"]);
+    const tg = w.db.sqlite.prepare("SELECT id FROM posts WHERE platform = 'telegram'").get() as any;
+    await schedulePost(w.db, a.accountId, tg.id, Date.now() + 60_000);
+    const items = (await a.b.req("GET", "/api/studio/calendar")).json.items;
+    expect(Object.fromEntries(items.map((i: any) => [i.platform, i.hand]))).toEqual({ instagram: true, telegram: false });
+  });
+});
