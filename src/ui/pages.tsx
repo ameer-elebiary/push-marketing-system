@@ -1914,6 +1914,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!r.ok){ alert(j.error||'Could not prepare the post'); return; }
         __hoId=id;
         document.getElementById('hoTitle').textContent='Post it on '+j.name;
+        document.getElementById('hoLead').textContent=j.linkNote||'Copy the words, post them, then tell mrkd so the results count.';
         document.getElementById('hoText').value=j.body||'';
         document.getElementById('hoUrl').value='';
         document.getElementById('hoErr').textContent='';
@@ -3270,6 +3271,21 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <button type="button" class="btn" id="salesOff" style="display:none" onclick="salesHookOff()">Turn off</button>
       </div>
     </div>
+    <div class="card" id="bioCard" style="margin-top:14px">
+      <h3 style="margin:0 0 4px">Link-in-bio page</h3>
+      <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+        {"Instagram and TikTok do not make links in captions clickable. Put this page in your profile's bio: it lists your latest posts' links, and every visit through it counts on the post it came from, sales included."}
+      </p>
+      <label for="bioSlug">Address for <b id="bioBrand">{"your brand"}</b></label>
+      <div class="pm-row" style="gap:8px;align-items:center">
+        <span class="pm-meta" id="bioPrefix" style="margin:0">/b/</span>
+        <input id="bioSlug" placeholder="nimbus-coffee" autocomplete="off" spellcheck={false} style="flex:1;min-width:180px;margin:0" />
+        <button type="button" class="btn btn-sm btn-accent" id="bioSave">Save</button>
+        <button type="button" class="btn btn-sm btn-quiet" id="bioOff" hidden>Turn off</button>
+      </div>
+      <p class="pm-meta" id="bioMsg" role="status" style="margin:8px 0 0" />
+      <p id="bioLive" hidden style="margin:8px 0 0"><a id="bioUrl" target="_blank" rel="noopener" /> <button type="button" class="btn btn-sm" id="bioCopy">Copy</button></p>
+    </div>
   </Section>
   <Section id="s-channels" title="Connected channels" sub="Where mrkd can publish for you. Channels it cannot post to yet, you post by hand, with mrkd reminding you and handing over the words.">
     <div class="card">
@@ -3925,6 +3941,31 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         } catch(e){ msg.textContent='Could not reach the server'; msg.style.color='var(--bad)'; }
       }
       loadUtm();
+      // Link-in-bio page for the active brand.
+      (function(){
+        var input=document.getElementById('bioSlug'); if(!input) return;
+        var msg=document.getElementById('bioMsg');
+        function show(d){
+          if(d.brand) document.getElementById('bioBrand').textContent=d.brand.name;
+          input.value=d.slug||'';
+          var live=document.getElementById('bioLive'), a=document.getElementById('bioUrl');
+          if(d.url){ a.href=d.url; a.textContent=d.url; live.hidden=false; document.getElementById('bioOff').hidden=false; }
+          else { live.hidden=true; document.getElementById('bioOff').hidden=true; }
+        }
+        async function save(slug){
+          msg.textContent='';
+          var r=await fetch('/api/brand/bio',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({slug:slug})});
+          var j=await r.json().catch(function(){return {};});
+          if(!r.ok){ msg.textContent=j.error||'Could not save'; msg.style.color='var(--bad)'; return; }
+          show(j); msg.textContent=j.url?'Saved. Put the address in your Instagram and TikTok bio.':'Turned off.'; msg.style.color='var(--ok)';
+        }
+        fetch('/api/brand/bio').then(function(r){ return r.ok?r.json():null; }).then(function(d){ if(d) show(d); }).catch(function(){});
+        document.getElementById('bioSave').addEventListener('click',function(){ save(input.value.trim().toLowerCase()); });
+        document.getElementById('bioOff').addEventListener('click',function(){ save(null); });
+        document.getElementById('bioCopy').addEventListener('click',async function(){
+          try{ await navigator.clipboard.writeText(document.getElementById('bioUrl').href); msg.textContent='Copied.'; msg.style.color='var(--ok)'; }catch(e){}
+        });
+      })();
       (function(){
         var o=new URLSearchParams(location.search).get('linkedin'); if(!o) return;
         var words={connected:'LinkedIn is connected. Posts to LinkedIn now publish to your profile.',cancelled:'LinkedIn was not connected: the sign-in was cancelled.',

@@ -17,7 +17,7 @@ import { assembleBrainContext, assembleLearnings } from "../brain/assembler";
 import { listMemberEmails } from "../db/accounts";
 import { clearApprovals, listApprovals, listApprovalsForPosts, recordApproval } from "../db/approvals";
 import { auditAsUser } from "../db/audit-actor";
-import { listFacts, resolveActiveBrand } from "../db/brands";
+import { getBrandForAccount, listFacts, resolveActiveBrand } from "../db/brands";
 import { listPendingBudgets } from "../db/campaigns";
 import { addComment, deleteComment, getComment, listComments, normalizeCommentBody } from "../db/comments";
 import { listCorrections, recordCorrection } from "../db/corrections";
@@ -880,7 +880,17 @@ studioRoutes.post("/posts/:id/handoff", requireRole("approver"), async (c) => {
   const ready = await preparePost(c.env, post);
   const media = post.video_key ? { kind: "video", url: `/media/${encodeURIComponent(post.video_key)}` }
     : post.image_key ? { kind: "image", url: `/media/${encodeURIComponent(post.image_key)}`, alt: post.image_alt ?? null } : null;
-  return c.json({ platform: post.platform, name: platformName(post.platform), body: ready.body, media, openUrl: handoffOpenUrl(post.platform, ready.body) });
+  // Instagram and TikTok captions do not make links clickable: point at the
+  // brand's link-in-bio page, or say how to get one.
+  let linkNote: string | null = null;
+  if ((post.platform === "instagram" || post.platform === "tiktok") && /https?:\/\//.test(ready.body)) {
+    const brand = post.brand_id ? await getBrandForAccount(c.env.DB, c.get("accountId"), post.brand_id) : null;
+    const origin = (c.env.APP_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, "");
+    linkNote = brand?.bio_slug
+      ? `Links in ${platformName(post.platform)} captions do not click. Your bio page lists this post's links once you mark it posted: ${origin}/b/${brand.bio_slug}`
+      : `Links in ${platformName(post.platform)} captions do not click. Turn on your link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`;
+  }
+  return c.json({ platform: post.platform, name: platformName(post.platform), body: ready.body, media, openUrl: handoffOpenUrl(post.platform, ready.body), linkNote });
 });
 studioRoutes.post("/posts/:id/posted", requireRole("approver"), async (c) => {
   const got = await handoffPost(c);

@@ -12,6 +12,7 @@ import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBr
 import { deleteMediaKeys } from "../db/media";
 import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
+import { normalizeSlug, setBioSlug } from "../db/bio";
 
 // src/routes/onboarding.ts
 export var brandRoutes = new Hono<AppEnv>();
@@ -51,6 +52,33 @@ brandRoutes.get("/", requireRole("viewer"), async (c) => {
   if (!brand) return c.json({ brand: null, facts: [] });
   const facts = await listFacts(c.env.DB, accountId, brand.id);
   return c.json({ brand, facts });
+});
+// The active brand's link-in-bio page: its address, and turning it on or off.
+brandRoutes.get("/bio", requireRole("viewer"), async (c) => {
+  const brand = await resolveActiveBrand(c.env.DB, c.get("accountId"));
+  if (!brand) return c.json({ brand: null, slug: null, url: null });
+  const origin = (c.env.APP_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, "");
+  return c.json({ brand: { id: brand.id, name: brand.name }, slug: brand.bio_slug ?? null, url: brand.bio_slug ? `${origin}/b/${brand.bio_slug}` : null });
+});
+brandRoutes.put("/bio", requireRole("admin"), async (c) => {
+  const accountId = c.get("accountId");
+  const brand = await resolveActiveBrand(c.env.DB, accountId);
+  if (!brand) return c.json({ error: "add a brand first" }, 400);
+  const body = await c.req.json().catch(() => null);
+  const off = body?.slug === null || body?.slug === "";
+  const slug = off ? null : normalizeSlug(body?.slug);
+  if (!off && !slug) return c.json({ error: "use 3 to 40 lowercase letters, numbers or hyphens, e.g. nimbus-coffee" }, 400);
+  const res = await setBioSlug(c.env.DB, accountId, brand.id, slug);
+  if (res === "taken") return c.json({ error: "that address is taken \u2014 try another" }, 409);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: slug ? "brand.bio_on" : "brand.bio_off",
+    entity_type: "brand",
+    entity_id: brand.id,
+    summary: slug ? `Link-in-bio page on at /b/${slug}` : "Link-in-bio page turned off",
+    meta: { from: brand.bio_slug ?? null, to: slug }
+  });
+  const origin = (c.env.APP_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, "");
+  return c.json({ ok: true, slug, url: slug ? `${origin}/b/${slug}` : null });
 });
 brandRoutes.get("/list", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");

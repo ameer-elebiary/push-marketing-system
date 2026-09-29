@@ -1,4 +1,6 @@
 import type { AppEnv, Env } from "./types";
+import { bioLinks, brandBySlug, normalizeSlug } from "./db/bio";
+import { BioPage } from "./ui/bio";
 import { Hono } from "hono";
 import { requireAuth, requirePage } from "./auth/middleware";
 import { PageAccount, PageCurrency } from "./ui/layout";
@@ -293,6 +295,15 @@ app.get("/api/public/dashboard/:token", async (c) => {
 // A tracked link. Public by design -- it is what the audience clicks. Only a
 // GET from something that looks like a person counts; HEAD requests and
 // link-preview bots still get the redirect, uncounted.
+// A brand's link-in-bio page: public, cached briefly, never a sample's.
+app.get("/b/:slug", async (c) => {
+  const slug = normalizeSlug(c.req.param("slug"));
+  const brand = slug ? await brandBySlug(c.env.DB, slug) : null;
+  if (!brand) return c.html('<!doctype html><meta charset=utf-8><title>Page not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#0B0D12"><h1>Page not found</h1><p style="color:#636B7A">This link-in-bio page does not exist or was turned off.</p></body>', 404);
+  const links = await bioLinks(c.env.DB, String(brand.account_id), String(brand.id));
+  c.header("cache-control", "public, max-age=60");
+  return c.html(<BioPage name={String(brand.name)} links={links} />);
+});
 app.get("/l/:code", async (c) => {
   const link = await linkByCode(c.env.DB, c.req.param("code"));
   if (!link) return c.html('<!doctype html><meta charset=utf-8><title>Link not found</title><body style="font-family:system-ui;max-width:520px;margin:80px auto;text-align:center;color:#1d1d1f"><h1>Link not found</h1><p style="color:#6e6e73">This link is not valid.</p></body>', 404);
