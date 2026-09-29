@@ -1,4 +1,5 @@
 import type { AppEnv, Env } from "../types";
+import { marketForCurrency, occasionsBetween } from "../brain/occasions";
 import { SYNC_PLATFORMS } from "../measure/sync";
 import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
@@ -1144,6 +1145,12 @@ studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 
   await c.env.MEDIA.put(key, out.video, { httpMetadata: { contentType: "video/mp4" } });
   await setVideoKey(c.env.DB, accountId, id, key);
   return c.json({ ok: true, video_key: key });
+});
+// Dates this account's market plans around, for the calendar: a year ahead.
+studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {
+  const now = Date.now();
+  const market = marketForCurrency(await accountCurrency(c.env.DB, c.get("accountId")));
+  return c.json({ market, occasions: occasionsBetween(now - 31 * 86400000, now + 366 * 86400000, market) });
 });
 studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
   const posts = await listPosts(c.env.DB, c.get("accountId"));

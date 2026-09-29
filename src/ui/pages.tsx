@@ -2776,6 +2776,8 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       .published .cal-dot,.cal-dot.published{background:var(--ink)}
       .failed .cal-dot,.cal-dot.failed{background:var(--bad)}
       .hand .cal-dot,.cal-dot.hand{background:var(--warn)}
+      .cal-occ{display:block;font-size:11.5px;font-weight:600;line-height:1.25;color:var(--accent-ink);text-decoration:none;padding:1px 2px;overflow-wrap:anywhere}
+      .cal-occ:hover{text-decoration:underline}
       .cal-chip.due{background:var(--warn-wash)}
       .cal-chip.due .s{color:var(--warn)}
       .cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
@@ -2831,6 +2833,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         <span><i class="cal-dot published" />{"Live"}</span>
         <span><i class="cal-dot hand" />{"You post it"}</span>
         <span><i class="cal-dot failed" />{"Failed"}</span>
+        <span style="color:var(--accent-ink)">{"Occasion (* expected date): click to plan"}</span>
       </div>
     </div>
     <div class="cal-dow">
@@ -2887,7 +2890,12 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
       var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
       var view=new Date(); view.setDate(1);
-      var itemsByDay={};
+      var itemsByDay={}, occByDay={};
+      // An occasion links to Studio with a brief already written for it.
+      function occHtml(o){
+        var goal=o.idea+' ('+o.name+(o.expected?', expected '+o.date:', '+o.date)+')';
+        return '<a class="cal-occ" href="/app?goal='+encodeURIComponent(goal)+'#genCard" title="'+esc((o.expected?'Expected date. ':'')+'Plan a post: '+o.idea)+'">'+esc(o.name)+(o.expected?'*':'')+'</a>';
+      }
       function render(){
         var y=view.getFullYear(), m=view.getMonth();
         document.getElementById('monthLabel').textContent=MONTHS[m]+' '+y;
@@ -2901,18 +2909,29 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         for(var d=1;d<=daysIn;d++){
           var key=new Date(y,m,d).toDateString();
           var dayItems=itemsByDay[key]||[];
+          var occ=occByDay[y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0')]||[];
           monthCount+=dayItems.length;
           var isToday=(today.getFullYear()===y&&today.getMonth()===m&&today.getDate()===d);
           var isPast=new Date(y,m,d+1)<=today;
           var extra=dayItems.length>3 ? '<button type="button" class="cal-more" aria-expanded="false" aria-controls="day_'+d+'">'+(dayItems.length-3)+' more</button>' : '';
-          html+='<div id="day_'+d+'" data-day="'+y+'-'+m+'-'+d+'" class="cal-cell'+(isToday?' today':'')+(isPast&&!isToday?' past':'')+(dayItems.length?'':' none')+'">'
+          html+='<div id="day_'+d+'" data-day="'+y+'-'+m+'-'+d+'" class="cal-cell'+(isToday?' today':'')+(isPast&&!isToday?' past':'')+(dayItems.length||occ.length?'':' none')+'">'
             +'<span class="cal-daynum"><b>'+DOW[new Date(y,m,d).getDay()]+' </b>'+d+'</span>'
+            +occ.map(occHtml).join('')
             +dayItems.map(chipHtml).join('')+extra
             +'</div>';
         }
         grid.innerHTML=html;
         document.getElementById('calEmpty').style.display=monthCount?'none':'block';
       }
+      async function loadOccasions(){
+        try{
+          var r=await fetch('/api/studio/occasions'); if(!r.ok) return;
+          var d=await r.json(); occByDay={};
+          (d.occasions||[]).forEach(function(o){ (occByDay[o.date]=occByDay[o.date]||[]).push(o); });
+          render();
+        }catch(e){}
+      }
+      loadOccasions();
       async function loadItems(){
         try{
           var r=await fetch('/api/studio/calendar');
