@@ -38,10 +38,10 @@ var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
  */
 // Display names for platform slugs; a slug is data, not a label.
 var PLATFORM_LABEL: Record<string, string> = { telegram: "Telegram", bluesky: "Bluesky", mastodon: "Mastodon", discord: "Discord",
-  instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads", slack: "Slack" };
+  instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads", slack: "Slack", whatsapp: "WhatsApp" };
 var platformLabel = (p: string) => PLATFORM_LABEL[p] || p;
 // The order people pick from: where small businesses actually post first.
-var CHANNEL_ORDER = ["instagram", "facebook", "tiktok", "linkedin", "x", "threads", "telegram", "discord", "slack", "bluesky", "mastodon"];
+var CHANNEL_ORDER = ["instagram", "facebook", "whatsapp", "tiktok", "linkedin", "x", "threads", "telegram", "discord", "slack", "bluesky", "mastodon"];
 var byChannelOrder = (list: string[]) => [...list].sort((a, b) => (CHANNEL_ORDER.indexOf(a) + 1 || 99) - (CHANNEL_ORDER.indexOf(b) + 1 || 99));
 var PlatformOptions = ({ plain }: { plain?: any }) => <>
   {byChannelOrder(GENERATABLE_PLATFORMS).map((p) => (
@@ -1239,7 +1239,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // API is the real gate either way \u2014 this only stops offering a guaranteed 403.
       // Channels a person can post by hand. MUST MATCH
       // HANDOFF_PLATFORMS (src/publish/connector.ts); a test holds the two together.
-      var __handoff=['instagram','linkedin','tiktok','facebook','x','threads'];
+      var __handoff=['instagram','linkedin','tiktok','facebook','x','threads','whatsapp'];
       // Where a published post lives, read off the id its platform gave back:
       // a web link (Mastodon, or one pasted after posting by hand), a Bluesky
       // at:// record, or a LinkedIn share URN. Only http(s) ever becomes a link.

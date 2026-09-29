@@ -37,7 +37,7 @@ Revenue, not reach. Every post is tied to money: tracked short links, clicks, sp
 ## Capabilities and Constraints
 
 - Cloudflare Workers, Hono server-rendered JSX, D1, R2, KV. Plain CSS in `src/ui/design.tsx`. No React, no client framework. Page behaviour is inline script inside TSX template literals.
-- Publishing connectors: Bluesky, Mastodon, Telegram, Discord, Slack, and a member's own LinkedIn profile (OAuth, "Share on LinkedIn", no review). Instagram, TikTok, Facebook, X, Threads and LinkedIn company pages need platform review and must never be shown as posting automatically.
+- Publishing connectors: Bluesky, Mastodon, Telegram, Discord, Slack, and a member's own LinkedIn profile (OAuth, "Share on LinkedIn", no review). Instagram, TikTok, Facebook, X, Threads, WhatsApp and LinkedIn company pages need platform review (or, for WhatsApp, the paid Business API) and must never be shown as posting automatically.
 - Those are posted by hand: they schedule like any post, mrkd reminds the team when one is due (bell + email) and hands over the final text, tracked links and media; "I posted it" records it. Results for any channel are typed in as totals and replace, never add.
 - Link-in-bio page per brand (/b/<slug>) so Instagram and TikTok visits and sales can be counted through tracked links.
 - Click tracking and metrics sync are real features. Paid plans get tracked links.

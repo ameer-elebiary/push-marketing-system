@@ -77,7 +77,7 @@ export type AppEnv = { Bindings: Env; Variables: Vars };
 export type Role = "viewer" | "editor" | "approver" | "admin" | "owner";
 export type PlanKey = "free" | "starter" | "pro";
 export type Platform =
-  | "instagram" | "linkedin" | "tiktok" | "facebook" | "x" | "threads" | "telegram";
+  | "instagram" | "linkedin" | "tiktok" | "facebook" | "x" | "threads" | "telegram" | "whatsapp";
 export type PostStatus =
   | "draft"
   | "pending_review"

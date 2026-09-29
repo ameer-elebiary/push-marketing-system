@@ -82,7 +82,7 @@ export function handoffDueEmail(opts: { platform: string; snippet: string; full?
 }
 // Channel slugs are data; people read names.
 var PLATFORM_NAMES = { telegram: "Telegram", bluesky: "Bluesky", mastodon: "Mastodon", discord: "Discord", slack: "Slack",
-  instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads" };
+  instagram: "Instagram", linkedin: "LinkedIn", facebook: "Facebook", tiktok: "TikTok", x: "X", threads: "Threads", whatsapp: "WhatsApp" };
 export function platformName(p) {
   return Object.prototype.hasOwnProperty.call(PLATFORM_NAMES, p) ? PLATFORM_NAMES[p] : String(p ?? "");
 }

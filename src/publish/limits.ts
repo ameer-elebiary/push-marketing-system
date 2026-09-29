@@ -58,6 +58,7 @@ export const PLATFORM_LIMITS: Record<string, PlatformLimit> = {
   facebook: { max: 63206, unit: "characters", guidance: "Facebook is generous; keep it scannable." },
   linkedin: { max: 3000, unit: "characters", guidance: "LinkedIn posts cap at 3000 characters." },
   tiktok: { max: 2200, unit: "characters", guidance: "TikTok captions cap at 2200 characters." },
+  whatsapp: { max: 4096, unit: "characters", guidance: "WhatsApp allows long messages, but a broadcast or status people read is short: keep it under 500 characters." },
 };
 
 /**

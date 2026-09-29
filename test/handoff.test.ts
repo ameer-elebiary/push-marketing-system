@@ -24,7 +24,8 @@ async function world(platform = "instagram") {
 
 describe("hand-posted channels", () => {
   it("are the review-gated channels, and the Studio script agrees", () => {
-    expect(HANDOFF_PLATFORMS).toEqual(["instagram", "linkedin", "tiktok", "facebook", "x", "threads"]);
+    expect(HANDOFF_PLATFORMS).toEqual(["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "whatsapp"]);
+    expect(handoffOpenUrl("whatsapp", "Eid offer")).toBe("https://wa.me/?text=Eid%20offer");
     expect(isHandoff("telegram")).toBe(false);
     const page = readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
     const literal = /var __handoff=\[([^\]]*)\]/.exec(page)![1].split(",").map((s) => s.trim().replace(/'/g, ""));

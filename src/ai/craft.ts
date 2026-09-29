@@ -15,6 +15,7 @@ const CRAFT: Record<string, string> = {
   mastodon: "Mastodon: plain and community-minded; 1 to 3 CamelCase hashtags help discovery.",
   discord: "Discord: an announcement to a community: friendly, direct, what is happening and what to do.",
   slack: "Slack: an internal-style update: the point first, then detail.",
+  whatsapp: "WhatsApp: a message to customers who saved your number: personal and short, one offer, one clear next step. Links click here. At most one or two emoji; no hashtags.",
 };
 
 export function platformCraft(platform: string): string | null {

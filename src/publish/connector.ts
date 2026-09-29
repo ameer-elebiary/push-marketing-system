@@ -83,7 +83,7 @@ export function hasConnector(platform) {
  * too: an account that has not connected a profile (or posts as a Page)
  * still posts it by hand.
  */
-export const HANDOFF_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads"];
+export const HANDOFF_PLATFORMS = ["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "whatsapp"];
 
 export function isHandoff(platform) {
   return HANDOFF_PLATFORMS.includes(platform);
@@ -110,6 +110,8 @@ export function handoffOpenUrl(platform, text) {
   switch (platform) {
     case "x": return `https://x.com/intent/post?text=${t}`;
     case "threads": return `https://www.threads.net/intent/post?text=${t}`;
+    // No number: WhatsApp asks who to send it to (a broadcast list, a group, a status).
+    case "whatsapp": return `https://wa.me/?text=${t}`;
     case "linkedin": return `https://www.linkedin.com/feed/?shareActive=true&text=${t}`;
     case "tiktok": return "https://www.tiktok.com/upload";
     case "instagram": return "https://www.instagram.com/";

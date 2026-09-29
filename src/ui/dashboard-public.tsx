@@ -83,7 +83,7 @@ var DASH_JS = `
     catch(e){ return (cents/100).toLocaleString('en-US',{maximumFractionDigits:0}); } }
   function pct(v){ if(v==null||isNaN(v)) return '\u2014'; return Math.round(v).toLocaleString('en-US')+'%'; }
   // Channel names, not slugs ("Tiktok" was the slug capitalised).
-  var PLAT={telegram:'Telegram',bluesky:'Bluesky',mastodon:'Mastodon',discord:'Discord',slack:'Slack',instagram:'Instagram',linkedin:'LinkedIn',facebook:'Facebook',tiktok:'TikTok',x:'X',threads:'Threads'};
+  var PLAT={telegram:'Telegram',bluesky:'Bluesky',mastodon:'Mastodon',discord:'Discord',slack:'Slack',instagram:'Instagram',linkedin:'LinkedIn',facebook:'Facebook',tiktok:'TikTok',x:'X',threads:'Threads',whatsapp:'WhatsApp'};
   function plat(p){ return Object.prototype.hasOwnProperty.call(PLAT,p)?PLAT[p]:String(p==null?'':p); }
   function roas(v){ if(v==null||isNaN(v)) return '\u2014'; return (Math.round(v*100)/100)+'\xD7'; }
   function num(v){ if(v==null||isNaN(v)) return '\u2014'; return Number(v).toLocaleString(); }
