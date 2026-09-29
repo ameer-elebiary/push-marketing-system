@@ -12,6 +12,7 @@ import { buildPublicDashboard } from "./dashboard/public";
 import { auditAsSystem } from "./db/audit-actor";
 import { notifyHandoffDue, notifyResultsDue, pruneNotifications } from "./db/notifications";
 import { handoffEmails } from "./notify/handoff";
+import { runLinkedinExpiryCheck } from "./notify/linkedin-expiry";
 import { sendEmailBatch } from "./email/send";
 import { SYNC_PLATFORMS } from "./measure/sync";
 import { listCalendarPosts, listDuePosts, listResultsDue, markHandoffNotified, markPublishedById, markResultsNudged, recordPublishFailure } from "./db/posts";
@@ -452,7 +453,8 @@ function jobsForCron(cron, env: Env) {
     { name: JOB.mediaSweep, run: () => runMediaSweep(env) }
   ];
   if (cron === "0 9 * * 1-5") return [
-    { name: JOB.approvalDigest, run: () => runApprovalDigest(env, env.APP_ORIGIN) }
+    { name: JOB.approvalDigest, run: () => runApprovalDigest(env, env.APP_ORIGIN) },
+    { name: JOB.linkedinExpiry, run: () => runLinkedinExpiryCheck(env, Date.now()) }
   ];
   return [
     { name: JOB.autoPublish, run: () => runScheduledPublish(env) },

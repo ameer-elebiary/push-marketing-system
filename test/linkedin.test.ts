@@ -117,3 +117,22 @@ describe("LinkedIn in the product", () => {
     expect(stolen.headers.get("location")).toBe("/settings?linkedin=expired#s-channels");
   });
 });
+
+describe("sign-in expiry warnings", () => {
+  it("warn owners once a week before, and once when it lapses", async () => {
+    const { runLinkedinExpiryCheck } = await import("../src/notify/linkedin-expiry");
+    const { encryptSecret } = await import("../src/crypto/secrets");
+    const { upsertConnection } = await import("../src/db/connections");
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const DAY = 86_400_000, exp = 100 * DAY;
+    await upsertConnection(w.db, a.accountId, "linkedin", await encryptSecret(JSON.stringify({ ...creds, expiresAt: exp }), w.env.CREDENTIALS_KEY));
+    expect(await runLinkedinExpiryCheck(w.env, exp - 10 * DAY)).toBe(0);
+    expect(await runLinkedinExpiryCheck(w.env, exp - 6 * DAY)).toBe(1);
+    expect(await runLinkedinExpiryCheck(w.env, exp - 5 * DAY)).toBe(0);
+    expect(await runLinkedinExpiryCheck(w.env, exp + DAY)).toBe(1);
+    expect(await runLinkedinExpiryCheck(w.env, exp + 2 * DAY)).toBe(0);
+    const titles = (w.db.sqlite.prepare("SELECT title FROM notifications WHERE user_id = ? ORDER BY created_at").all(a.userId) as any[]).map((n) => n.title);
+    expect(titles).toEqual([`LinkedIn sign-in ends on ${new Date(exp).toISOString().slice(0, 10)}`, "LinkedIn sign-in has expired"]);
+  });
+});

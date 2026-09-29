@@ -5536,12 +5536,13 @@ export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_
       // a submission points at the queue, which is where it gets actioned.
       function linkFor(n){
         if(n.kind==='sale.recorded') return '/dashboard';
+        if(n.kind==='connection.expiring') return '/settings#s-channels';
         if(n.kind==='post.results_due'&&n.entity_id) return '/dashboard#res-'+encodeURIComponent(n.entity_id);
         if(n.entity_type!=='post'||!n.entity_id) return '/app';
         return n.kind==='post.submitted' ? '/queue' : '/app#post-'+encodeURIComponent(n.entity_id);
       }
       // People read words, not event codes.
-      var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.results_due':'Add results','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
+      var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.results_due':'Add results','connection.expiring':'Channel sign-in','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
         'post.commented':'Comment','post.publish_abandoned':'Publishing failed','post.approved':'Approved','post.rejected':'Rejected',
         'campaign.budget_approval_needed':'Budget needs approval','campaign.budget_submitted':'Budget submitted','join':'Joined'};
       function kindLabel(k){ return Object.prototype.hasOwnProperty.call(KIND_LABEL,k)?KIND_LABEL[k]:'Update'; }

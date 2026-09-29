@@ -12,7 +12,8 @@ export var JOB = {
   mediaSweep: "media-sweep",
   approvalDigest: "approval-digest",
   metricsSync: "metrics-sync",
-  resultsNudge: "results-nudge"
+  resultsNudge: "results-nudge",
+  linkedinExpiry: "linkedin-expiry"
 };
 var MIN = 6e4;
 var HOUR = 60 * MIN;
@@ -27,7 +28,8 @@ export var CRON_JOBS = [
   { name: JOB.approvalDigestDrain, label: "Approver digest drain", staleAfterMs: 20 * MIN },
   { name: JOB.weeklyDigest, label: "Weekly owner digest", staleAfterMs: 8 * DAY },
   { name: JOB.mediaSweep, label: "R2 orphan sweep", staleAfterMs: 8 * DAY },
-  { name: JOB.approvalDigest, label: "Approver digest", staleAfterMs: 4 * DAY }
+  { name: JOB.approvalDigest, label: "Approver digest", staleAfterMs: 4 * DAY },
+  { name: JOB.linkedinExpiry, label: "LinkedIn sign-in expiry warnings", staleAfterMs: 4 * DAY }
 ];
 async function recordHeartbeat(env: Env, job, at = Date.now()) {
   try {
