@@ -3813,7 +3813,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       var __salesSigned=false;
       function paintSalesHook(on){
         document.getElementById('salesState').textContent=on
-          ? 'On'+(__salesSigned?', signed':', not signed yet')+'. Orders your store sends are matched to posts. The URL was shown when it was made; replace it to see a new one.'
+          ? 'On'+(__salesSigned?', signed':'. Not signed yet: anyone who gets hold of the URL could post orders. Add the signing secret below')+'. Orders your store sends are matched to posts. The URL was shown when it was made; replace it to see a new one.'
           : 'Off.';
         document.getElementById('salesSign').hidden=!on;
         document.getElementById('salesSecretOff').style.display=__salesSigned?'':'none';
@@ -4745,7 +4745,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
             +'<td style="padding:8px 10px;color:var(--ink-2)">'+esc(pmPlat(it.platform))+'</td>'
             +'<td style="padding:8px 10px;color:var(--ink-2)">'+esc(it.pillar)+'</td>'
             +'<td style="padding:8px 10px;color:var(--ink-2)">'+esc(it.idea)+'</td>'
-            +'<td style="padding:8px 10px"><a href="'+encodeURI(href)+'" style="font-weight:600;white-space:nowrap">Draft it</a></td></tr>';
+            +'<td style="padding:8px 10px"><a href="'+esc(href)+'" style="font-weight:600;white-space:nowrap">Draft it</a></td></tr>';
         }).join('');
         return '<div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">'
           +(rep.positioning_summary?'<div style="background:var(--navy);color:#fff;border-radius:var(--r-panel);padding:16px 18px;margin:0 0 14px"><div style="font-size:12.5px;font-weight:600;color:#9DA9C4">Positioning</div><div style="font-size:15px;margin-top:4px">'+esc(rep.positioning_summary)+'</div></div>':'')
