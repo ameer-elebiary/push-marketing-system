@@ -63,3 +63,21 @@ describe("results CSV", () => {
     expect(lines[1]).toBe('"2026-09-20","instagram","","\'=HYPERLINK(""x"") beans","3100","0","260","0","0","10.00","45.50","355","entered","https://instagram.com/p/1"');
   });
 });
+
+describe("review fixes", () => {
+  it("a partial save keeps the fields it did not send, and shows what arrived on its own", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "instagram", "g", ["Beans"]);
+    const post = w.db.sqlite.prepare("SELECT id FROM posts WHERE account_id = ?").get(a.accountId) as any;
+    await a.b.req("PUT", `/api/metrics/${post.id}/entered`, { impressions: 400, likes: 30 });
+    await a.b.req("PUT", `/api/metrics/${post.id}/entered`, { revenue_cents: 500 });
+    w.db.sqlite.prepare("INSERT INTO metrics (id, account_id, post_id, clicks, revenue_cents, recorded_at) VALUES (?,?,?,?,?,1)").run("lt:z", a.accountId, post.id, 12, 0);
+    const got = (await a.b.req("GET", "/api/metrics/entered")).json;
+    expect(got.results[post.id]).toMatchObject({ impressions: 400, likes: 30, revenue_cents: 500 });
+    expect(got.auto[post.id]).toMatchObject({ clicks: 12 });
+    // The old add-a-row endpoint is gone.
+    expect((await a.b.req("POST", `/api/metrics/${post.id}`, { likes: 1 })).status).toBe(404);
+  });
+});

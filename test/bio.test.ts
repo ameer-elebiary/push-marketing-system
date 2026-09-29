@@ -36,6 +36,8 @@ describe("link-in-bio page", () => {
       w.db.sqlite.prepare("INSERT INTO tracked_links (code, account_id, post_id, url, clicks, created_at) VALUES (?,?,?,?,0,?)").run(code, a.accountId, id, url, 1);
     };
     await mk("New beans https://shop.example/beans\nsecond line", "published", now - DAY, "Code2Aaa", "https://shop.example/beans");
+    await mk("Telegram post", "published", now - DAY / 2, "Code6Aaa", "https://shop.example/tg");
+    w.db.sqlite.prepare("UPDATE posts SET platform = 'telegram' WHERE body = 'Telegram post'").run();
     await mk("Old beans post", "published", now - 5 * DAY, "Code1Aaa", "https://shop.example/beans");
     await mk("Class tickets", "published", now - 2 * DAY, "Code3Aaa", "https://shop.example/class");
     await mk("Draft only", "draft", null, "Code4Aaa", "https://shop.example/draft");
@@ -51,9 +53,18 @@ describe("link-in-bio page", () => {
     const a = await w.signup("acme");
     await createBrand(w.db, a.accountId, "Acme Coffee");
     expect((await a.b.req("PUT", "/api/brand/bio", { slug: "No Spaces" })).status).toBe(400);
+    expect((await a.b.req("PUT", "/api/brand/bio", { slug: "support" })).status).toBe(409);
     const on = await a.b.req("PUT", "/api/brand/bio", { slug: "acme-coffee" });
     expect(on.json).toMatchObject({ ok: true, slug: "acme-coffee", url: "https://app.test/b/acme-coffee" });
     expect((await a.b.req("GET", "/api/brand/bio")).json).toMatchObject({ slug: "acme-coffee", brand: { name: "Acme Coffee" } });
-    expect((await a.b.req("PUT", "/api/brand/bio", { slug: null })).json.slug).toBeNull();
+    // Off keeps the address: nobody else can take it, and the page is gone.
+    const off = (await a.b.req("PUT", "/api/brand/bio", { slug: null })).json;
+    expect([off.on, off.slug, off.url]).toEqual([false, "acme-coffee", null]);
+    expect(await brandBySlug(w.db, "acme-coffee")).toBeFalsy();
+    const b = await w.signup("other");
+    await createBrand(w.db, b.accountId, "Other");
+    expect((await b.b.req("PUT", "/api/brand/bio", { slug: "acme-coffee" })).status).toBe(409);
+    // Link tracking is off on a new account: the card warns the page would be empty.
+    expect((await a.b.req("GET", "/api/brand/bio")).json.tracking).toBe(false);
   });
 });

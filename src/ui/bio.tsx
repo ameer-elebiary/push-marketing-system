@@ -5,6 +5,7 @@ import { PRODUCT_NAME } from "../brand/identity";
 // A brand's link-in-bio page (/b/<slug>). The visitor came from an Instagram
 // or TikTok profile: one column, big tap targets, the brand's name first, and
 // every link a tracked /l/ code so the click counts on the post it came from.
+var AR = /[\u0600-\u06FF]/;
 var BIO_CSS = `
 .bio{max-width:480px;margin:0 auto;padding:clamp(28px,7vw,56px) 16px 40px}
 .bio h1{font-size:clamp(26px,6vw,34px);line-height:1.08;letter-spacing:-.03em;margin:0 0 6px;overflow-wrap:anywhere}
@@ -24,19 +25,19 @@ var BIO_CSS = `
 export var BioPage = ({ name, links }: { name: string; links: { code: string; label: string }[] }) => (
   <Layout title={`${name} — links`} description={`The latest from ${name}.`}>
     <style dangerouslySetInnerHTML={{ __html: BIO_CSS }} />
-    <main class="bio">
-      <h1 dir="auto">{name}</h1>
+    <div class="bio">
+      <h1 dir="auto" lang={AR.test(name) ? "ar" : undefined}>{name}</h1>
       <p class="sub">{"From our latest posts"}</p>
       {links.length ? (
         <ul>
           {links.map((l) => (
-            <li><a class="bio-link" dir="auto" href={`/l/${encodeURIComponent(l.code)}`} rel="nofollow">{l.label}</a></li>
+            <li><a class="bio-link" dir="auto" lang={AR.test(l.label) ? "ar" : undefined} href={`/l/${encodeURIComponent(l.code)}`} rel="nofollow">{l.label}</a></li>
           ))}
         </ul>
       ) : (
         <p class="empty">{"Nothing linked yet. Check back after the next post."}</p>
       )}
       <p class="made"><Mark />{"Made with "}<a href="/">{PRODUCT_NAME}</a></p>
-    </main>
+    </div>
   </Layout>
 );

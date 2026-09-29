@@ -1915,7 +1915,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         __hoId=id;
         document.getElementById('hoTitle').textContent='Post it on '+j.name;
         document.getElementById('hoLead').textContent=j.linkNote||'Copy the words, post them, then tell mrkd so the results count.';
-        document.getElementById('hoText').value=j.body||'';
+        var ht=document.getElementById('hoText'); ht.value=j.body||''; ht.lang=/[\u0600-\u06FF]/.test(ht.value)?'ar':'';
         document.getElementById('hoUrl').value='';
         document.getElementById('hoErr').textContent='';
         document.getElementById('hoCopied').textContent='';
@@ -1936,7 +1936,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         document.getElementById('hoCopy').addEventListener('click',async function(){
           var t=document.getElementById('hoText');
           try{ await navigator.clipboard.writeText(t.value); }catch(e){ t.select(); document.execCommand&&document.execCommand('copy'); }
-          document.getElementById('hoCopied').textContent='Copied.';
+          var hc=document.getElementById('hoCopied'); hc.textContent=''; setTimeout(function(){ hc.textContent='Copied.'; },50);
         });
         document.getElementById('hoCancel').addEventListener('click',function(){ dlg.close?dlg.close():dlg.removeAttribute('open'); });
         document.getElementById('hoDone').addEventListener('click',async function(){
@@ -1948,6 +1948,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           if(!r.ok){ document.getElementById('hoErr').textContent=j.error||'Could not mark it posted'; return; }
           dlg.close?dlg.close():dlg.removeAttribute('open');
           __hoId=null; await load();
+          // The button that opened the dialog is gone; land on the headline, which now says what is left.
+          if(typeof window.__refreshNeeds==='function') await window.__refreshNeeds();
+          var hl=document.getElementById('needLine'); if(hl){ hl.tabIndex=-1; hl.focus(); }
         });
       })();
       async function publishNow(id){
@@ -2080,16 +2083,16 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Beside reviews: posts to post by hand, posts that failed, results to add.
           var t={hand:[],failed:[],results:0};
           try{ var tr=await fetch('/api/studio/today'); if(tr.ok) t=await tr.json(); }catch(e){}
-          var hand=t.hand||[], failed=t.failed||[], nres=Number(t.results)||0;
-          setNeed(items.length+hand.length+failed.length+nres);
+          var hand=t.hand||[], failed=t.failed||[], nres=Number(t.results)||0, nhand=Number(t.hand_count)||hand.length;
+          setNeed(items.length+nhand+failed.length+nres);
           var bud=budgets?'<li class="st-more"><a href="/queue">'+budgets+(budgets===1?' budget request is':' budget requests are')+' waiting in Review</a></li>':'';
           var now=Date.now();
           var top=hand.slice(0,4).map(function(p){
-            return '<li class="st-row"><div><p'+(isAr(p.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(p.snippet)+'</p>'
+            return '<li class="st-row"><div><p id="nh_'+esc(p.id)+'"'+(isAr(p.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(p.snippet)+'</p>'
               +'<div class="st-meta"><span>Post it yourself</span><span>'+esc(plat(p.platform))+'</span><span>'+esc(waited(now-Number(p.due_at)))+'</span></div></div>'
               +'<div class="st-row-acts"><a class="btn btn-sm" href="#post-'+esc(p.id)+'">Open</a>'
-              +(window.__canReview?'<button type="button" class="btn btn-sm btn-accent" data-hand="'+esc(p.id)+'">Post it</button>':'')+'</div></li>';
-          }).join('')+(hand.length>4?'<li class="st-more">'+(hand.length-4)+' more to post by hand</li>':'')
+              +(window.__canReview?'<button type="button" class="btn btn-sm btn-accent" data-hand="'+esc(p.id)+'" aria-describedby="nh_'+esc(p.id)+'">Post it</button>':'')+'</div></li>';
+          }).join('')+(nhand>4?'<li class="st-more">'+(nhand-4)+' more to post by hand</li>':'')
           +failed.slice(0,3).map(function(p){
             return '<li class="st-row"><div><p'+(isAr(p.snippet)?' dir="rtl" lang="ar"':'')+'>'+esc(p.snippet)+'</p>'
               +'<div class="st-meta"><span>Did not publish</span><span>'+esc(plat(p.platform))+'</span></div></div>'
@@ -2425,7 +2428,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
       </div>
     </section>
     <p style="margin:0 0 -6px;text-align:right"><a class="btn btn-sm" href="/api/metrics/export.csv" download>Download results (CSV)</a></p>
-    <Panel title="Results per post" sub="Type each post's totals so far, as the platform shows them. Saving again replaces them, so nothing is counted twice. Store sales and link clicks are added on their own."><div id="postList"><Skeleton rows={3} /></div></Panel>
+    <Panel title="Results per post" sub="Type each post's totals so far, as the platform shows them. Saving again replaces them, so nothing is counted twice. Store sales and link clicks are added on their own."><p id="shotHint" hidden>{"Upload a screenshot of the post's insights; mrkd fills the numbers for you to check, then you save."}</p><div id="postList"><Skeleton rows={3} /></div></Panel>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `
       const money = c => pmMoney(c);
@@ -2477,24 +2480,36 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         document.getElementById('k_published').textContent=String(published);
         // Ids travel in data-*, read by the one delegated listener below \u2014 never
         // spliced into an inline onclick, where a value is decoded twice.
-        // What the team entered before, so the boxes show today's totals to correct.
-        var entered={}; try{ var er=await fetch('/api/metrics/entered'); if(er.ok) entered=(await er.json()).results||{}; }catch(e){}
+        // What the team entered before, so the boxes show today's totals to
+        // correct, and what arrived on its own, so nobody types it in twice. If
+        // this does not load, Save stays off: saving empty boxes would wipe totals.
+        var entered={}, auto={}, loaded=false;
+        try{ var er=await fetch('/api/metrics/entered'); if(er.ok){ var ej=await er.json(); entered=ej.results||{}; auto=ej.auto||{}; loaded=true; } }catch(e){}
         var val=function(p,f,money){ var e=entered[p.id]; if(!e||!e[f]) return ''; return ' value="'+esc(String(money?e[f]/100:e[f]))+'"'; };
-        document.getElementById('postList').innerHTML=posts.map(p=>
+        var box=function(p,key,f,label,money){ var id=key+'_'+esc(p.id);
+          return '<div><label for="'+id+'">'+label+'</label><input type="number" min="0"'+(money?' step="0.01"':'')+' id="'+id+'"'+val(p,f,money)+'></div>'; };
+        var autoLine=function(p){ var a=auto[p.id]; if(!a) return ''; var bits=[];
+          if(a.clicks) bits.push(a.clicks+' link click'+(a.clicks===1?'':'s'));
+          if(a.revenue_cents) bits.push(pmMoney(a.revenue_cents)+' in sales');
+          var eng=(a.likes||0)+(a.comments||0)+(a.shares||0); if(eng) bits.push(eng+' synced interactions');
+          return bits.length?'<p class="pm-meta" style="margin:4px 0 0">Already counted on its own: '+esc(bits.join(', '))+'. Type only what the platform shows beyond these.</p>':''; };
+        document.getElementById('postList').innerHTML=(loaded?'':'<p class="pm-note" role="alert">Could not load the results already entered, so saving is off to protect them. Refresh to try again.</p>')+posts.map(p=>
           '<div class="rrow" id="res-'+esc(p.id)+'">'
           +'<div class="pm-row" style="gap:8px"><span class="pill">'+esc(pmPlat(p.platform))+'</span>'
             +'<span class="pill">'+esc(p.status)+'</span></div>'
-          +'<div style="margin-top:6px">'+esc((p.body||'').slice(0,120))+'</div>'
-          +'<div class="grid">'
-          +'<div><label>Impressions</label><input type="number" min="0" id="imp_'+esc(p.id)+'"'+val(p,'impressions',false)+'></div>'
-          +'<div><label>Clicks</label><input type="number" min="0" id="clk_'+esc(p.id)+'"'+val(p,'clicks',false)+'></div>'
-          +'<div><label>Spend ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="spd_'+esc(p.id)+'"'+val(p,'spend_cents',true)+'></div>'
-          +'<div><label>Revenue ('+esc(pmCurrency)+')</label><input type="number" min="0" step="0.01" id="rev_'+esc(p.id)+'"'+val(p,'revenue_cents',true)+'></div>'
-          +'<div><label>Likes</label><input type="number" min="0" id="lik_'+esc(p.id)+'"'+val(p,'likes',false)+'></div>'
-          +'<div><label>Comments</label><input type="number" min="0" id="cmt_'+esc(p.id)+'"'+val(p,'comments',false)+'></div>'
-          +'<div><label>Shares</label><input type="number" min="0" id="shr_'+esc(p.id)+'"'+val(p,'shares',false)+'></div>'
-          +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'">Save</button>'
-          +' <label class="btn btn-sm btn-quiet" style="margin:0" title="Upload a screenshot of this post\\'s insights; mrkd fills the numbers for you to check">Read from screenshot<input type="file" accept="image/png,image/jpeg,image/webp" data-shot-id="'+esc(p.id)+'" hidden></label>'
+          +'<div style="margin-top:6px" id="resT_'+esc(p.id)+'" dir="auto">'+esc((p.body||'').slice(0,120))+'</div>'
+          +autoLine(p)
+          +'<div class="grid" role="group" aria-labelledby="resT_'+esc(p.id)+'">'
+          +box(p,'imp','impressions','Impressions',false)
+          +box(p,'clk','clicks','Clicks',false)
+          +box(p,'spd','spend_cents','Spend ('+esc(pmCurrency)+')',true)
+          +box(p,'rev','revenue_cents','Revenue ('+esc(pmCurrency)+')',true)
+          +box(p,'lik','likes','Likes',false)
+          +box(p,'cmt','comments','Comments',false)
+          +box(p,'shr','shares','Shares',false)
+          +'<div><button type="button" class="btn" data-record-id="'+esc(p.id)+'" aria-describedby="resT_'+esc(p.id)+'"'+(loaded?'':' disabled')+'>Save</button>'
+          +' <button type="button" class="btn btn-sm btn-quiet" data-shot-for="'+esc(p.id)+'" aria-describedby="resT_'+esc(p.id)+' shotHint">Read from screenshot</button>'
+          +'<input type="file" accept="image/png,image/jpeg,image/webp" id="shot_'+esc(p.id)+'" data-shot-id="'+esc(p.id)+'" hidden>'
           +' <span class="pm-meta" id="resMsg_'+esc(p.id)+'" role="status"></span></div>'
           +'</div></div>').join('')
           || '<div class="pm-empty"><strong>Nothing to measure yet</strong>Generate and publish something in the Studio, then record how it did.</div>';
@@ -2523,6 +2538,8 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         }catch(e){ if(msg){ msg.textContent='Could not reach the server'; msg.style.color='var(--bad)'; } }
       });
       document.getElementById('postList').addEventListener('click',function(ev){
+        var s=ev.target&&ev.target.closest?ev.target.closest('[data-shot-for]'):null;
+        if(s){ var fi=document.getElementById('shot_'+s.dataset.shotFor); if(fi) fi.click(); return; }
         var b=ev.target&&ev.target.closest?ev.target.closest('[data-record-id]'):null;
         if(b) record(b.dataset.recordId);
       });
@@ -2806,7 +2823,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         var t = new Date(it.when).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
         var sub = st==='failed' ? 'Failed. Open to retry'
                 : due ? 'Due: post it now'
-                : (retrying ? 'Retrying, '+n+(n===1?' attempt':' attempts')+' failed' : (hand?'You post it \u00b7 ':'')+it.snippet);
+                : (retrying ? 'Retrying, '+n+(n===1?' attempt':' attempts')+' failed' : (st==='published'?'Live \u00b7 ':hand?'You post it \u00b7 ':'')+it.snippet);
         var inner = '<span class="top"><i class="cal-dot"></i><span class="p">'+esc(pmPlat(it.platform))+'</span><span class="t">'+esc(t)+'</span></span>'
           +'<span class="s">'+esc(sub)+'</span>';
         var cls = 'cal-chip '+st+(retrying?' retrying':'')+(hand?' hand':'')+(due?' due':'')+(i>=3?' cal-x':'');
@@ -3148,7 +3165,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <input type="checkbox" id="n_postReminders" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
         {"Email me when a post is due to be posted by hand (Instagram, TikTok and the like)"}
       </label>
-      <p id="n_prefMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
+      <p id="n_prefMsg" role="status" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
     </div>
   </Section>
   <Section id="s-clients" title="What your clients see" sub="The read-only link you hand a client, and the brand it wears. Admins and owners only.">
@@ -3297,10 +3314,11 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <label for="bioSlug">Address for <b id="bioBrand">{"your brand"}</b></label>
       <div class="pm-row" style="gap:8px;align-items:center">
         <span class="pm-meta" id="bioPrefix" style="margin:0">/b/</span>
-        <input id="bioSlug" placeholder="nimbus-coffee" autocomplete="off" spellcheck={false} style="flex:1;min-width:180px;margin:0" />
+        <input id="bioSlug" placeholder="nimbus-coffee" autocomplete="off" spellcheck={false} aria-describedby="bioPrefix bioWarn bioMsg" style="flex:1;min-width:180px;margin:0" />
         <button type="button" class="btn btn-sm btn-accent" id="bioSave">Save</button>
         <button type="button" class="btn btn-sm btn-quiet" id="bioOff" hidden>Turn off</button>
       </div>
+      <p class="pm-meta" id="bioWarn" hidden style="margin:8px 0 0;color:var(--warn)">{"Link tracking is off, so this page would stay empty. Turn it on above first."}</p>
       <p class="pm-meta" id="bioMsg" role="status" style="margin:8px 0 0" />
       <p id="bioLive" hidden style="margin:8px 0 0"><a id="bioUrl" target="_blank" rel="noopener" /> <button type="button" class="btn btn-sm" id="bioCopy">Copy</button></p>
     </div>
@@ -3969,19 +3987,24 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           var live=document.getElementById('bioLive'), a=document.getElementById('bioUrl');
           if(d.url){ a.href=d.url; a.textContent=d.url; live.hidden=false; document.getElementById('bioOff').hidden=false; }
           else { live.hidden=true; document.getElementById('bioOff').hidden=true; }
+          var warn=document.getElementById('bioWarn');
+          if(warn) warn.hidden=d.tracking!==false;
         }
         async function save(slug){
           msg.textContent='';
           var r=await fetch('/api/brand/bio',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({slug:slug})});
           var j=await r.json().catch(function(){return {};});
-          if(!r.ok){ msg.textContent=j.error||'Could not save'; msg.style.color='var(--bad)'; return; }
-          show(j); msg.textContent=j.url?'Saved. Put the address in your Instagram and TikTok bio.':'Turned off.'; msg.style.color='var(--ok)';
+          if(!r.ok){ msg.textContent=j.error||'Could not save'; msg.style.color='var(--bad)'; input.setAttribute('aria-invalid','true'); return; }
+          input.removeAttribute('aria-invalid');
+          show(j); msg.textContent=j.url?'Saved. Put the address in your Instagram and TikTok bio.':'Turned off. The address stays yours; save it again to turn the page back on.'; msg.style.color='var(--ok)';
         }
         fetch('/api/brand/bio').then(function(r){ return r.ok?r.json():null; }).then(function(d){ if(d) show(d); }).catch(function(){});
         document.getElementById('bioSave').addEventListener('click',function(){ save(input.value.trim().toLowerCase()); });
         document.getElementById('bioOff').addEventListener('click',function(){ save(null); });
         document.getElementById('bioCopy').addEventListener('click',async function(){
-          try{ await navigator.clipboard.writeText(document.getElementById('bioUrl').href); msg.textContent='Copied.'; msg.style.color='var(--ok)'; }catch(e){}
+          msg.textContent='';
+          try{ await navigator.clipboard.writeText(document.getElementById('bioUrl').href); setTimeout(function(){ msg.textContent='Copied.'; msg.style.color='var(--ok)'; },50); }
+          catch(e){ msg.textContent='Could not copy. Select the address and copy it.'; msg.style.color='var(--bad)'; }
         });
       })();
       (function(){
@@ -3991,6 +4014,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           limit:'Your plan has no channel left for LinkedIn. Upgrade, or disconnect another channel.',unavailable:'LinkedIn sign-in is not set up on this server yet.'};
         var m=document.getElementById('liMsg'); if(!m||!Object.prototype.hasOwnProperty.call(words,o)) return;
         m.textContent=words[o]; m.hidden=false; m.style.color=o==='connected'?'var(--ok)':'var(--ink-2)';
+        m.tabIndex=-1; m.focus();
       })();
       async function loadConnections(){
         const r=await fetch('/api/connections');

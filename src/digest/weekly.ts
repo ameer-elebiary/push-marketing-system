@@ -29,7 +29,7 @@ async function buildDigest(env: Env, accountId, accountName) {
   // What is waiting on the team, so the owner hears it before it goes stale.
   const waiting = await todayFor(env.DB, accountId, { autoSynced: SYNC_PLATFORMS });
   return {
-    handCount: waiting.hand.length,
+    handCount: waiting.handCount,
     resultsCount: waiting.results,
     accountName,
     currency: await accountCurrency(env.DB, accountId),

@@ -23,9 +23,21 @@ export async function recordMetric(db, accountId, postId, m) {
  */
 const AUTO_ROW = /^(lt|so|sc|sync):/;
 export const isEnteredRow = (id) => !AUTO_ROW.test(String(id ?? ""));
-const NOT_AUTO_SQL = "id NOT LIKE 'lt:%' AND id NOT LIKE 'so:%' AND id NOT LIKE 'sc:%' AND id NOT LIKE 'sync:%'";
+/** SQL for "this metrics row was typed in", optionally on an aliased table. */
+export const enteredRowSql = (alias = "") => ["lt", "so", "sc", "sync"].map((p) => `${alias}id NOT LIKE '${p}:%'`).join(" AND ");
+const NOT_AUTO_SQL = enteredRowSql();
 export const RESULT_FIELDS = ["impressions", "clicks", "spend_cents", "revenue_cents", "likes", "comments", "shares"] as const;
 
+/** What arrived on its own per post (link clicks, store and Scroll sales, synced engagement). */
+export async function autoTotals(db, accountId) {
+  const { results } = await db.prepare(
+    `SELECT post_id, SUM(clicks) AS clicks, SUM(revenue_cents) AS revenue_cents, SUM(likes) AS likes, SUM(comments) AS comments, SUM(shares) AS shares
+     FROM metrics WHERE account_id = ? AND NOT (${NOT_AUTO_SQL}) GROUP BY post_id`
+  ).bind(accountId).all();
+  const out: Record<string, Record<string, number>> = {};
+  for (const r of results || []) out[r.post_id] = { clicks: Number(r.clicks) || 0, revenue_cents: Number(r.revenue_cents) || 0, likes: Number(r.likes) || 0, comments: Number(r.comments) || 0, shares: Number(r.shares) || 0 };
+  return out;
+}
 /** Each post's entered results, summed, keyed by post id. */
 export async function enteredTotals(db, accountId) {
   const { results } = await db.prepare(
@@ -50,8 +62,14 @@ export async function enteredTotals(db, accountId) {
 export async function setEnteredResults(db, accountId, postId, m, now = Date.now()) {
   const n = (v) => Math.min(1e12, Math.max(0, Math.trunc(Number(v) || 0)));
   const id = `en:${postId}`;
-  const first = await db.prepare(`SELECT MIN(recorded_at) AS at FROM metrics WHERE account_id = ? AND post_id = ? AND ${NOT_AUTO_SQL}`).bind(accountId, postId).first();
+  const first = await db.prepare(
+    `SELECT MIN(recorded_at) AS at, SUM(impressions) AS impressions, SUM(clicks) AS clicks, SUM(spend_cents) AS spend_cents,
+       SUM(revenue_cents) AS revenue_cents, SUM(likes) AS likes, SUM(comments) AS comments, SUM(shares) AS shares
+     FROM metrics WHERE account_id = ? AND post_id = ? AND ${NOT_AUTO_SQL}`
+  ).bind(accountId, postId).first();
   const at = Number(first?.at) || now;
+  // A field not sent keeps what was entered before: a partial save never zeroes the rest.
+  m = Object.fromEntries(RESULT_FIELDS.map((f) => [f, m[f] == null ? Number(first?.[f]) || 0 : m[f]]));
   await db.batch([
     db.prepare(`DELETE FROM metrics WHERE account_id = ? AND post_id = ? AND ${NOT_AUTO_SQL} AND id <> ?`).bind(accountId, postId, id),
     db.prepare(

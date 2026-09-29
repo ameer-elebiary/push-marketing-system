@@ -1,3 +1,4 @@
+import { enteredRowSql } from "./metrics";
 import { clearApprovals } from "./approvals";
 import { backoffMs, sanitizeError, shouldAbandon } from "../publish/failure";
 
@@ -134,9 +135,13 @@ export async function todayFor(db, accountId: string, opts: { autoSynced: string
     `SELECT COUNT(*) AS n FROM posts p WHERE p.account_id = ? AND p.status = 'published'
        AND p.published_at <= ? AND p.published_at > ?
        AND p.platform NOT IN (${opts.autoSynced.map(() => "?").join(",") || "''"})
-       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND m.id NOT LIKE 'lt:%' AND m.id NOT LIKE 'so:%' AND m.id NOT LIKE 'sc:%' AND m.id NOT LIKE 'sync:%')`
+       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND ${enteredRowSql("m.")})`
   ).bind(accountId, now - RESULTS_NUDGE_AFTER_MS, now - 30 * 86400000, ...opts.autoSynced).first();
+  const handN = await db.prepare(
+    "SELECT COUNT(*) AS n FROM posts WHERE account_id = ? AND status = 'scheduled' AND handoff_notified_at IS NOT NULL"
+  ).bind(accountId).first();
   return {
+    handCount: Number(handN?.n) || 0,
     hand: hand.results || [],
     failed: failed.results || [],
     review: Number(review?.n) || 0,
@@ -165,7 +170,7 @@ export async function listResultsDue(db, now: number, autoSynced: string[], limi
      WHERE p.status = 'published' AND p.results_nudged_at IS NULL
        AND p.published_at <= ? AND p.published_at > ?
        AND p.platform NOT IN (${autoSynced.map(() => "?").join(",") || "''"})
-       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND m.id NOT LIKE 'lt:%' AND m.id NOT LIKE 'so:%')
+       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND ${enteredRowSql("m.")})
      ORDER BY p.published_at LIMIT ?`
   ).bind(now - RESULTS_NUDGE_AFTER_MS, now - 7 * 86400000, ...autoSynced, limit).all();
   return results || [];

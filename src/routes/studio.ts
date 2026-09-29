@@ -339,6 +339,7 @@ studioRoutes.get("/today", requireRole("viewer"), async (c) => {
   const snip = (s) => { const x = String(s ?? "").replace(/\s+/g, " ").trim(); return x.length > 70 ? x.slice(0, 69) + "\u2026" : x; };
   return c.json({
     hand: t.hand.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body), due_at: p.scheduled_at })),
+    hand_count: t.handCount,
     failed: t.failed.map((p) => ({ id: p.id, platform: p.platform, snippet: snip(p.body) })),
     review: atLeast(c.get("role"), "approver") ? t.review : 0,
     results: atLeast(c.get("role"), "editor") ? t.results : 0,
@@ -886,9 +887,13 @@ studioRoutes.post("/posts/:id/handoff", requireRole("approver"), async (c) => {
   if ((post.platform === "instagram" || post.platform === "tiktok") && /https?:\/\//.test(ready.body)) {
     const brand = post.brand_id ? await getBrandForAccount(c.env.DB, c.get("accountId"), post.brand_id) : null;
     const origin = (c.env.APP_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, "");
-    linkNote = brand?.bio_slug
-      ? `Links in ${platformName(post.platform)} captions do not click. Your bio page lists this post's links once you mark it posted: ${origin}/b/${brand.bio_slug}`
-      : `Links in ${platformName(post.platform)} captions do not click. Turn on your link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`;
+    const tracking = !!(await getSettings(c.env.DB, c.get("accountId"))).link_tracking;
+    const cant = `Links in ${platformName(post.platform)} captions do not click.`;
+    linkNote = !tracking
+      ? `${cant} Turn on link tracking and a link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`
+      : brand?.bio_slug && brand?.bio_on
+      ? `${cant} Your bio page lists this post's links once you mark it posted: ${origin}/b/${brand.bio_slug}`
+      : `${cant} Turn on your link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`;
   }
   return c.json({ platform: post.platform, name: platformName(post.platform), body: ready.body, media, openUrl: handoffOpenUrl(post.platform, ready.body), linkNote });
 });

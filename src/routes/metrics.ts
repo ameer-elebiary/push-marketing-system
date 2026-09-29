@@ -4,7 +4,7 @@ import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
 import { listAudience, recordFollowers } from "../db/audience";
 import { getBrandForAccount, resolveActiveBrand } from "../db/brands";
-import { RESULT_FIELDS, enteredTotals, listMetrics, recordMetric, setEnteredResults } from "../db/metrics";
+import { RESULT_FIELDS, autoTotals, enteredTotals, listMetrics, setEnteredResults } from "../db/metrics";
 import { getPost, listPosts } from "../db/posts";
 import { listCampaigns } from "../db/campaigns";
 import { audienceByPlatform } from "../measure/audience";
@@ -108,7 +108,8 @@ metricsRoutes.get("/audience", requireRole("viewer"), async (c) => {
 });
 // Entered results as totals: read them all to fill the form, save one post's.
 metricsRoutes.get("/entered", requireRole("viewer"), async (c) => {
-  return c.json({ results: await enteredTotals(c.env.DB, c.get("accountId")) });
+  const [results, auto] = await Promise.all([enteredTotals(c.env.DB, c.get("accountId")), autoTotals(c.env.DB, c.get("accountId"))]);
+  return c.json({ results, auto });
 });
 metricsRoutes.put("/:postId/entered", requireRole("editor"), async (c) => {
   const accountId = c.get("accountId");
@@ -151,15 +152,6 @@ metricsRoutes.post("/:postId/read-screenshot", requireRole("editor"),
   } catch {
     return c.json({ error: "could not read that screenshot \u2014 try again, or type the numbers" }, 502);
   }
-});
-metricsRoutes.post("/:postId", requireRole("editor"), async (c) => {
-  const accountId = c.get("accountId");
-  const postId = c.req.param("postId");
-  const post = await getPost(c.env.DB, accountId, postId);
-  if (!post) return c.json({ error: "not found" }, 404);
-  const body = await c.req.json();
-  await recordMetric(c.env.DB, accountId, postId, body);
-  return c.json({ ok: true });
 });
 
 metricsRoutes.get("/by-campaign", requireRole("viewer"), async (c) => {

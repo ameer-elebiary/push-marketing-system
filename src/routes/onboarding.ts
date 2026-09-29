@@ -12,7 +12,7 @@ import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBr
 import { deleteMediaKeys } from "../db/media";
 import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
-import { normalizeSlug, setBioSlug } from "../db/bio";
+import { bioOff, isReservedSlug, normalizeSlug, setBioSlug } from "../db/bio";
 
 // src/routes/onboarding.ts
 export var brandRoutes = new Hono<AppEnv>();
@@ -58,17 +58,24 @@ brandRoutes.get("/bio", requireRole("viewer"), async (c) => {
   const brand = await resolveActiveBrand(c.env.DB, c.get("accountId"));
   if (!brand) return c.json({ brand: null, slug: null, url: null });
   const origin = (c.env.APP_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, "");
-  return c.json({ brand: { id: brand.id, name: brand.name }, slug: brand.bio_slug ?? null, url: brand.bio_slug ? `${origin}/b/${brand.bio_slug}` : null });
+  const on = !!(brand.bio_slug && brand.bio_on);
+  // The page lists tracked links: with tracking off it would stay empty.
+  const tracking = !!(await getSettings(c.env.DB, c.get("accountId"))).link_tracking;
+  return c.json({ brand: { id: brand.id, name: brand.name }, slug: brand.bio_slug ?? null, on, tracking, url: on ? `${origin}/b/${brand.bio_slug}` : null });
 });
 brandRoutes.put("/bio", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");
   const brand = await resolveActiveBrand(c.env.DB, accountId);
   if (!brand) return c.json({ error: "add a brand first" }, 400);
+  const acct = await c.env.DB.prepare("SELECT is_sample FROM accounts WHERE id = ?").bind(accountId).first();
+  if (acct?.is_sample) return c.json({ error: "the sample workspace cannot publish a page" }, 403);
   const body = await c.req.json().catch(() => null);
   const off = body?.slug === null || body?.slug === "";
   const slug = off ? null : normalizeSlug(body?.slug);
   if (!off && !slug) return c.json({ error: "use 3 to 40 lowercase letters, numbers or hyphens, e.g. nimbus-coffee" }, 400);
-  const res = await setBioSlug(c.env.DB, accountId, brand.id, slug);
+  if (slug && isReservedSlug(slug)) return c.json({ error: "that address is reserved \u2014 try your brand's name" }, 409);
+  if (off) await bioOff(c.env.DB, accountId, brand.id);
+  const res = off ? "ok" : await setBioSlug(c.env.DB, accountId, brand.id, slug!);
   if (res === "taken") return c.json({ error: "that address is taken \u2014 try another" }, 409);
   await auditAsUser(c.env.DB, accountId, c.get("userId"), {
     action: slug ? "brand.bio_on" : "brand.bio_off",
@@ -78,7 +85,8 @@ brandRoutes.put("/bio", requireRole("admin"), async (c) => {
     meta: { from: brand.bio_slug ?? null, to: slug }
   });
   const origin = (c.env.APP_ORIGIN ?? new URL(c.req.url).origin).replace(/\/$/, "");
-  return c.json({ ok: true, slug, url: slug ? `${origin}/b/${slug}` : null });
+  const tracking = !!(await getSettings(c.env.DB, accountId)).link_tracking;
+  return c.json({ ok: true, slug: slug ?? brand.bio_slug ?? null, on: !!slug, tracking, url: slug ? `${origin}/b/${slug}` : null });
 });
 brandRoutes.get("/list", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");
