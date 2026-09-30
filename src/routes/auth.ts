@@ -17,10 +17,20 @@ import { SampleBusy, sampleAccountFor } from "../demo/sample";
 import { confirmEmail, passwordResetEmail, welcomeEmail } from "../email/templates";
 import { VERIFY_TTL_HOURS, consumeVerification, createVerification, deleteUserVerificationsStmt, getVerification, markVerifiedStmt } from "../db/email-verify";
 import { checkRate, clientIp, rateLimit, rateLimited } from "../mw/ratelimit";
+import { setCurrency, setMarket } from "../db/settings";
 
 // src/routes/auth.ts
 export var authRoutes = new Hono<AppEnv>();
 var DUMMY_HASH2 = "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+// A new account starts in the money and market of where it signed up from.
+// Kuwait, Bahrain and Oman have no currency of their own here: USD, gulf market.
+var COUNTRY_START: Record<string, { currency?: string; market?: string }> = {
+  EG: { currency: "EGP" }, SA: { currency: "SAR" }, AE: { currency: "AED" }, QA: { currency: "QAR" },
+  KW: { market: "gulf" }, BH: { market: "gulf" }, OM: { market: "gulf" }
+};
+export function signupDefaults(country: unknown) {
+  return typeof country === "string" ? COUNTRY_START[country.toUpperCase()] ?? null : null;
+}
 function setSid(c, sid) {
   setCookie(c, "sid", sid, { httpOnly: true, secure: true, sameSite: "Lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }
@@ -31,6 +41,9 @@ authRoutes.post("/signup", rateLimit({ limit: 10, windowSec: 3600, keyFn: (c) =>
   if (await findUserByEmail(c.env.DB, email)) return c.json({ error: "email taken" }, 409);
   const hash = await hashPassword(password);
   const { user, account } = await createAccountWithUser(c.env.DB, accountName, email, hash);
+  const start = signupDefaults((c.req.raw as any).cf?.country);
+  if (start?.currency) await setCurrency(c.env.DB, account.id, start.currency);
+  if (start?.market) await setMarket(c.env.DB, account.id, start.market);
   const sid = await createSession(c.env.DB, user.id, account.id);
   setSid(c, sid);
   if (!c.env.RESEND_API_KEY) {
