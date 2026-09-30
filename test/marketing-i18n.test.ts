@@ -64,9 +64,9 @@ describe("marketing pages in three languages", () => {
     expect(await html("/")).toContain('href="/ar" hreflang="ar" lang="ar">العربية</a>');
     expect(await html("/pricing")).toContain('href="/ar/pricing" hreflang="ar"');
     const ar = await html("/ar");
-    expect(ar).toContain('href="/ar/eg" hreflang="ar-EG" lang="ar-EG">مصر</a>');
+    expect(ar).toContain('href="/ar/eg" hreflang="ar-EG" lang="ar-EG">المصرية</a>');
     expect(ar).toContain('href="/" hreflang="en" lang="en">English</a>');
-    expect(await html("/ar/eg/pricing")).toContain('href="/ar/pricing" hreflang="ar" lang="ar">الخليج</a>');
+    expect(await html("/ar/eg/pricing")).toContain('href="/ar/pricing" hreflang="ar" lang="ar">الفصحى</a>');
   });
 
   it("signup on the Arabic pages posts to the same endpoint", async () => {
@@ -88,15 +88,16 @@ describe("marketing pages in three languages", () => {
 
 describe("Arabic plan cards read the plan data", () => {
   const text = async (p: any) => String(await p).replace(/<[^>]+>/g, "");
-  it("prices, yearly prices and SAR/AED come from plans.ts", async () => {
+  it("prices and yearly prices come from plans.ts; SAR/AED only on the Gulf page, not Egypt's", async () => {
     for (const l of ["ar", "eg"] as const) {
       const t = await text(Pricing({ locale: l, billing: true }));
       for (const p of Object.values(PLANS) as any[]) {
         if (!p.monthlyCents) continue;
         expect(t).toContain(`$${p.monthlyCents / 100}`);
         expect(t).toContain(`$${p.annualMonthlyCents / 100}`);
-        expect(t).toContain(String(Math.round(p.monthlyCents / 100 * PEGS.SAR)));
-        expect(t).toContain(String(Math.round(p.monthlyCents / 100 * PEGS.AED)));
+        const sar = String(Math.round(p.monthlyCents / 100 * PEGS.SAR));
+        if (l === "ar") expect(t).toContain(sar);
+        else expect(t).not.toContain("ر.س");
       }
     }
   });

@@ -373,7 +373,10 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
       async function toJson(f){ event.preventDefault();
         const d=Object.fromEntries(new FormData(f).entries());
         const r=await fetch(f.action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
-        if(r.ok) location.href='/app'; else pmToast((await r.json()).error||'error'); return false; }
+        if(r.ok){ location.href='/app'; return false; }
+        // Server errors are short English codes; say them in the page's language.
+        var e=(await r.json().catch(function(){ return {}; })).error||'', E=${JSON.stringify(t.start.errs).replace(/</g, "\\u003c")};
+        pmToast(r.status===429?E.many:e==='email taken'?E.taken:e==='invalid credentials'?E.creds:e==='invalid input'?E.input:E.other); return false; }
       function toggleAuth(){ var s=document.getElementById('signupBox'), l=document.getElementById('loginBox');
         var showLogin=(l.style.display==='none'); l.style.display=showLogin?'block':'none'; s.style.display=showLogin?'none':'block';
         var f=(showLogin?l:s).querySelector('input'); if(f) f.focus(); }
