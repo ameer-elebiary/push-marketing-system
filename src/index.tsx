@@ -71,6 +71,7 @@ import { verifyUnsubscribeToken } from "./notify/unsubscribe";
 import { PublicReport } from "./ui/report";
 import { mediaHeaders, parseRange, serveMedia } from "./mw/media-response";
 import { clientReviewApi, clientReviewPublic } from "./routes/client-review";
+import { HELP_SLUGS, HelpArticle, HelpIndex } from "./ui/help";
 
 // src/index.tsx
 var app = new Hono<AppEnv>();
@@ -170,6 +171,7 @@ app.get("/robots.txt", (c) => {
       "Allow: /terms",
       "Allow: /privacy",
       "Allow: /dpa",
+      "Allow: /help",
       "Disallow: /app",
       "Disallow: /dashboard",
       "Disallow: /queue",
@@ -193,7 +195,7 @@ app.get("/robots.txt", (c) => {
 });
 app.get("/sitemap.xml", (c) => {
   const origin = c.env.APP_ORIGIN || new URL(c.req.url).origin;
-  const paths = ["/", "/pricing", "/legal", "/terms", "/privacy", "/dpa"];
+  const paths = ["/", "/pricing", "/help", ...HELP_SLUGS.map((s) => `/help/${s}`), "/legal", "/terms", "/privacy", "/dpa"];
   const urls = paths.map((p) => `  <url><loc>${origin}${p}</loc></url>`).join("\n");
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -221,6 +223,9 @@ app.get("/legal", (c) => c.html(<LegalIndex />));
 app.get("/terms", (c) => c.html(<Terms />));
 app.get("/privacy", (c) => c.html(<Privacy />));
 app.get("/dpa", (c) => c.html(<Dpa />));
+// The help centre, public: the marketing site and emails link to it.
+app.get("/help", (c) => c.html(<HelpIndex />));
+app.get("/help/:slug", (c) => HELP_SLUGS.includes(c.req.param("slug")) ? c.html(<HelpArticle slug={c.req.param("slug")} />) : c.html(<NotFound />, 404));
 // Logged-in pages carry the session's account in the markup (see PageAccount),
 // so the tab's wrong-account guard is armed from its first request.
 var authedPage = (Page) => [requirePage, async (c) => {

@@ -594,6 +594,40 @@ background:var(--glass-1);border-radius:var(--r-card);padding:18px 20px;
 box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1)}
 .lg-index a strong{display:block;font-size:16px;letter-spacing:-.012em;margin-bottom:4px}
 .lg-index a span{color:var(--ink-3);font-size:13.5px}`;
+var CSS_HELP = `.hp{padding:clamp(28px,4.5vw,56px) 0 clamp(48px,7vw,88px)}
+.hp-index{max-width:760px}
+.hp-grid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.hp-side{position:sticky;top:84px;font-size:13.5px}
+.hp-side-h{display:block;font-weight:700;color:var(--ink);text-decoration:none;margin:4px 0 10px}
+.hp-side ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.hp-side li a{display:block;padding:6px 10px;border-radius:var(--r-inner);color:var(--ink-2);text-decoration:none;line-height:1.35}
+.hp-side li a:hover{background:var(--hover-bg);color:var(--ink)}
+.hp-side li a[aria-current=page]{background:var(--accent-wash);color:var(--accent-ink);font-weight:600}
+.hp-doc{margin-top:0;min-width:0}
+.hp-doc .pm-title{margin:0 0 18px}
+.hp-doc p,.hp-doc li{max-width:68ch}
+.hp-doc h2{scroll-margin-top:84px}
+.hp-doc ol{margin:0 0 16px;padding-left:24px;display:grid;gap:7px}
+.hp-doc code{font-family:var(--font-code);font-size:.88em;background:var(--glass-2);padding:1px 5px;border-radius:6px;overflow-wrap:anywhere}
+.hp-doc blockquote{margin:0 0 16px;padding:10px 16px;border-left:3px solid var(--accent-soft);background:var(--accent-wash);border-radius:0 var(--r-inner) var(--r-inner) 0}
+.hp-doc blockquote p:last-child{margin-bottom:0}
+.hp-table{overflow-x:auto;margin:0 0 16px}
+.hp-table table{margin:0;min-width:480px}
+.hp-back{margin:0 0 12px;font-size:13.5px}
+.hp-back a{text-decoration:none}
+.hp-index ol{gap:12px}
+.hp-pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--hairline)}
+.hp-pn a{display:block;padding:14px 16px;border-radius:var(--r-card);text-decoration:none;color:var(--ink);font-weight:600;font-size:14.5px;
+box-shadow:inset 0 0 0 1px var(--hairline);background:var(--glass-1)}
+.hp-pn a:hover{box-shadow:inset 0 0 0 1px var(--accent-soft)}
+.hp-pn small{display:block;font-weight:500;font-size:12px;color:var(--ink-3);margin-bottom:3px}
+.hp-pn .next{text-align:right}
+@media (max-width:820px){
+.hp-grid{grid-template-columns:1fr}
+.hp-side{position:static;order:2;border-top:1px solid var(--hairline);padding-top:20px}
+.hp-pn{grid-template-columns:1fr}
+.hp-pn .next{text-align:left}
+}`;
 var CSS_MOTION_DISCIPLINE = `
 /* Feedback lands on press, not release. Waiting for the click to acknowledge a
    button is the difference between an interface that feels direct and one that
@@ -704,6 +738,7 @@ export var DESIGN_CSS = [
   CSS_FOOTER,
   CSS_CONSENT,
   CSS_LEGAL,
+  CSS_HELP,
   CSS_TOAST,
   CSS_MOTION_DISCIPLINE,
   CSS_DARK_MODE_DESIGNED_NOT_INVERTED
@@ -1196,6 +1231,7 @@ export var TopNav = ({ current }: TopNavProps) => {
           </summary>
           <div class="pm-help-list">
             <button type="button" onclick="pmOpenSample(this)">Sample workspace<small>A finished brand to look around. Read-only.</small></button>
+            <a href="/help">Help centre<small>Short guides to every part of mrkd.</small></a>
             <a href="/#how">How mrkd works<small>The loop from brief to revenue.</small></a>
           </div>
         </details>

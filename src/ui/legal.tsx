@@ -85,6 +85,7 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
         <a href="/privacy">Privacy</a>
         <a href="/dpa">DPA</a>
         <a href="/pricing">Pricing</a>
+        <a href="/help">Help</a>
         <span><Ph t="[CONTACT EMAIL]" /></span>
       </div>
     </div>
@@ -104,6 +105,7 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
         <div class="pm-foot-col">
           <span class="h">Product</span>
           <a href="/pricing">Pricing</a>
+          <a href="/help">Help</a>
           <a href="/#start">Start free</a>
           <a href="/login">Log in</a>
         </div>

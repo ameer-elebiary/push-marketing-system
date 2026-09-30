@@ -15,7 +15,7 @@ import { HANDOFF_PLATFORMS, IMPLEMENTED_PLATFORMS, hasConnector, needsHand } fro
 type MarketingNavProps = { home?: any };
 
 // src/ui/pages.tsx
-var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
+export var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href={home || "#top"}>
       <Mark />
@@ -3272,6 +3272,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <h3>Market</h3>
       <p style="margin-top:0;color:var(--ink-3);max-width:62ch">
         {"Which holidays and occasions mrkd shows on your calendar and in Studio, like Ramadan, the Eids or national days. It starts from your currency; pick your market if that is wrong, for example a Cairo business that reports in US dollars."}
+        {" "}<a href="/help/occasions" target="_blank" rel="noopener">How this works</a>
       </p>
       <div class="pm-row" style="gap:8px;align-items:center">
         <select id="s_market" aria-label="Market" style="width:auto;margin:0">
@@ -3400,6 +3401,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <h3>Client review link</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"Send a client the posts waiting for sign-off. They can say \u201cLooks good\u201d or ask for changes, and you get a notification. Their answer never approves, changes or publishes a post: your team still approves here. Anyone with the link can read those posts, so send it only to the client."}
+        {" "}<a href="/help/client-review-link" target="_blank" rel="noopener">How this works</a>
       </p>
       <form onsubmit="return createClientLink(this)">
         <label>Name the link</label>
@@ -3524,6 +3526,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <h3 style="margin:0 0 4px">Link-in-bio page</h3>
       <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
         {"Instagram and TikTok do not make links in captions clickable. Put this page in your profile's bio: it lists your latest posts' links, and every visit through it counts on the post it came from, sales included."}
+        {" "}<a href="/help/link-in-bio" target="_blank" rel="noopener">How this works</a>
       </p>
       <label for="bioSlug">Address for <b id="bioBrand">{"your brand"}</b></label>
       <div class="pm-row" style="gap:8px;align-items:center">
@@ -3551,6 +3554,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <h3 style="margin:0 0 4px">Connect LinkedIn</h3>
         <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
           {"Sign in with LinkedIn and mrkd posts to your own profile. LinkedIn asks you to sign in again every 60 days or so. Company pages are posted by hand for now."}
+          {" "}<a href="/help/connect-linkedin" target="_blank" rel="noopener">How this works</a>
         </p>
         <a class="btn" id="liConnect" href="/api/connections/linkedin/start">Connect LinkedIn</a>
         <p id="liOff" class="pm-note" hidden>{"LinkedIn sign-in is not set up on this server yet. LinkedIn posts can still be posted by hand."}</p>
