@@ -13,12 +13,17 @@ export var PageAccount = createContext<string | null>(null);
 // The account's reporting currency, so money renders right on the first paint.
 export var PageCurrency = createContext<string | null>(null);
 
-type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any; canonical?: string; jsonLd?: object; noindex?: boolean };
+type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any; canonical?: string; jsonLd?: object; noindex?: boolean;
+  /** BCP 47 tag; any "ar" tag also turns the page right-to-left. */
+  lang?: string;
+  /** The same page in other languages: <link rel="alternate" hreflang>. */
+  alternates?: Array<{ hreflang: string; href: string }> };
 
 // src/ui/layout.tsx
 // Versioned: /og.png is cached as immutable, so a new image needs a new URL.
 var OG_IMAGE = `${APP_ORIGIN}/og.png?v=2`;
-export var Layout = ({ title, description, wide, chrome, children, canonical, jsonLd, noindex }: LayoutProps) => {
+export var Layout = ({ title, description, wide, chrome, children, canonical, jsonLd, noindex, lang = "en", alternates }: LayoutProps) => {
+  const rtl = lang.startsWith("ar");
   const accountId = useContext(PageAccount);
   const currency = useContext(PageCurrency);
   return (<>
@@ -27,7 +32,7 @@ export var Layout = ({ title, description, wide, chrome, children, canonical, js
   {/* Light everywhere: white and graphite with one cobalt, the approved direction
   // (see DESIGN.md). Pinned so a reader's OS dark preference does not flip the app
   // into a theme that has not been designed yet. */}
-  <html lang="en" data-theme="light">
+  <html lang={lang} dir={rtl ? "rtl" : undefined} data-theme="light">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -41,6 +46,7 @@ export var Layout = ({ title, description, wide, chrome, children, canonical, js
       {/* A page reached by a secret link: never indexed, and the link never leaves in a Referer to another site. */}
       {noindex ? <><meta name="robots" content="noindex, nofollow" /><meta name="referrer" content="same-origin" /></> : null}
       {canonical ? <link rel="canonical" href={APP_ORIGIN + canonical} /> : null}
+      {alternates?.map((a) => <link rel="alternate" hreflang={a.hreflang} href={APP_ORIGIN + a.href} />)}
       {/* Structured data for search engines. "<" is escaped so the JSON cannot close the script. */}
       {jsonLd ? raw(`<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>`) : null}
       {description && <>
@@ -64,7 +70,7 @@ export var Layout = ({ title, description, wide, chrome, children, canonical, js
     </head>
     <body class={wide ? "wide" : chrome ? "app" : void 0}>
       <ShardSprite />
-      <a class="sr-only sr-only-focusable pm-skip" href="#main">Skip to content</a>
+      <a class="sr-only sr-only-focusable pm-skip" href="#main">{rtl ? "انتقل إلى المحتوى" : "Skip to content"}</a>
       {chrome}
       <main id="main" class={wide ? "pm-main" : "pm-main pm-wrap"}>{children}</main>
     </body>

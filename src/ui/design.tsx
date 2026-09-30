@@ -69,6 +69,15 @@ unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
 ::selection{background:var(--accent-soft);color:var(--ink)}
 html{scrollbar-color:#C9CED6 transparent;scrollbar-width:thin}
 :lang(ar){font-family:Alexandria,var(--font)}
+/* Arabic: negative tracking breaks the joins between letters, and tight display
+   leading clips the dots and descenders. (0,1,1)+ beats the single-class rules. */
+html :lang(ar){letter-spacing:0}
+html :lang(ar) :is(h1,h2,h3){line-height:1.3}
+/* The Gulf/Egypt switch stays in the footer on phones; the nav keeps one language link. */
+@media (max-width:520px){.mk-nav .mk-region,.mk-nav .mk-how{display:none}.mk-nav .pm-wrap{gap:8px}.mk-nav .pm-row .btn-quiet{padding-inline:6px}
+/* Arabic labels run longer: on phones Log in lives in the footer and the signup box. */
+[dir=rtl] .mk-nav .mk-login{display:none}}
+@media (max-width:380px){html:not([dir=rtl]) .mk-nav .mk-lang{display:none}}
 @supports not (backdrop-filter: blur(1px)){
 :root{--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
 }
@@ -480,7 +489,7 @@ var CSS_A11Y = `.sr-only{position:absolute;width:1px;height:1px;padding:0;margin
 clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .sr-only-focusable:focus,.sr-only-focusable:focus-visible{position:fixed;width:auto;height:auto;
 padding:9px 14px;margin:0;overflow:visible;clip:auto;clip-path:none;white-space:normal}
-.pm-skip{top:10px;left:12px;z-index:100;background:var(--accent);color:var(--accent-on);
+.pm-skip{top:10px;inset-inline-start:12px;z-index:100;background:var(--accent);color:var(--accent-on);
 font-size:13px;font-weight:600;border-radius:var(--r-control);text-decoration:none;
 box-shadow:var(--spec),var(--shadow-2)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}`;

@@ -1,10 +1,11 @@
 import { CONTACT_EMAIL, CREDIT_LINE, CREDIT_SERVICES, JURISDICTION, LEGAL_NAME, PARENT_NAME, PARENT_URL, PRODUCT_NAME, PRODUCT_TAGLINE, REGISTERED_ADDRESS } from "../brand/identity";
 import { Mark, Wordmark } from "./design";
 import { Layout } from "./layout";
+import { COPY, LangSwitch, PATHS, type Locale, type MarketingPage } from "./landing-copy";
 
 type PhProps = { t?: any };
 type LegalDocProps = { title?: any; eyebrow?: any; desc?: any; children?: any };
-type FooterProps = { compact?: any };
+type FooterProps = { compact?: any; locale?: Locale; page?: MarketingPage };
 
 // src/ui/legal.tsx
 /**
@@ -72,7 +73,7 @@ var LegalDoc = ({
   <Footer />
   <ConsentBanner />
 </Layout>;
-export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-foot compact">
+export var Footer = ({ compact, locale = "en", page = "home" }: FooterProps) => { const t = COPY[locale].footer, P = PATHS[locale]; return compact ? <footer class="pm-foot compact">
   <div class="pm-wrap">
     <div class="pm-foot-btm">
       <span>
@@ -99,26 +100,26 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
           <Mark />
           <Wordmark />
         </span>
-        <small>{PRODUCT_TAGLINE}</small>
+        <small>{t.tagline}</small>
       </div>
       <div class="pm-foot-nav">
         <div class="pm-foot-col">
-          <span class="h">Product</span>
-          <a href="/pricing">Pricing</a>
-          <a href="/help">Help</a>
-          <a href="/#start">Start free</a>
-          <a href="/login">Log in</a>
+          <span class="h">{t.product}</span>
+          <a href={P.pricing}>{t.pricing}</a>
+          <a href="/help">{t.help}</a>
+          <a href={`${P.home}#start`}>{t.start}</a>
+          <a href="/login">{t.login}</a>
         </div>
         <div class="pm-foot-col">
-          <span class="h">Legal</span>
-          <a href="/terms">Terms of Service</a>
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/dpa">Data Processing Addendum</a>
-          <a href="/legal">All legal documents</a>
+          <span class="h">{t.legal}</span>
+          <a href="/terms">{t.terms}</a>
+          <a href="/privacy">{t.privacy}</a>
+          <a href="/dpa">{t.dpa}</a>
+          <a href="/legal">{t.all}</a>
         </div>
         <div class="pm-foot-col">
-          <span class="h">Contact</span>
-          <span><Ph t="[CONTACT EMAIL]" /></span>
+          <span class="h">{t.contact}</span>
+          <span><bdi><Ph t="[CONTACT EMAIL]" /></bdi></span>
           <span><Ph t="[REGISTERED ADDRESS]" /></span>
         </div>
       </div>
@@ -126,18 +127,19 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
     <div class="pm-foot-btm">
       <span>
         {"\xA9 "}
-        <Ph t="[COMPANY LEGAL NAME]" />
-        {". All rights reserved."}
+        <bdi><Ph t="[COMPANY LEGAL NAME]" /></bdi>
+        {t.rights}
       </span>
       <span>
-        {"Operated from "}
-        <Ph t="[JURISDICTION]" />
+        {t.operated}
+        <bdi><Ph t="[JURISDICTION]" /></bdi>
         {"."}
       </span>
+      <span class="pm-foot-links"><LangSwitch locale={locale} page={page} /></span>
     </div>
     <Endorsement />
   </div>
-</footer>;
+</footer>; };
 
 /**
  * Who built it, and the group it belongs to.
@@ -146,7 +148,7 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
  * the group is the endorsement. The mark links out to PUSH Holding and ships in
  * both polarities, one for each theme (CSS in design.tsx picks).
  */
-export var Endorsement = () => <div class="pm-endorse">
+export var Endorsement = () => <div class="pm-endorse" lang="en" dir="ltr">
   <span>{CREDIT_LINE}</span>
   <a href={PARENT_URL} target="_blank" rel="noopener noreferrer" aria-label={`${PARENT_NAME} \u2014 opens in a new tab`}>
     <img src="/brand/push-holding.png" alt={PARENT_NAME} width="90" height="46" class="ph-light" />
@@ -154,18 +156,18 @@ export var Endorsement = () => <div class="pm-endorse">
   </a>
   <span class="svc">{"\u00B7 "}{CREDIT_SERVICES}</span>
 </div>;
-export var ConsentBanner = () => <div id="pm-consent" class="pm-consent" role="region" aria-label="Cookie notice" hidden>
+export var ConsentBanner = ({ locale = "en" }: { locale?: Locale }) => { const t = COPY[locale].consent; return <div id="pm-consent" class="pm-consent" role="region" aria-label={t.label} hidden>
   <div class="pm-consent-in">
     <p>
-      <b>Cookies.</b>
-      {" We use a single strictly-necessary cookie to keep you signed in. We run no advertising cookies, no third-party tracking, and no analytics."}
+      <b>{t.h}</b>
+      {t.body}
       {" "}
-      <a href="/privacy">Read our Privacy Policy</a>
+      <a href="/privacy">{t.link}</a>
       {"."}
     </p>
-    <div class="acts"><button type="button" class="btn btn-sm btn-accent" data-consent-ack="">Got it</button></div>
+    <div class="acts"><button type="button" class="btn btn-sm btn-accent" data-consent-ack="">{t.ok}</button></div>
   </div>
-</div>;
+</div>; };
 export var LegalIndex = () => <LegalDoc title="Legal" eyebrow="Legal & compliance" desc={`${PRODUCT_NAME} \u2014 terms, privacy and data-processing documents.`}>
   <p>
     {`These documents govern your use of ${PRODUCT_NAME}. They are provided here as`}

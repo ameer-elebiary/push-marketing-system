@@ -195,7 +195,7 @@ app.get("/robots.txt", (c) => {
 });
 app.get("/sitemap.xml", (c) => {
   const origin = c.env.APP_ORIGIN || new URL(c.req.url).origin;
-  const paths = ["/", "/pricing", "/help", ...HELP_SLUGS.map((s) => `/help/${s}`), "/legal", "/terms", "/privacy", "/dpa"];
+  const paths = ["/", "/pricing", "/ar", "/ar/pricing", "/ar/eg", "/ar/eg/pricing", "/help", ...HELP_SLUGS.map((s) => `/help/${s}`), "/legal", "/terms", "/privacy", "/dpa"];
   const urls = paths.map((p) => `  <url><loc>${origin}${p}</loc></url>`).join("\n");
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -218,7 +218,13 @@ app.get("/fonts/alexandria-arabic.woff2", () => asset(ALEXANDRIA_ARABIC_WOFF2, "
 app.get("/brand/push-holding.png", () => asset(PUSH_HOLDING_LOGO_PNG, "image/png"));
 app.get("/brand/push-holding-white.png", () => asset(PUSH_HOLDING_LOGO_WHITE_PNG, "image/png"));
 app.get("/", (c) => c.html(<Landing />));
-app.get("/pricing", (c) => c.html(<Pricing />));
+// Arabic marketing pages: /ar is MSA (the Gulf and pan-Arab default), /ar/eg Egyptian.
+// No redirect by country or Accept-Language: the reader picks, from the language links.
+app.get("/ar", (c) => c.html(<Landing locale="ar" />));
+app.get("/ar/eg", (c) => c.html(<Landing locale="eg" />));
+app.get("/pricing", (c) => c.html(<Pricing billing={!!billingProvider(c.env)} />));
+app.get("/ar/pricing", (c) => c.html(<Pricing locale="ar" billing={!!billingProvider(c.env)} />));
+app.get("/ar/eg/pricing", (c) => c.html(<Pricing locale="eg" billing={!!billingProvider(c.env)} />));
 app.get("/legal", (c) => c.html(<LegalIndex />));
 app.get("/terms", (c) => c.html(<Terms />));
 app.get("/privacy", (c) => c.html(<Privacy />));

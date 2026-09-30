@@ -6,29 +6,34 @@ import { MARKETS, OCCASION_LOOKAHEAD_DAYS } from "../brain/occasions";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
-import { PLANS } from "../billing/plans";
+import { PEGS, PLANS } from "../billing/plans";
+import { COPY, HTML_LANG, LangSwitch, PATHS, alternates, bd, type Forms, type Locale, type MarketingPage } from "./landing-copy";
 import { CURRENCIES } from "../measure/currency";
 var CURRENCY_NAME: Record<string, string> = { USD: "US dollar (USD)", EUR: "Euro (EUR)", GBP: "British pound (GBP)", EGP: "Egyptian pound (EGP)", SAR: "Saudi riyal (SAR)", AED: "UAE dirham (AED)", QAR: "Qatari riyal (QAR)" };
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { HANDOFF_PLATFORMS, IMPLEMENTED_PLATFORMS, hasConnector, needsHand } from "../publish/connector";
 
-type MarketingNavProps = { home?: any };
+type MarketingNavProps = { home?: any; locale?: Locale; page?: MarketingPage };
 
 // src/ui/pages.tsx
-export var MarketingNav = ({ home }: MarketingNavProps) => <nav class="mk-nav">
+export var MarketingNav = ({ home, locale = "en", page = "home" }: MarketingNavProps) => {
+  const t = COPY[locale].nav;
+  return <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href={home || "#top"}>
       <Mark />
       <Wordmark />
     </a>
     <div class="pm-row" style="gap:4px">
-      <a class="btn btn-sm btn-quiet mk-how" href={home ? "/#how" : "#how"}>How it works</a>
-      <a class="btn btn-sm btn-quiet" href="/pricing">Pricing</a>
-      <a class="btn btn-sm btn-quiet" href={home ? "/app" : "#start"} onclick={home ? void 0 : "showLogin()"}>Log in</a>
-      <a class="btn btn-sm btn-accent" href={home ? "/#start" : "#start"}>Start free</a>
+      <LangSwitch locale={locale} page={page} cls="btn btn-sm btn-quiet mk-lang" />
+      <a class="btn btn-sm btn-quiet mk-how" href={home ? `${home}#how` : "#how"}>{t.how}</a>
+      <a class="btn btn-sm btn-quiet" href={PATHS[locale].pricing}>{t.pricing}</a>
+      <a class="btn btn-sm btn-quiet mk-login" href={home ? "/app" : "#start"} onclick={home ? void 0 : "showLogin()"}>{t.login}</a>
+      <a class="btn btn-sm btn-accent" href={home ? `${home}#start` : "#start"}>{t.start}</a>
     </div>
   </div>
 </nav>;
+};
 /**
  * The platform options, in one place, labelled with what they actually do.
  *
@@ -58,17 +63,18 @@ var PlatformOptions = ({ plain }: { plain?: any }) => <>
 
 // Four step shards, the same markup pmSteps() writes in the app, rendered on the server.
 var STEP_LABEL = ["", "Draft", "In review", "Scheduled", "Live"];
-var Steps = ({ at, label }: { at: number; label?: string }) => <span class="pm-steps" data-at={String(at)}>
+var Steps = ({ at, label }: { at: number; label?: any }) => <span class="pm-steps" data-at={String(at)}>
   <span aria-hidden="true">{raw('<svg><use href="#pm-sh"/></svg>'.repeat(4))}</span>{label ?? STEP_LABEL[at]}
 </span>;
 var BigShard = ({ cls }: { cls: string }) => <svg class={"lp-bsh " + cls} aria-hidden="true">{raw('<use href="#pm-sh"/>')}</svg>;
 // The ledger and desk below are EXAMPLES, labelled as such on the page: the
 // product promise is that nothing is modelled, so the page must not pretend either.
+// The words of each row come from COPY[locale].proof.rows, in the same order.
 var LEDGER = [
-  { body: "Weekend plans? Start them here. New single-origin just dropped.", ch: "Telegram", at: 4, w: 100, v: "$260", note: "spent $40" },
-  { body: "Your laptop, our Wi-Fi and a flat white.", ch: "Telegram", at: 4, w: 35, v: "$90", note: "spent $30" },
-  { body: "We roast Monday, it's on your desk Wednesday.", ch: "Bluesky", at: 4, w: 23, v: "$60", note: "spent $80", loss: true },
-  { body: "POV: the cafe that lets you stay all day.", ch: "Mastodon", at: 3, w: 0, v: "–" }
+  { ch: "Telegram", at: 4, w: 100, v: "$260" },
+  { ch: "Telegram", at: 4, w: 35, v: "$90" },
+  { ch: "Bluesky", at: 4, w: 23, v: "$60", loss: true },
+  { ch: "Mastodon", at: 3, w: 0, v: "–" }
 ];
 
 // What search engines read about the product: the plans are the real ones.
@@ -82,7 +88,11 @@ var LANDING_LD = {
   offers: Object.values(PLANS).map((p: any) => ({ "@type": "Offer", name: p.name, price: String(p.monthlyCents / 100), priceCurrency: "USD" })),
   publisher: { "@type": "Organization", name: "PUSH Holding" }
 };
-export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE}`} description={`${PRODUCT_NAME} writes your posts, gets them approved and published, and shows what each one earned — revenue, not reach.`} wide chrome={<MarketingNav />} canonical="/" jsonLd={LANDING_LD}>
+var Check = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>;
+/** The landing page, in English (/), MSA (/ar) or Egyptian Arabic (/ar/eg): one structure, three sets of words. */
+export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
+  const t = COPY[locale], rtl = locale !== "en", b = (s: string) => bd(s, rtl);
+  return <Layout title={t.meta.title} description={t.meta.description} wide chrome={<MarketingNav locale={locale} />} canonical={PATHS[locale].home} jsonLd={rtl ? undefined : LANDING_LD} lang={HTML_LANG[locale]} alternates={alternates("home")}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         /* Direction D: the mark opens, the ledger proves, the steps explain, the desk shows. */
@@ -91,8 +101,9 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-display{font-size:clamp(58px,11vw,126px);font-weight:900;line-height:.92;letter-spacing:-.055em;margin:0;max-width:9ch}
         .lp-display .q{display:block;color:#767E8C}
         .lp-hero .mk-sub{margin:28px 0 30px;max-width:36ch}
-        /* Sized off the viewport and pinned to the right edge, so it never runs under the headline. */
-        .lp-mark{position:absolute;z-index:1;right:-6vw;bottom:-40px;height:min(36vw,560px);color:var(--accent)}
+        /* Sized off the viewport and pinned to the end edge, so it never runs under the headline.
+           In RTL it moves to the left; the glyph itself is never mirrored. */
+        .lp-mark{position:absolute;z-index:1;inset-inline-end:-6vw;bottom:-40px;height:min(36vw,560px);color:var(--accent)}
         .lp-proof .pm-wrap{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(32px,5vw,64px);align-items:center}
         .lp-ledger{background:var(--glass-1);border-radius:var(--r-panel);padding:clamp(18px,2.4vw,26px);
           box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2)}
@@ -105,13 +116,13 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-row .m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px;font-size:12.5px;color:var(--ink-3)}
         .lp-bar{height:7px;border-radius:4px;background:var(--hairline-2);overflow:hidden}
         .lp-bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
-        .lp-row .v{font-size:17px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+        .lp-row .v{font-size:17px;font-weight:700;text-align:end;font-variant-numeric:tabular-nums}
         .lp-row .v.loss{color:var(--bad)}
         .lp-row .v.none{color:var(--ink-3)}
         .lp-ledger .ft{display:flex;justify-content:space-between;align-items:baseline;padding-top:14px;border-top:1px solid var(--hairline);
           font-size:14px;color:var(--ink-2)}
         .lp-ledger .ft b{color:var(--ink);font-size:20px;font-variant-numeric:tabular-nums}
-        /* The steps band: navy, cut along the m's own rising edge (37.8 degrees). */
+        /* The steps band: navy, cut along the m's own rising edge (37.8 degrees). Not mirrored in RTL: the cut is the logo's angle. */
         .lp-steps{background:var(--navy);color:#fff;padding:clamp(110px,12vw,150px) 0 clamp(60px,8vw,88px);
           clip-path:polygon(0 clamp(56px,7vw,92px),100% 0,100% 100%,0 100%)}
         .lp-steps .mk-h2{color:#fff;max-width:18ch}
@@ -127,12 +138,12 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-desk-band{padding-bottom:0}
         .lp-shot{margin-top:40px;background:var(--glass-1);border-radius:16px 16px 0 0;overflow:hidden;
           box-shadow:inset 0 0 0 1px var(--hairline),0 -24px 60px -44px rgba(11,13,18,.4);display:grid;grid-template-columns:200px 1fr;min-height:420px}
-        .lp-rail{border-right:1px solid var(--hairline-2);padding:20px 14px;font-size:13px}
-        .lp-rail .pm-word{height:16px;color:var(--accent);margin:0 0 18px 6px;display:block;width:auto}
+        .lp-rail{border-inline-end:1px solid var(--hairline-2);padding:20px 14px;font-size:13px}
+        .lp-rail .pm-word{height:16px;color:var(--accent);margin:0 0 18px;margin-inline-start:6px;display:block;width:auto}
         .lp-rail .g{font-size:12px;color:var(--ink-3);margin:14px 6px 6px}
         .lp-rail .it{padding:7px 8px;border-radius:8px;color:var(--ink-2)}
         .lp-rail .it.on{background:var(--glass-2);color:var(--ink);font-weight:650}
-        .lp-rail .c{float:right;background:var(--accent);color:#fff;border-radius:5px;font-size:11px;padding:0 6px}
+        .lp-rail .c{float:inline-end;background:var(--accent);color:#fff;border-radius:5px;font-size:11px;padding:0 6px}
         .lp-desk{background:var(--ground);padding:clamp(20px,2.6vw,30px)}
         .lp-desk .h{font-size:clamp(24px,2.8vw,34px);font-weight:900;letter-spacing:-.04em;line-height:1.05;margin:0}
         .lp-desk .h span{display:block;color:#767E8C}
@@ -150,6 +161,9 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-post[dir="rtl"]{text-align:right}
         .lp-for{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,64px);margin-top:30px}
         .lp-for-h{margin:0;font-size:18px}
+        .lp-small{margin:18px 0 0;max-width:64ch;font-size:14px;line-height:1.55;color:var(--ink-3)}
+        .lp-duo{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px)}
+        .lp-duo .mk-h2{font-size:clamp(24px,2.9vw,32px)}
         .lp-start-band .pm-wrap{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(28px,5vw,64px);align-items:center}
         .lp-checks{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:11px}
         .lp-checks li{display:flex;gap:11px;align-items:flex-start;color:var(--ink-2);font-size:15px}
@@ -157,15 +171,17 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         .lp-start{background:var(--glass-1);
             border-radius:var(--r-panel);padding:clamp(24px,3vw,34px);
             box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2);
-            width:100%;max-width:440px;margin-left:auto}
+            width:100%;max-width:440px;margin-inline-start:auto}
         .lp-start .submit{width:100%;margin-top:14px}
         .lp-toggle{margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)}
         .lp-toggle a,.lp-link{color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none}
         .lp-link{font:inherit;font-weight:600;background:none;border:0;padding:0;min-height:0;box-shadow:none}
+        /* Arabic display type: taller lines so dots and descenders are not clipped, no ch cap. */
+        .lp-display:lang(ar){line-height:1.25;max-width:none;font-size:clamp(50px,9.5vw,112px)}
         @media (max-width:860px){
           .lp-hero{padding-bottom:0}
-          .lp-mark{position:static;display:block;height:220px;margin:36px -70px -30px auto}
-          .lp-proof .pm-wrap,.lp-lang .pm-wrap,.lp-start-band .pm-wrap{grid-template-columns:1fr}
+          .lp-mark{position:static;display:block;height:220px;margin:36px 0 -30px;margin-inline:auto -70px}
+          .lp-proof .pm-wrap,.lp-lang .pm-wrap,.lp-start-band .pm-wrap,.lp-duo{grid-template-columns:1fr}
           .lp-bsteps{grid-template-columns:repeat(2,minmax(0,1fr))}
           .lp-shot{grid-template-columns:1fr}
           .lp-rail{display:none}
@@ -175,7 +191,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         }
         @media (max-width:520px){
           .mk-how{display:none}
-          .lp-mark{height:120px;margin:26px -36px -18px auto}
+          .lp-mark{height:120px;margin:26px 0 -18px;margin-inline:auto -36px}
           .lp-pair{grid-template-columns:1fr}
           .lp-row{grid-template-columns:1fr 64px}
           .lp-bar{display:none}
@@ -183,11 +199,11 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
       ` }} />
     <section id="top" class="lp-hero">
       <div class="pm-wrap">
-        <h1 class="lp-display">{"Revenue,"}<span class="q">{"not reach."}</span></h1>
-        <p class="mk-sub">{`${PRODUCT_NAME} writes your posts, gets them approved and published, and shows what each one earned.`}</p>
+        <h1 class="lp-display">{t.hero.l1}<span class="q">{t.hero.l2}</span></h1>
+        <p class="mk-sub">{b(t.hero.sub)}</p>
         <div class="pm-row" style="gap:10px">
-          <a class="btn btn-lg btn-accent" href="#start">Start free</a>
-          <a class="btn btn-lg" href="#how">See how it works</a>
+          <a class="btn btn-lg btn-accent" href="#start">{t.hero.cta}</a>
+          <a class="btn btn-lg" href="#how">{t.hero.cta2}</a>
         </div>
       </div>
       <svg class="lp-mark" viewBox={MARK_VIEWBOX} aria-hidden="true">{raw(MARK_INNER)}</svg>
@@ -195,49 +211,45 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
     <section class="mk-band paper lp-proof">
       <div class="pm-wrap">
         <div>
-          <h2 class="mk-h2">{"Every post, with what it earned."}</h2>
-          <p class="mk-lede" style="margin-top:14px">
-            {"Spend and revenue you record per post, clicks from your tracked links, reactions from the channel. Nothing is modelled, so the number you show your boss or your client is the real one."}
-          </p>
+          <h2 class="mk-h2">{t.proof.h2}</h2>
+          <p class="mk-lede" style="margin-top:14px">{t.proof.lede}</p>
         </div>
-        <div class="lp-ledger" role="img" aria-label="Example: a week of posts and what each earned, $410 on $150 of spend">
-          <div class="hd"><h3>An example week</h3><span class="lp-ex">Example</span></div>
-          {LEDGER.map((r) => <div class="lp-row" aria-hidden="true">
+        <div class="lp-ledger" role="img" aria-label={t.proof.aria}>
+          <div class="hd"><h3>{t.proof.card}</h3><span class="lp-ex">{t.proof.badge}</span></div>
+          {LEDGER.map((r, i) => { const w = t.proof.rows[i]; return <div class="lp-row" aria-hidden="true">
             <div>
-              <div class="t">{r.body}</div>
-              <div class="m">{r.ch}<Steps at={r.at} label={r.note ? `${STEP_LABEL[r.at]}, ${r.note}` : undefined} /></div>
+              <div class="t">{w.body}</div>
+              <div class="m">{b(r.ch)}<Steps at={r.at} label={w.note ? b(`${t.steps.labels[r.at]}${t.proof.join}${w.note}`) : t.steps.labels[r.at]} /></div>
             </div>
             <div class="lp-bar">{r.w ? <i style={`width:${r.w}%`} /> : null}</div>
-            <div class={"v" + (r.loss ? " loss" : "") + (r.w ? "" : " none")}>{r.v}</div>
-          </div>)}
-          <div class="ft" aria-hidden="true"><span>Earned on $150 of spend</span><b>$410</b></div>
+            <div class={"v" + (r.loss ? " loss" : "") + (r.w ? "" : " none")}>{b(r.v)}</div>
+          </div>; })}
+          <div class="ft" aria-hidden="true"><span>{b(t.proof.foot)}</span><b>{b("$410")}</b></div>
         </div>
       </div>
     </section>
     <section id="how" class="lp-steps">
       <div class="pm-wrap">
-        <h2 class="mk-h2">{"Four steps. Every post, every time."}</h2>
-        <p class="mk-lede">{"Every post shows where it is and who it is waiting on, on every screen. Nothing slips, nothing goes out unapproved."}</p>
+        <h2 class="mk-h2">{t.steps.h2}</h2>
+        <p class="mk-lede">{t.steps.lede}</p>
         <ol class="lp-bsteps">
-          <li><BigShard cls="first" /><b>Draft</b><span>{"Written in your brand's voice, from your website or your notes."}</span></li>
-          <li><BigShard cls="review" /><b>In review</b><span>{"Nothing goes out until the right person approves it."}</span></li>
-          <li><BigShard cls="on" /><b>Scheduled</b><span>{"Out on time where mrkd posts for you. On Instagram and TikTok, a reminder with the post ready to paste."}</span></li>
-          <li><BigShard cls="on" /><b>Live</b><span>{"Measured in money, post by post, bio link included."}</span></li>
+          {["first", "review", "on", "on"].map((cls, i) => <li><BigShard cls={cls} /><b>{t.steps.labels[i + 1]}</b><span>{b(t.steps.items[i])}</span></li>)}
         </ol>
       </div>
     </section>
     <section class="mk-band lp-desk-band">
       <div class="pm-wrap">
-        <h2 class="mk-h2">{"Your team's desk, every morning."}</h2>
-        <p class="mk-lede" style="margin-top:14px">{"It opens on what needs you and what the posts earned. One login runs every brand you manage."}</p>
-        <div class="lp-shot" role="img" aria-label="Example of the Studio screen: 2 posts need you, posts earned $1,030 in 30 days">
-          <div class="lp-rail" aria-hidden="true">
+        <h2 class="mk-h2">{t.desk.h2}</h2>
+        <p class="mk-lede" style="margin-top:14px">{t.desk.lede}</p>
+        {/* The mockup is the real app, and the app is English: it stays English and left-to-right on every page. */}
+        <div class="lp-shot" role="img" aria-label={t.desk.aria} dir={rtl ? "ltr" : undefined}>
+          <div class="lp-rail" aria-hidden="true" lang={rtl ? "en" : undefined}>
             <Wordmark />
             <div class="g">Create</div><div class="it on">Studio</div><div class="it">Review <span class="c">2</span></div><div class="it">Calendar</div><div class="it">Research</div>
             <div class="g">Measure</div><div class="it">ROI</div><div class="it">Campaigns</div>
           </div>
-          <div class="lp-desk" aria-hidden="true">
-            <span class="lp-ex" style="margin-bottom:12px">An example morning</span>
+          <div class="lp-desk" aria-hidden="true" lang={rtl ? "en" : undefined}>
+            <span class="lp-ex" style="margin-bottom:12px" lang={rtl ? HTML_LANG[locale] : undefined} dir={rtl ? "rtl" : undefined}>{t.desk.badge}</span>
             <p class="h">{"2 posts need you."}<span>{"Posts earned $1,030 in 30 days."}</span></p>
             <div class="lp-deskg">
               <div class="lp-card"><h3>Needs you</h3>
@@ -257,133 +269,106 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
     <section class="mk-band paper lp-lang">
       <div class="pm-wrap">
         <div>
-          <h2 class="mk-h2">{"Writes in your customers' language."}</h2>
-          <p class="mk-lede" style="margin-top:14px">{"Set once per brand. English and Arabic today, in Egyptian, Saudi or Modern Standard register. More languages as we grow."}</p>
+          <h2 class="mk-h2">{t.lang.h2}</h2>
+          <p class="mk-lede" style="margin-top:14px">{t.lang.lede}</p>
+          {t.lang.note ? <p class="lp-small">{t.lang.note}</p> : null}
         </div>
         <div class="lp-pair">
-          <p class="lp-post"><span class="h">{"English \xB7 Telegram"}</span>{"Weekend plans? Start them here. New single-origin just dropped."}</p>
-          <p class="lp-post" lang="ar" dir="rtl"><span class="h">{"مصري \xB7 تيليجرام"}</span><span>{"خطط الويك إند؟ ابدأها من عندنا. لسه واصلنا بن سينجل أوريجن جديد."}</span></p>
+          <p class="lp-post" lang={rtl ? "en" : undefined} dir={rtl ? "ltr" : undefined}><span class="h">{"English \xB7 Telegram"}</span>{"Weekend plans? Start them here. New single-origin just dropped."}</p>
+          <p class="lp-post" lang={locale === "ar" ? "ar-SA" : "ar-EG"} dir="rtl"><span class="h">{t.lang.sample.label}</span><span>{t.lang.sample.body}</span></p>
         </div>
       </div>
     </section>
     <section class="mk-band tint">
       <div class="pm-wrap">
-        <h2 class="mk-h2">Built for in-house teams and agencies</h2>
+        <h2 class="mk-h2">{t.teams.h2}</h2>
         <div class="lp-for">
           <div>
-            <h3 class="lp-for-h">In-house teams</h3>
-            <ul class="lp-checks">
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"Every brand you own, under one login"}
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"You decide who signs off, and when"}
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"Revenue per post, for leadership"}
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"An audit trail of every change"}
-              </li>
-            </ul>
+            <h3 class="lp-for-h">{t.teams.inhouse}</h3>
+            <ul class="lp-checks">{t.teams.inList.map((s) => <li><Check />{s}</li>)}</ul>
           </div>
           <div>
-            <h3 class="lp-for-h">Agencies</h3>
-            <ul class="lp-checks">
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"Each client in its own brand workspace"}
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"Reviewer roles across your team"}
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"White-labelled reports and client dashboards"}
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-                {"Export a client's data whenever you need to"}
-              </li>
-            </ul>
+            <h3 class="lp-for-h">{t.teams.agencies}</h3>
+            <ul class="lp-checks">{t.teams.agList.map((s) => <li><Check />{s}</li>)}</ul>
           </div>
+        </div>
+      </div>
+    </section>
+    <section class="mk-band">
+      <div class="pm-wrap">
+        <h2 class="mk-h2">{t.occasions.h2}</h2>
+        <p class="mk-lede" style="margin-top:14px">{b(t.occasions.lede)}</p>
+        <p class="lp-small">{b(t.occasions.small)}</p>
+      </div>
+    </section>
+    <section class="mk-band tint">
+      <div class="pm-wrap lp-duo">
+        <div>
+          <h2 class="mk-h2">{t.bio.h2}</h2>
+          <p class="mk-lede" style="margin-top:14px">{b(t.bio.lede)}</p>
+        </div>
+        <div>
+          <h2 class="mk-h2">{t.review.h2}</h2>
+          <p class="mk-lede" style="margin-top:14px">{t.review.lede}</p>
         </div>
       </div>
     </section>
     <section id="start" class="mk-band paper lp-start-band">
       <div class="pm-wrap">
         <div>
-          <h2 class="mk-h2">See it with a real brand first.</h2>
-          <p class="mk-lede">Free to start. Your account comes with a sample workspace: a finished brand with its posts, approvals and numbers.</p>
-          <ul class="lp-checks">
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              {"Look around the sample brand before you set up your own"}
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              {"Learns your brand from your website in about 30 seconds"}
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-              {"Measures every post in money, not likes"}
-            </li>
-          </ul>
+          <h2 class="mk-h2">{t.start.h2}</h2>
+          <p class="mk-lede">{t.start.lede}</p>
+          <ul class="lp-checks">{t.start.checks.map((s) => <li><Check />{s}</li>)}</ul>
         </div>
         <div class="lp-start">
           <div id="signupBox">
-            <h2>Start free</h2>
-            <p class="pm-sub" style="margin-bottom:18px">Set up your workspace in two minutes.</p>
+            <h2>{t.start.su.h}</h2>
+            <p class="pm-sub" style="margin-bottom:18px">{t.start.su.sub}</p>
             <form method="post" action="/auth/signup" onsubmit="return toJson(this)">
-              <label for="su-company">Company name</label>
+              <label for="su-company">{t.start.su.company}</label>
               <input id="su-company" name="accountName" required />
-              <label for="su-email">Email</label>
-              <input id="su-email" type="email" name="email" required />
-              <label for="su-password">Password</label>
-              <input id="su-password" type="password" name="password" required minlength={8} />
-              <button type="submit" class="btn btn-lg btn-accent submit">Create account</button>
+              <label for="su-email">{t.start.su.email}</label>
+              <input id="su-email" type="email" name="email" required dir={rtl ? "ltr" : undefined} />
+              <label for="su-password">{t.start.su.password}</label>
+              <input id="su-password" type="password" name="password" required minlength={8} dir={rtl ? "ltr" : undefined} />
+              <button type="submit" class="btn btn-lg btn-accent submit">{t.start.su.submit}</button>
             </form>
             <p class="lp-toggle" style="margin-top:10px;color:var(--ink-3)">
-              {"By creating an account you agree to the "}
-              <a href="/terms">Terms</a>
-              {" and "}
-              <a href="/privacy">Privacy Policy</a>
-              {"."}
+              {t.start.su.agree[0]}
+              <a href="/terms">{t.start.su.agree[1]}</a>
+              {t.start.su.agree[2]}
+              <a href="/privacy">{t.start.su.agree[3]}</a>
+              {t.start.su.agree[4]}
             </p>
             <p class="lp-toggle">
-              {"Already have an account? "}
-              <button type="button" class="lp-link" onclick="toggleAuth()">Log in</button>
+              {t.start.su.have}
+              <button type="button" class="lp-link" onclick="toggleAuth()">{t.start.su.login}</button>
             </p>
           </div>
           <div id="loginBox" style="display:none">
-            <h2>Welcome back</h2>
-            <p class="pm-sub" style="margin-bottom:18px">Log in to your workspace.</p>
+            <h2>{t.start.li.h}</h2>
+            <p class="pm-sub" style="margin-bottom:18px">{t.start.li.sub}</p>
             <form method="post" action="/auth/login" onsubmit="return toJson(this)">
-              <label for="li-email">Email</label>
-              <input id="li-email" type="email" name="email" required />
-              <label for="li-password">Password</label>
-              <input id="li-password" type="password" name="password" required />
-              <p style="margin:6px 0 0;text-align:right">
-                <a href="/forgot" style="color:var(--accent-ink);font-weight:600;font-size:13px">Forgot your password?</a>
+              <label for="li-email">{t.start.li.email}</label>
+              <input id="li-email" type="email" name="email" required dir={rtl ? "ltr" : undefined} />
+              <label for="li-password">{t.start.li.password}</label>
+              <input id="li-password" type="password" name="password" required dir={rtl ? "ltr" : undefined} />
+              <p style="margin:6px 0 0;text-align:end">
+                <a href="/forgot" style="color:var(--accent-ink);font-weight:600;font-size:13px">{t.start.li.forgot}</a>
               </p>
-              <button type="submit" class="btn btn-lg btn-accent submit">Log in</button>
+              <button type="submit" class="btn btn-lg btn-accent submit">{t.start.li.submit}</button>
             </form>
             <p class="lp-toggle">
-              {"New here? "}
-              <button type="button" class="lp-link" onclick="toggleAuth()">Create an account</button>
+              {t.start.li.new}
+              <button type="button" class="lp-link" onclick="toggleAuth()">{t.start.li.create}</button>
             </p>
           </div>
         </div>
       </div>
     </section>
-    <Footer />
+    <Footer locale={locale} />
   </div>
-  <ConsentBanner />
+  <ConsentBanner locale={locale} />
   <script dangerouslySetInnerHTML={{ __html: `
       async function toJson(f){ event.preventDefault();
         const d=Object.fromEntries(new FormData(f).entries());
@@ -396,6 +381,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
         l.style.display='block'; s.style.display='none'; }
     ` }} />
 </Layout>;
+};
 export var NotFound = () => <Layout title={`Page not found \u2014 ${PRODUCT_NAME}`} wide chrome={<MarketingNav home="/" />}>
   <section class="mk-band">
     <div class="pm-wrap" style="max-width:720px">
@@ -408,7 +394,40 @@ export var NotFound = () => <Layout title={`Page not found \u2014 ${PRODUCT_NAME
   </section>
   <Footer />
 </Layout>;
-export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} description="Start free. Plans for one brand up to a whole agency, priced in US dollars." wide chrome={<MarketingNav home="/" />} canonical="/pricing">
+// Plan cards, rendered on the server from src/billing/plans.ts: every figure is
+// read from PLANS and PEGS here, and only the words around it come from COPY.
+var usd = (cents: number) => "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
+var fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
+// Arabic nouns change with the number (1, 2, 3-10, 11+), so the form is picked by
+// the language's own plural rules rather than English "n === 1 ? '' : 's'".
+var count = (lang: string, n: number, f: Forms) =>
+  n === -1 ? f.unlimited : fill(f[new Intl.PluralRules(lang).select(n) as keyof Forms] ?? f.other, { n: n.toLocaleString("en-US") });
+// One recommendation, stated as a recommendation: there is no sales data to
+// call anything "most popular", and saying so would be the page pretending.
+var POP: Record<string, boolean> = { starter: true };
+var PlanCard = ({ p, locale, billing }: { p: any; locale: Locale; billing: boolean }) => {
+  const c = COPY[locale].pricing, lang = HTML_LANG[locale], b = (s: string) => bd(s, locale !== "en"), L = p.limits || {};
+  const isFree = p.key === "free", pop = POP[p.key];
+  // Usage counts drafted posts (incrUsage adds one per post), so say that.
+  // Click tracking is refused on free (settings route, 402), so it is listed only where it works.
+  const features = [count(lang, L.brands, c.brands), count(lang, L.generationsPerMonth, c.gens), count(lang, L.members, c.members), count(lang, L.connections, c.channels)]
+    .concat(isFree ? [] : [c.clicks]);
+  return <div class={"lp-plan" + (pop ? " pop" : "")}>
+    {pop ? <span class="pop-tag">{c.rec}</span> : null}
+    <p class="pname">{b(p.name)}</p>
+    <div class="pprice">{b(p.monthlyCents ? fill(c.perMonth, { p: usd(p.monthlyCents) }) : usd(0))}</div>
+    {p.annualMonthlyCents ? <p class="pnote">{b(fill(c.annual, { p: usd(p.annualMonthlyCents) }))}</p> : null}
+    {p.monthlyCents ? <p class="pnote">{b(fill(c.local, { sar: String(Math.round(p.monthlyCents / 100 * PEGS.SAR)), aed: String(Math.round(p.monthlyCents / 100 * PEGS.AED)) }))}</p> : null}
+    {/* One span per feature: the li is a flex row, and a bare <bdi> would become its own column. */}
+    <ul>{features.map((f) => <li><Check /><span>{b(f)}</span></li>)}</ul>
+    {/* With billing off, paid plans cannot be bought yet: do not promise an upgrade. */}
+    <a class={"btn btn-lg cta " + (pop ? "btn-accent" : "")} href={`${PATHS[locale].home}#start`}>{isFree || !billing ? c.start : c.startUp}</a>
+  </div>;
+};
+/** The pricing page, in the same three versions as the landing. `billing` is whether a provider is configured. */
+export var Pricing = ({ locale = "en", billing = false }: { locale?: Locale; billing?: boolean }) => {
+  const t = COPY[locale], c = t.pricing, b = (s: string) => bd(s, locale !== "en");
+  return <Layout title={t.meta.pricingTitle} description={t.meta.pricingDescription} wide chrome={<MarketingNav home={PATHS[locale].home} locale={locale} page="pricing" />} canonical={PATHS[locale].pricing} lang={HTML_LANG[locale]} alternates={alternates("pricing")}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
         .lp-price-hero{text-align:center}
@@ -416,7 +435,7 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
         .lp-price-hero p{margin:16px auto 0}
         .lp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:46px;align-items:stretch}
         /* The plan card. The popular one earns its emphasis from ELEVATION and a
-           tinted ground, not a coloured outline \u2014 depth is the material's job. */
+           tinted ground, not a coloured outline — depth is the material's job. */
         .lp-plan{background:var(--glass-1);
             border-radius:var(--r-panel);padding:30px 26px;display:flex;flex-direction:column;
             box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1);position:relative;
@@ -424,13 +443,14 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
         .lp-plan:hover{transform:translateY(-2px);box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-2)}
         /* The recommended plan: elevation and a cobalt hairline, no stripe. */
         .lp-plan.pop{box-shadow:inset 0 0 0 1.5px var(--accent),var(--shadow-2)}
-        .lp-plan .pop-tag{position:absolute;top:14px;right:16px;background:var(--accent);color:var(--accent-on);
+        .lp-plan .pop-tag{position:absolute;top:14px;inset-inline-end:16px;background:var(--accent);color:var(--accent-on);
             font-weight:620;font-size:12px;
             padding:4px 9px;border-radius:var(--r-chip);white-space:nowrap;
             box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
         .lp-plan .pname{font-size:14px;font-weight:650;color:var(--ink-3);margin:0}
         .lp-plan .pprice{font-size:clamp(30px,3.4vw,38px);font-weight:700;letter-spacing:-.035em;
             margin:12px 0 22px;line-height:1;font-variant-numeric:tabular-nums}
+        .lp-plan .pprice:lang(ar){font-size:clamp(26px,2.8vw,32px);line-height:1.25}
         .lp-plan .pnote{margin:0 0 4px;font-size:13px;color:var(--ink-3)}
         .lp-plan ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px;flex:1;align-content:start}
         .lp-plan li{display:flex;gap:10px;align-items:flex-start;color:var(--ink-2);font-size:14.5px}
@@ -443,78 +463,30 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
       ` }} />
     <section class="mk-band tint lp-price-hero">
       <div class="pm-wrap">
-        <h1 class="mk-h2">Start free. Upgrade when it pays for itself.</h1>
-        <p class="mk-lede" style="max-width:52ch">
-          {"One brand or a whole agency: the same product, with higher limits as you grow. No card to start, and every account comes with a sample brand to look around."}
-        </p>
+        <h1 class="mk-h2">{c.h1}</h1>
+        <p class="mk-lede" style="max-width:52ch">{c.lede}</p>
       </div>
     </section>
     <section class="mk-band" style="padding-top:0">
       <div class="pm-wrap">
         <div id="planGrid" class="lp-grid">
-          <noscript>
-            {"Enable JavaScript to see live plans, or start free at "}
-            <a href="/#start">the signup page</a>
-            {"."}
-          </noscript>
+          {Object.values(PLANS).map((p) => <PlanCard p={p} locale={locale} billing={billing} />)}
+          {billing ? null : <p class="pm-empty" style="grid-column:1/-1">{b(c.notOnSale)}</p>}
         </div>
       </div>
     </section>
     <section class="mk-band paper lp-trust">
       <div class="pm-wrap">
-        <h2 class="mk-h2" style="max-width:24ch;margin-left:auto;margin-right:auto">No lock-in. Cancel anytime. Your data stays yours.</h2>
-        <p>{"Paid plans add click tracking on your links. Beyond that, higher plans only lift the limits."}</p>
-        <p>Start free and upgrade in-app from Settings whenever a plan pays for itself.</p>
+        <h2 class="mk-h2" style="max-width:24ch;margin-inline:auto">{c.trustH2}</h2>
+        <p>{c.trust1}</p>
+        <p>{c.trust2}</p>
       </div>
     </section>
-    <Footer />
+    <Footer locale={locale} page="pricing" />
   </div>
-  <ConsentBanner />
-  <script dangerouslySetInnerHTML={{ __html: `
-      (function(){
-        // One recommendation, stated as a recommendation: there is no sales data to
-        // call anything "most popular", and saying so would be the page pretending.
-        var POP = { starter: 1 };
-        function lim(n){ return n === -1 ? 'Unlimited' : String(n); }
-        function feature(label){
-          return '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' + label + '</li>';
-        }
-        function card(p){
-          var L = p.limits || {};
-          var brands = L.brands === -1 ? 'Unlimited brands' : esc(lim(L.brands)) + ' brand' + (L.brands === 1 ? '' : 's');
-          var members = esc(lim(L.members)) + ' team member' + (L.members === 1 ? '' : 's');
-          var conns = L.connections === -1 ? 'Unlimited channels' : esc(lim(L.connections)) + ' channel' + (L.connections === 1 ? '' : 's');
-          // Usage counts drafted posts (incrUsage adds one per post), so say that.
-          var gens = esc(L.generationsPerMonth === -1 ? 'Unlimited' : Number(L.generationsPerMonth).toLocaleString('en-US')) + ' AI-drafted posts a month';
-          var pop = POP[p.key];
-          var isFree = p.key === 'free';
-          // With billing off, paid plans cannot be bought yet: do not promise an upgrade.
-          var ctaLabel = (isFree || !BILLING) ? 'Start free' : 'Start free, upgrade in-app';
-          var ctaClass = pop ? 'btn-accent' : '';
-          return '<div class="lp-plan' + (pop ? ' pop' : '') + '">' +
-            (pop ? '<span class="pop-tag">Recommended</span>' : '') +
-            '<p class="pname">' + esc(p.name) + '</p>' +
-            '<div class="pprice">' + esc(p.priceLabel) + '</div>' +
-            (p.annualLabel ? '<p class="pnote">' + esc('or ' + p.annualLabel) + '</p>' : '') +
-            (p.localLabel ? '<p class="pnote">' + esc(p.localLabel) + ', plus VAT where it applies</p>' : '') +
-            // Click tracking is refused on free (settings route, 402), so it is listed only where it works.
-            '<ul>' + feature(brands) + feature(gens) + feature(members) + feature(conns) + (isFree ? '' : feature('Click tracking on your links')) + '</ul>' +
-            '<a class="btn btn-lg cta ' + ctaClass + '" href="/#start">' + ctaLabel + '</a>' +
-          '</div>';
-        }
-        var grid = document.getElementById('planGrid');
-        var BILLING = true;
-        fetch('/api/plans').then(function(r){ return r.json(); }).then(function(d){
-          var plans = (d && d.plans) || [];
-          BILLING = !!(d && d.billing);
-          grid.innerHTML = plans.map(card).join('') +
-            (BILLING ? '' : '<p class="pm-empty" style="grid-column:1/-1">Paid plans are not on sale yet. Everyone starts on Free today.</p>');
-        }).catch(function(){
-          grid.innerHTML = '<p class="pm-empty" style="grid-column:1/-1">Couldn\\'t load plans. <a href="/#start">Start free</a> and pick a plan in-app.</p>';
-        });
-      })();
-    ` }} />
+  <ConsentBanner locale={locale} />
 </Layout>;
+};
 export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/app" />}>
   <style dangerouslySetInnerHTML={{ __html: `
       /* Setup, inside the "Brand and automation" disclosure: the brand work on the
