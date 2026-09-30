@@ -79,7 +79,9 @@ html :lang(ar) :is(h1,h2,h3){line-height:1.3}
 @media (max-width:520px){.mk-nav .mk-region,.mk-nav .mk-how{display:none}.mk-nav .pm-wrap{gap:8px}.mk-nav .pm-row .btn-quiet{padding-inline:6px}
 /* Arabic labels run longer: on phones Log in lives in the footer and the signup box. */
 [dir=rtl] .mk-nav .mk-login{display:none}}
-@media (max-width:380px){html:not([dir=rtl]) .mk-nav .mk-lang{display:none}}
+/* On the smallest phones Log in gives way (it is in the signup box and footer);
+   the Arabic switch stays, since Egypt and Gulf visitors are mostly on phones. */
+@media (max-width:380px){.mk-nav .mk-login{display:none}}
 @supports not (backdrop-filter: blur(1px)){
 :root{--glass-1:var(--glass-solid);--glass-2:var(--glass-solid);--nav-bg:var(--ground);--blur:none}
 }
@@ -124,7 +126,8 @@ var CSS_LAYOUT = `.pm-wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,3
 .pm-stack>*{min-width:0}
 .pm-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pm-spacer{flex:1}`;
-var CSS_TOOLBAR_THE_APP_S_ONE_PIECE_OF_CHROME = `.pm-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+var CSS_TOOLBAR_THE_APP_S_ONE_PIECE_OF_CHROME = `/* The lockup is a logo, not text: the m leads the wordmark in every language. */
+.pm-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;direction:ltr;
 color:var(--accent);font-weight:700;letter-spacing:-.02em;
 font-size:17px;line-height:1;white-space:nowrap}
 .pm-mark{height:20px;width:auto;color:var(--accent);flex:none;display:block}
@@ -616,27 +619,38 @@ box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1)}
 .lg-index a strong{display:block;font-size:16px;letter-spacing:-.012em;margin-bottom:4px}
 .lg-index a span{color:var(--ink-3);font-size:13.5px}`;
 var CSS_HELP = `.hp{padding:clamp(28px,4.5vw,56px) 0 clamp(48px,7vw,88px)}
-.hp-index{max-width:760px}
+.hp-index{max-width:880px}
+.hp-index .pm-title{margin:0}
+.hp-find{display:block;max-width:420px;margin:22px 0 8px}
+.hp-group{margin-top:30px}
+.hp-group h2{font-size:15px;color:var(--ink-3);font-weight:650;letter-spacing:-.01em;margin:0 0 10px}
+.hp-group ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.hp-group li[hidden]{display:none}
+.hp-card{display:block;height:100%;padding:15px 16px;border-radius:var(--r-card);text-decoration:none;background:var(--glass-1);
+box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1);transition:box-shadow var(--dur-fast) var(--ease)}
+.hp-card:hover{box-shadow:var(--spec),inset 0 0 0 1px var(--hairline-strong),var(--shadow-2)}
+.hp-card b{display:block;font-size:15px;font-weight:600;color:var(--ink);letter-spacing:-.01em;line-height:1.3}
+.hp-card span{display:block;margin-top:5px;font-size:13.5px;line-height:1.45;color:var(--ink-3)}
 .hp-grid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
 .hp-side{position:sticky;top:84px;font-size:13.5px}
 .hp-side-h{display:block;font-weight:700;color:var(--ink);text-decoration:none;margin:4px 0 10px}
 .hp-side ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .hp-side li a{display:block;padding:6px 10px;border-radius:var(--r-inner);color:var(--ink-2);text-decoration:none;line-height:1.35}
 .hp-side li a:hover{background:var(--hover-bg);color:var(--ink)}
-.hp-side li a[aria-current=page]{background:var(--accent-wash);color:var(--accent-ink);font-weight:600}
+/* The current article reads like the current page in the rail: ink, weight, a quiet fill. */
+.hp-side li a[aria-current=page]{background:var(--glass-2);color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 1px var(--hairline-2)}
 .hp-doc{margin-top:0;min-width:0}
 .hp-doc .pm-title{margin:0 0 18px}
 .hp-doc p,.hp-doc li{max-width:68ch}
 .hp-doc h2{scroll-margin-top:84px}
 .hp-doc ol{margin:0 0 16px;padding-left:24px;display:grid;gap:7px}
 .hp-doc code{font-family:var(--font-code);font-size:.88em;background:var(--glass-2);padding:1px 5px;border-radius:6px;overflow-wrap:anywhere}
-.hp-doc blockquote{margin:0 0 16px;padding:10px 16px;border-left:3px solid var(--accent-soft);background:var(--accent-wash);border-radius:0 var(--r-inner) var(--r-inner) 0}
+.hp-doc blockquote{margin:0 0 16px;padding:10px 16px;background:var(--accent-wash);border-radius:var(--r-inner);box-shadow:inset 0 0 0 1px var(--accent-soft)}
 .hp-doc blockquote p:last-child{margin-bottom:0}
 .hp-table{overflow-x:auto;margin:0 0 16px}
 .hp-table table{margin:0;min-width:480px}
 .hp-back{margin:0 0 12px;font-size:13.5px}
 .hp-back a{text-decoration:none}
-.hp-index ol{gap:12px}
 .hp-pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--hairline)}
 .hp-pn a{display:block;padding:14px 16px;border-radius:var(--r-card);text-decoration:none;color:var(--ink);font-weight:600;font-size:14.5px;
 box-shadow:inset 0 0 0 1px var(--hairline);background:var(--glass-1)}
@@ -682,39 +696,40 @@ button:active,.btn:active,[role="button"]:active,a.btn:active{transform:none;bac
 :root{--hairline:rgba(0,0,0,.34);--hairline-2:rgba(0,0,0,.22);--ink-3:#4A4A4E}
 :root:not([data-theme="light"]){--hairline:rgba(255,255,255,.40);--hairline-2:rgba(255,255,255,.24);--ink-3:#B0B0B5}
 }`;
-var DARK_VARS = `--navy:#F5F5F7;
---navy-deep:#000000;
---navy-soft:#424245;
-/* iOS systemBlue, which is the light blue lifted for dark surfaces rather than
-   the same hex reused. */
---accent:#0A84FF;
---accent-hover:#329BFF;
---accent-press:#0A6FD6;
---accent-ink:#4DA3FF;
+var DARK_VARS = `--navy:#081226;
+--navy-deep:#050B18;
+--navy-soft:#12203D;
+/* Dormant while the app is pinned light (layout.tsx). Built from the mrkd
+   tokens, not a platform palette: the same cobalt lifted for a dark ground, a
+   graphite ground rather than black, and navy staying navy for the AI blocks. */
+--accent:#3D8BFF;
+--accent-hover:#5C9DFF;
+--accent-press:#2F76E0;
+--accent-ink:#6EA8FF;
 --accent-on:#FFFFFF;
---accent-wash:rgba(10,132,255,.16);
---ok:#30D158;      --ok-wash:rgba(48,209,88,.15);
---warn:#FF9F0A;    --warn-wash:rgba(255,159,10,.15);
---bad:#FF453A;     --bad-wash:rgba(255,69,58,.15);
---info:#0A84FF;    --info-wash:rgba(10,132,255,.15);
---ink:#F5F5F7;
---ink-2:#A1A1A6;
---ink-3:#6E6E73;
-/* True black ground with elevated greys above it, the way Apple builds a dark
-   surface -- not a navy tint. */
---ground:#000000;
+--accent-wash:rgba(61,139,255,.16);
+--accent-soft:rgba(61,139,255,.34);
+--step-done:#3F6FB0;
+--step-todo:#5B6475;
+--ok:#3CB878;      --ok-wash:rgba(60,184,120,.15);
+--warn:#E89A3C;    --warn-wash:rgba(232,154,60,.15);
+--bad:#F0566B;     --bad-wash:rgba(240,86,107,.15);
+--info:#3D8BFF;    --info-wash:rgba(61,139,255,.15);
+--ink:#ECEEF2;
+--ink-2:#A9B0BD;
+--ink-3:#7A8394;
+--ground:#0B0D12;
 --ground-mesh:none;
---glass-1:#1C1C1E;
---glass-2:#2C2C2E;
---glass-solid:#1C1C1E;
---nav-bg:rgba(0,0,0,.72);
---field-bg:rgba(255,255,255,.05);
---hover-bg:rgba(255,255,255,.07);
+--glass-1:#12161F;
+--glass-2:#1A1F2B;
+--glass-solid:#12161F;
+--nav-bg:rgba(11,13,18,.78);
+--field-bg:rgba(255,255,255,.04);
+--hover-bg:rgba(255,255,255,.06);
 --spec:0 0 #0000;
---hairline:rgba(255,255,255,.12);
---hairline-strong:rgba(255,255,255,.20);
+--hairline:rgba(255,255,255,.11);
+--hairline-strong:rgba(255,255,255,.19);
 --hairline-2:rgba(255,255,255,.07);
-/* Deeper and softer on black: a shadow tuned for white ground disappears here. */
 --shadow-1:0 1px 2px rgba(0,0,0,.5),0 4px 14px -8px rgba(0,0,0,.6);
 --shadow-2:0 2px 8px rgba(0,0,0,.55),0 20px 44px -22px rgba(0,0,0,.7);`;
 var CSS_DARK_MODE_DESIGNED_NOT_INVERTED = `@media (prefers-color-scheme: dark){
@@ -732,9 +747,11 @@ ${DARK_VARS}
 var CSS_TOAST = `.pm-toasts{position:fixed;z-index:1000;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;
 width:min(420px,calc(100vw - 32px));pointer-events:none}
 .pm-toast{pointer-events:auto;display:flex;align-items:flex-start;gap:8px;padding:10px 8px 10px 14px;
-background:var(--glass-solid);color:var(--ink);border:1px solid var(--hairline-strong);border-left:3px solid var(--info);
+background:var(--glass-solid);color:var(--ink);border:1px solid var(--hairline-strong);
 border-radius:var(--r-inner);box-shadow:var(--shadow-2);font-size:14px;line-height:1.45;animation:pm-toast-in var(--dur) var(--ease-out)}
-.pm-toast.bad{border-left-color:var(--bad)}
+.pm-toast::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;margin-top:9px;background:var(--info)}
+.pm-toast.ok::before{background:var(--ok)}
+.pm-toast.bad::before{background:var(--bad)}
 .pm-toast>span{flex:1;min-width:0;padding-top:3px;white-space:pre-line;overflow-wrap:anywhere}
 .pm-toast-x{flex:none;min-width:32px;min-height:32px;margin:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;
 color:var(--ink-3);font-size:20px;line-height:1;cursor:pointer}
@@ -785,7 +802,7 @@ function pmToast(msg,kind){
   var box=document.getElementById('pmToasts');
   if(!box){ box=document.createElement('div'); box.id='pmToasts'; box.className='pm-toasts'; box.setAttribute('aria-live','polite'); document.body.appendChild(box); }
   while(box.children.length>=3) box.removeChild(box.firstChild);
-  var t=document.createElement('div'); t.className='pm-toast'+(bad?' bad':'');
+  var t=document.createElement('div'); t.className='pm-toast'+(bad?' bad':kind==='ok'?' ok':'');
   t.setAttribute('role',bad?'alert':'status');
   var p=document.createElement('span'); p.textContent=text; t.appendChild(p);
   var x=document.createElement('button'); x.type='button'; x.className='pm-toast-x'; x.setAttribute('aria-label','Dismiss'); x.textContent=String.fromCharCode(215);

@@ -224,7 +224,7 @@ padding:clamp(24px,5vw,60px)}
 padding-bottom:22px;margin-bottom:30px;border-bottom:1px solid var(--hairline)}
 .rpt-head h1{font-size:clamp(27px,4.2vw,40px);line-height:1.05;letter-spacing:-.03em;
 font-weight:700;margin:0 0 14px;overflow-wrap:anywhere}
-.kicker{display:block;font-size:11px;font-weight:640;letter-spacing:.085em;text-transform:uppercase;
+.kicker{display:block;font-size:12.5px;font-weight:600;letter-spacing:0;
 color:var(--accent-ink);margin:0 0 10px}
 .meta{font-size:12.5px;color:var(--ink-3);display:flex;gap:12px;flex-wrap:wrap;align-items:center;
 font-family:var(--font-mono);letter-spacing:0}
@@ -232,7 +232,7 @@ font-family:var(--font-mono);letter-spacing:0}
 .sec{margin:28px 0}
 .sec h2{font-size:19px;font-weight:640;letter-spacing:-.018em;margin:0 0 12px;padding-bottom:7px;
 border-bottom:1px solid var(--hairline)}
-.sheet h3{font-size:11px;font-weight:640;letter-spacing:.075em;text-transform:uppercase;
+.sheet h3{font-size:12.5px;font-weight:600;letter-spacing:0;
 color:var(--ink-3);margin:16px 0 5px}
 p.lede{font-size:16.5px;line-height:1.55;color:var(--ink-2);margin:0 0 14px;max-width:68ch}
 .sheet ul{margin:6px 0 0;padding-left:20px}
@@ -244,8 +244,8 @@ ul.src li{margin:7px 0;color:var(--ink-2)}
 text-underline-offset:3px;overflow-wrap:anywhere}
 .stat{background:var(--glass-2);border-radius:var(--r-inner);padding:14px 18px;margin:18px 0;
 box-shadow:var(--spec),inset 0 0 0 1px var(--hairline-2)}
-.stat-label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.075em;
-color:var(--ink-3);font-weight:640}
+.stat-label{display:block;font-size:12.5px;letter-spacing:0;
+color:var(--ink-3);font-weight:600}
 .stat-label.light{color:rgba(255,255,255,.72)}
 .stat-value{font-size:19px;font-weight:640;letter-spacing:-.02em;margin-top:4px;color:var(--ink)}
 .persona{background:var(--glass-2);border-radius:var(--r-inner);padding:18px 20px;margin:0 0 14px;
@@ -253,8 +253,8 @@ box-shadow:var(--spec),inset 0 0 0 1px var(--hairline-2)}
 .persona h2{border:none;padding:0;margin:0 0 4px;font-size:19px}
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px}
 .sheet table{width:100%;border-collapse:collapse;font-size:13.5px}
-.sheet th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.075em;
-color:var(--ink-3);font-weight:640;padding:8px 10px;border-bottom:2px solid var(--brand-line);
+.sheet th{text-align:left;font-size:12.5px;letter-spacing:0;
+color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--brand-line);
 white-space:nowrap}
 .sheet td{padding:10px;border-bottom:1px solid var(--hairline-2);color:var(--ink);vertical-align:top}
 .sheet tr:last-child td{border-bottom:0}

@@ -117,7 +117,8 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
         .lp-bar{height:7px;border-radius:4px;background:var(--hairline-2);overflow:hidden}
         .lp-bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
         .lp-row .v{font-size:17px;font-weight:700;text-align:end;font-variant-numeric:tabular-nums}
-        .lp-row .v.loss{color:var(--bad)}
+        /* A post that lost money is told by its spend note, not by red: red is for failures. */
+        .lp-row .v.loss{color:var(--ink)}
         .lp-row .v.none{color:var(--ink-3)}
         .lp-ledger .ft{display:flex;justify-content:space-between;align-items:baseline;padding-top:14px;border-top:1px solid var(--hairline);
           font-size:14px;color:var(--ink-2)}
@@ -132,10 +133,14 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
         .lp-bsh{width:44px;height:48px;display:block}
         .lp-bsh.first{fill:none;stroke:#fff;stroke-width:1.5px}
         .lp-bsh.on{fill:#4C9BFF}
+        /* Live is its own state: white on navy, as ink is on white. */
+        .lp-bsh.live{fill:#fff}
         .lp-bsh.review{fill:var(--warn)}
         .lp-bsteps b{display:block;font-size:18px;margin-top:14px}
         .lp-bsteps span{display:block;font-size:14.5px;color:#9DA9C4;margin-top:6px;line-height:1.5}
         .lp-desk-band{padding-bottom:0}
+        /* The mock ends on an edge, so the white band after it does not read as a clip. */
+        .lp-desk-band + .mk-band{box-shadow:inset 0 1px 0 var(--hairline)}
         .lp-shot{margin-top:40px;background:var(--glass-1);border-radius:16px 16px 0 0;overflow:hidden;
           box-shadow:inset 0 0 0 1px var(--hairline),0 -24px 60px -44px rgba(11,13,18,.4);display:grid;grid-template-columns:200px 1fr;min-height:420px}
         .lp-rail{border-inline-end:1px solid var(--hairline-2);padding:20px 14px;font-size:13px}
@@ -233,7 +238,7 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
         <h2 class="mk-h2">{t.steps.h2}</h2>
         <p class="mk-lede">{t.steps.lede}</p>
         <ol class="lp-bsteps">
-          {["first", "review", "on", "on"].map((cls, i) => <li><BigShard cls={cls} /><b>{t.steps.labels[i + 1]}</b><span>{b(t.steps.items[i])}</span></li>)}
+          {["first", "review", "on", "live"].map((cls, i) => <li><BigShard cls={cls} /><b>{t.steps.labels[i + 1]}</b><span>{b(t.steps.items[i])}</span></li>)}
         </ol>
       </div>
     </section>

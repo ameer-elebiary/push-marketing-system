@@ -46,7 +46,7 @@ font-size:13.5px;letter-spacing:0}
 .cd-post{padding:12px 0;border-top:1px solid var(--hairline-2)}
 .cd-post:first-child{border-top:0}
 .cd-post .m{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}
-.cd-post .pl{font-size:11px;font-weight:640;letter-spacing:.075em;text-transform:uppercase;
+.cd-post .pl{font-size:12.5px;font-weight:600;letter-spacing:0;
 color:var(--accent-ink)}
 .cd-post .rev{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:620;
 color:var(--ink);letter-spacing:0}
