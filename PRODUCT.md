@@ -41,7 +41,7 @@ Revenue, not reach. Every post is tied to money: tracked short links, clicks, sp
 - Publishing connectors: Bluesky, Mastodon, Telegram, Discord, Slack, and a member's own LinkedIn profile (OAuth, "Share on LinkedIn", no review). Instagram, TikTok, Facebook, X, Threads, WhatsApp and LinkedIn company pages need platform review (or, for WhatsApp, the paid Business API) and must never be shown as posting automatically.
 - Those are posted by hand: they schedule like any post, mrkd reminds the team when one is due (bell + email) and hands over the final text, tracked links and media; "I posted it" records it. Results for any channel are typed in as totals and replace, never add.
 - Link-in-bio page per brand (/b/<slug>) so Instagram and TikTok visits and sales can be counted through tracked links.
-- Occasions per market (read off the account currency): Ramadan, the Eids and Islamic New Year from the Umm al-Qura calendar (always labelled expected), White/Black Friday, national days. On the calendar, in Studio when within 45 days (one click drafts a campaign of three posts), and in the weekly digest.
+- Occasions per market (Settings > Market: Egypt, Saudi Arabia, UAE, Qatar, Kuwait/Bahrain/Oman, Global; until set, read off the currency, which new signups get from their country): Ramadan, the Eids and Islamic New Year from the Umm al-Qura calendar (always labelled expected), Sham el-Nessim in Egypt, White/Black Friday, national days. On the calendar, in Studio when within 30 days (one click drafts a campaign of three posts), and in the weekly digest.
 - Click tracking and metrics sync are real features. Paid plans get tracked links.
 - Budget: free tools and services only.
 - Deploys only when the owner asks.
