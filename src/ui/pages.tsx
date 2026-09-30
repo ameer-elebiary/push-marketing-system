@@ -1897,7 +1897,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           document.getElementById('rpSource').value=''; await load();
         } finally { btn.disabled=false; btn.textContent=label; } }
       async function repurposePost(id){
-        var input=window.prompt('Repurpose this post to which channels? (comma-separated)','telegram,bluesky,mastodon');
+        var input=window.prompt('Repurpose this post to which channels? (comma-separated)',__rpDefault.join(','));
         if(!input) return;
         var platforms=input.split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
         if(!platforms.length) return;
@@ -2110,13 +2110,14 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var on=all.filter(function(p){ return channelMode(p,conns,now)==='auto'; });
         return on.length?on:all.filter(function(p){ return p==='instagram'||p==='facebook'; });
       }
-      var __rpTouched=false;
+      var __rpTouched=false, __rpDefault=['instagram','facebook'];
       async function loadChannels(){
         var box=document.getElementById('rpPlatforms');
         if(box) box.addEventListener('change',function(){ __rpTouched=true; });
         var conns=[];
         try{ var r=await fetch('/api/connections'); if(!r.ok) return; conns=(await r.json()).connections||[]; }catch(e){ return; }
         var now=Date.now();
+        __rpDefault=repurposeDefaults(CH_LIVE.concat(CH_HAND).filter(function(p,i,a){ return a.indexOf(p)===i; }),conns,now);
         document.querySelectorAll('option[data-ch]').forEach(function(o){
           var n=channelNote(channelMode(o.value,conns,now)); o.textContent=pmPlat(o.value)+(n?' \u2014 '+n:''); });
         document.querySelectorAll('#rpPlatforms [data-ch]').forEach(function(el){
