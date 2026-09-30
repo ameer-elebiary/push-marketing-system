@@ -49,6 +49,8 @@ export async function deleteBrandCascade(db, accountId, brandId) {
     db.prepare("DELETE FROM metrics WHERE account_id = ? AND post_id IN (SELECT id FROM posts WHERE brand_id = ? AND account_id = ?)").bind(accountId, brandId, accountId),
     db.prepare("DELETE FROM tracked_links WHERE account_id = ? AND post_id IN (SELECT id FROM posts WHERE brand_id = ? AND account_id = ?)").bind(accountId, brandId, accountId),
     db.prepare("DELETE FROM corrections WHERE account_id = ? AND brand_id = ?").bind(accountId, brandId),
+    db.prepare("DELETE FROM client_feedback WHERE account_id = ? AND post_id IN (SELECT id FROM posts WHERE brand_id = ? AND account_id = ?)").bind(accountId, brandId, accountId),
+    db.prepare("DELETE FROM client_review_links WHERE account_id = ? AND brand_id = ?").bind(accountId, brandId),
     db.prepare("DELETE FROM posts WHERE account_id = ? AND brand_id = ?").bind(accountId, brandId),
     db.prepare("DELETE FROM brand_facts WHERE account_id = ? AND brand_id = ?").bind(accountId, brandId),
     db.prepare("DELETE FROM brands WHERE account_id = ? AND id = ?").bind(accountId, brandId)

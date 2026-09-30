@@ -289,3 +289,32 @@ describe("client review link", () => {
     expect(ch).not.toContain("<img");
   });
 });
+
+describe("review follow-ups", () => {
+  it("serves byte ranges, suffix ones too, and 416s one past the end", async () => {
+    const { serveMedia } = await import("../src/mw/media-response");
+    const bucket = (range: any) => ({ async get() { return { size: 100, range, body: "x", httpMetadata: { contentType: "video/mp4" } }; } });
+    const suffix = await serveMedia(bucket({ suffix: 10 }), "k", "bytes=-10");
+    expect([suffix!.status, suffix!.headers.get("content-range")]).toEqual([206, "bytes 90-99/100"]);
+    const mid = await serveMedia(bucket({ offset: 0, length: 2 }), "k", "bytes=0-1");
+    expect([mid!.status, mid!.headers.get("content-range"), mid!.headers.get("content-security-policy")]).toEqual([206, "bytes 0-1/100", "default-src 'none'; sandbox"]);
+    const past = await serveMedia(bucket({ offset: 200, length: 5 }), "k", "bytes=200-204");
+    expect(past!.status).toBe(416);
+  });
+
+  it("deleting a brand removes its review links and its posts' client feedback", async () => {
+    const { testWorld } = await import("./helpers/app");
+    const { createBrand, deleteBrandCascade } = await import("../src/db/brands");
+    const { insertDrafts } = await import("../src/db/posts");
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "instagram", "g", ["x"]);
+    const post = w.db.sqlite.prepare("SELECT id FROM posts WHERE account_id = ?").get(a.accountId) as any;
+    w.db.sqlite.prepare("INSERT INTO client_review_links (id, account_id, brand_id, token_hash, label, created_by, created_at) VALUES ('l1', ?, ?, 'h', 'x', ?, 1)").run(a.accountId, brand.id, a.userId);
+    w.db.sqlite.prepare("INSERT INTO client_feedback (id, account_id, post_id, link_id, decision, created_at) VALUES ('f1', ?, ?, 'l1', 'approved', 1)").run(a.accountId, post.id);
+    await deleteBrandCascade(w.db, a.accountId, brand.id);
+    const n = (t: string) => (w.db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as any).n;
+    expect([n("client_review_links"), n("client_feedback")]).toEqual([0, 0]);
+  });
+});

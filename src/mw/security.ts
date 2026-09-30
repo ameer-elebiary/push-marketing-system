@@ -18,7 +18,8 @@ var PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), 
 export var securityHeaders = async (c, next) => {
   await next();
   const h = c.res.headers;
-  h.set("Content-Security-Policy", CSP);
+  // A route that set its own (media: a sandbox) keeps it; it is stricter.
+  if (!h.has("Content-Security-Policy")) h.set("Content-Security-Policy", CSP);
   h.set("Strict-Transport-Security", HSTS);
   h.set("X-Content-Type-Options", "nosniff");
   h.set("X-Frame-Options", "DENY");

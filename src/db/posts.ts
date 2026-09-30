@@ -203,6 +203,7 @@ export async function deletePost(db, accountId, postId) {
     // that no longer existed.
     db.prepare("DELETE FROM tracked_links WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
     db.prepare("DELETE FROM corrections WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
+    db.prepare("DELETE FROM client_feedback WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
     db.prepare("DELETE FROM post_comments WHERE account_id = ? AND post_id = ?").bind(accountId, postId),
     // The approval casts go with the post for the same reason the thread does: a
     // signature is a statement ABOUT this post and means nothing without it.

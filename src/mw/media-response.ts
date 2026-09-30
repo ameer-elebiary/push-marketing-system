@@ -35,9 +35,16 @@ export async function serveMedia(bucket, key: string, rangeHeader: string | unde
   if (!obj) return null;
   const headers: Record<string, string> = { ...mediaHeaders(obj.httpMetadata?.contentType ?? "image/jpeg"), "accept-ranges": "bytes", ...extra };
   if (range && "range" in obj && obj.range) {
-    const r = obj.range as { offset: number; length: number };
-    headers["content-range"] = `bytes ${r.offset}-${r.offset + r.length - 1}/${obj.size}`;
-    headers["content-length"] = String(r.length);
+    // R2 may echo a suffix range as {suffix}; work out the bytes it covers.
+    const r = obj.range as { offset?: number; length?: number; suffix?: number };
+    const size = Number(obj.size) || 0;
+    const offset = r.suffix != null ? Math.max(0, size - r.suffix) : Number(r.offset ?? 0);
+    const length = r.suffix != null ? size - offset : Number(r.length ?? size - offset);
+    if (!(offset >= 0 && length > 0 && offset + length <= size)) {
+      return new Response(null, { status: 416, headers: { ...headers, "content-range": `bytes */${size}` } });
+    }
+    headers["content-range"] = `bytes ${offset}-${offset + length - 1}/${size}`;
+    headers["content-length"] = String(length);
     return new Response(obj.body, { status: 206, headers });
   }
   headers["content-length"] = String(obj.size);
