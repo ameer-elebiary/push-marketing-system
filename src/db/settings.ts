@@ -1,6 +1,7 @@
 import { normalizeCents } from "../approval/budget";
 import { normalizePolicy } from "../approval/policy";
 import { PRODUCT_NAME } from "../brand/identity";
+import { isMarket, marketForCurrency } from "../brain/occasions";
 
 // src/db/settings.ts
 var DEFAULT_BRAND_NAME = PRODUCT_NAME;
@@ -29,12 +30,19 @@ export async function getSettings(db, accountId) {
     utm_enabled: row?.utm_enabled === 1,
     utm_medium: row?.utm_medium || "social",
     link_tracking: row?.link_tracking === 1,
-    currency: row?.currency || "USD"
+    currency: row?.currency || "USD",
+    // null until someone picks one; until then occasions follow the currency.
+    market: isMarket(row?.market) ? row.market : null,
+    market_effective: isMarket(row?.market) ? row.market : marketForCurrency(row?.currency || "USD")
   };
 }
 export async function setCurrency(db, accountId, currency: string) {
   await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();
   await db.prepare("UPDATE settings SET currency = ? WHERE account_id = ?").bind(currency, accountId).run();
+}
+export async function setMarket(db, accountId, market: string) {
+  await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();
+  await db.prepare("UPDATE settings SET market = ? WHERE account_id = ?").bind(market, accountId).run();
 }
 export async function setLinkTracking(db, accountId, enabled: boolean) {
   await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();

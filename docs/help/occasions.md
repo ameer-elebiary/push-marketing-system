@@ -11,17 +11,19 @@ mrkd shows the dates your market plans around, so you can prepare early, not on 
 
 ## Which occasions you see
 
-mrkd picks your market from your **Reporting currency** (**Settings**, under **Account**).
+mrkd shows the occasions of your **Market**. Admins and owners set it in **Settings**, under **Account**, then **Market**. Until someone picks one, mrkd guesses it from your **Reporting currency**: EGP is Egypt, SAR is Saudi Arabia, AED is the UAE, QAR is Other Gulf, and any other currency is Global. A business in Cairo that reports in US dollars should pick Egypt.
 
-| Currency | Occasions |
-|----------|-----------|
-| EGP (Egypt) | Ramadan, Eid al-Fitr, Eid al-Adha, Islamic New Year, White Friday, Coptic Christmas, Mother's Day |
-| SAR (Saudi Arabia) | Ramadan, the Eids, Islamic New Year, White Friday, Founding Day, Saudi National Day |
-| AED (UAE) | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day, UAE National Day |
-| QAR (Qatar) | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day, Qatar National Day |
-| USD, EUR, GBP | Black Friday, Christmas |
+| Market | Occasions |
+|--------|-----------|
+| Egypt | Ramadan, Eid al-Fitr, Eid al-Adha, Islamic New Year, White Friday, Coptic Christmas, Sham el-Nessim, Mother's Day |
+| Saudi Arabia | Ramadan, the Eids, Islamic New Year, White Friday, Founding Day, Saudi National Day |
+| UAE | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day, UAE National Day |
+| Other Gulf | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day, Qatar National Day |
+| Global | Black Friday, Christmas |
 
 Every market also gets New Year's Day, Valentine's Day and New Year's Eve.
+
+Sham el-Nessim is the Monday after Coptic Easter, so its date moves each year.
 
 ## "Expected" dates
 
@@ -30,7 +32,7 @@ Ramadan, the Eids and Islamic New Year follow the moon. mrkd uses the Umm al-Qur
 ## Where you see them
 
 - **Calendar**: each occasion sits on its day.
-- **Studio**: when one is 45 days away or less, a line under the heading says, for example, "Ramadan begins in 20 days (expected). Plan posts for it".
+- **Studio**: when one is 30 days away or less, a line under the heading says, for example, "Ramadan begins in 20 days (expected). Plan posts for it".
 - **Weekly digest email**: the next occasion in the coming 30 days.
 
 ## Draft three posts in one click
@@ -48,7 +50,7 @@ It also makes a campaign named after the occasion, so you can see its results to
 
 The three posts are drafts. They go through review like any other post. Nothing is scheduled. In Studio, mrkd shows the suggested days for each one. You need to be an editor or above, and the drafts count toward your monthly generations.
 
-From **Studio**, the drafts are for the channel picked in the **Channel** box. From **Calendar**, they are for Instagram.
+From **Studio**, the drafts are for the channel picked in the **Channel** box. From **Calendar**, they are for the channel you last picked in Studio (Instagram if you have not picked one yet).
 
 ## Write your own
 

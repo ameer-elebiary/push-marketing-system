@@ -12,9 +12,27 @@
 export type Market = "eg" | "sa" | "ae" | "gulf" | "global";
 export type Occasion = { date: string; name: string; idea: string; expected?: boolean };
 
+/** Markets a person can pick in Settings, with the name they see. */
+export const MARKETS: Record<Market, string> = { eg: "Egypt", sa: "Saudi Arabia", ae: "UAE", gulf: "Other Gulf", global: "Global" };
+export function isMarket(m: unknown): m is Market {
+  return typeof m === "string" && Object.prototype.hasOwnProperty.call(MARKETS, m);
+}
+
+/** How far ahead Studio and the weekly digest look for the next occasion. */
+export const OCCASION_LOOKAHEAD_DAYS = 30;
+
 /** The market an account plans for, read off its reporting currency. */
 export function marketForCurrency(currency: string): Market {
   return ({ EGP: "eg", SAR: "sa", AED: "ae", QAR: "gulf" } as Record<string, Market>)[currency] ?? "global";
+}
+
+/**
+ * The account's market: the one set in Settings, else the one its currency
+ * suggests. A business in Cairo that reports in USD still has Ramadan.
+ */
+export async function accountMarket(db, accountId: string): Promise<Market> {
+  const r = await db.prepare("SELECT market, currency FROM settings WHERE account_id = ?").bind(accountId).first().catch(() => null);
+  return isMarket(r?.market) ? r.market : marketForCurrency(r?.currency ?? "USD");
 }
 
 const MENA: Market[] = ["eg", "sa", "ae", "gulf"];
@@ -43,6 +61,22 @@ const FIXED: [number, number, string, string, Market[]][] = [
 ];
 
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/**
+ * Orthodox (Coptic) Easter Sunday, in the Gregorian calendar: the Julian
+ * computus, then +13 days, which holds for 1900-2099.
+ */
+export function orthodoxEaster(year: number): string {
+  const a = year % 4, b = year % 7, c = year % 19;
+  const d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
+  const month = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1;
+  return iso(Date.UTC(year, month - 1, day + 13));
+}
+
+/** Sham el-Nessim: Egypt's spring day out, the Monday after Coptic Easter. */
+function shamElNessim(year: number): Occasion {
+  return { date: iso(Date.parse(orthodoxEaster(year) + "T00:00:00Z") + 86400000), name: "Sham el-Nessim", idea: "Spring day out: a Sham el-Nessim offer or greeting" };
+}
 
 /** The day after the fourth Thursday of November: Black Friday ("White Friday" in the Arab markets). */
 function fridayOffer(year: number, market: Market): Occasion {
@@ -88,8 +122,8 @@ export function occasionsBetween(fromMs: number, toMs: number, market: Market): 
     }
   }
   for (let y = new Date(from).getUTCFullYear(); y <= new Date(toMs).getUTCFullYear(); y++) {
-    const fr = fridayOffer(y, market);
-    if (fr.date >= iso(from) && fr.date <= iso(toMs)) out.push(fr);
+    const moving = [fridayOffer(y, market), ...(market === "eg" ? [shamElNessim(y)] : [])];
+    for (const o of moving) if (o.date >= iso(from) && o.date <= iso(toMs)) out.push(o);
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }

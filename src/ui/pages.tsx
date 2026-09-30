@@ -2,6 +2,7 @@ import { raw } from "hono/html";
 import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark, statusLabel } from "./design";
 import { MARK_INNER, MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
 import { CONTENT_LANGUAGES } from "../brain/assembler";
+import { MARKETS, OCCASION_LOOKAHEAD_DAYS } from "../brain/occasions";
 import { Layout } from "./layout";
 import { ConsentBanner, Footer } from "./legal";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "../brand/identity";
@@ -2329,14 +2330,14 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       if(goal) goal.addEventListener('keydown',function(ev){
         if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ ev.preventDefault(); var f=goal.form; if(f&&f.requestSubmit) f.requestSubmit(); }
       });
-      // The next occasion within 45 days, as a nudge to plan for it now.
+      // The next occasion within the lookahead (OCCASION_LOOKAHEAD_DAYS), as a nudge to plan for it now.
       async function loadNextOccasion(){
         try{
           var r=await fetch('/api/studio/occasions'); if(!r.ok) return;
           var n=new Date(), today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
           var d=await r.json();
           var o=(d.occasions||[]).find(function(x){ return x.date>=today; }); if(!o) return;
-          var days=Math.round((Date.parse(o.date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5); if(days>45) return;
+          var days=Math.round((Date.parse(o.date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5); if(days>${OCCASION_LOOKAHEAD_DAYS}) return;
           var a=document.getElementById('nextOccLink');
           a.textContent=o.name+(days===0?' is today':days===1?' is tomorrow':' in '+days+' days')+(o.expected?' (expected)':'')+'. Plan posts for it';
           a.href='/app?goal='+encodeURIComponent(o.idea+' ('+o.name+', '+o.date+')')+'#genCard';
@@ -2918,18 +2919,21 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
       var view=new Date(); view.setDate(1);
       var itemsByDay={}, occByDay={};
+      // Drafts go to the channel this person last wrote for in Studio, else the first one.
+      function calPlat(){ var p=''; try{ p=localStorage.getItem('mrkd.genPlatform')||''; }catch(e){}
+        return Object.prototype.hasOwnProperty.call(PM_PLAT,p)?p:${JSON.stringify(CHANNEL_ORDER[0])}; }
       // An occasion links to Studio with a brief already written for it.
       function occHtml(o){
         var goal=o.idea+' ('+o.name+(o.expected?', expected '+o.date:', '+o.date)+')';
         return '<a class="cal-occ" href="/app?goal='+encodeURIComponent(goal)+'#genCard" title="'+esc((o.expected?'Expected date. ':'')+'Plan a post: '+o.idea)+'">'+esc(o.name)+(o.expected?'*':'')+'</a>'
-          +'<button type="button" class="cal-plan" data-plan-date="'+esc(o.date)+'" data-plan-name="'+esc(o.name)+'">Draft 3 posts</button>';
+          +'<button type="button" class="cal-plan" data-plan-date="'+esc(o.date)+'" data-plan-name="'+esc(o.name)+'" title="'+esc('Three '+pmPlat(calPlat())+' drafts, the channel you used last in Studio')+'">Draft 3 posts</button>';
       }
       // A campaign and three drafts for the occasion, then off to Studio to review them.
       document.getElementById('calGrid').addEventListener('click',async function(ev){
         var b=ev.target&&ev.target.closest?ev.target.closest('[data-plan-date]'):null; if(!b) return;
         b.disabled=true; b.textContent='Drafting\u2026';
         try{
-          var r=await fetch('/api/studio/occasions/plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date:b.dataset.planDate,name:b.dataset.planName,platform:'instagram'})});
+          var r=await fetch('/api/studio/occasions/plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date:b.dataset.planDate,name:b.dataset.planName,platform:calPlat()})});
           var j=await r.json().catch(function(){return {};});
           if(!r.ok){ alert(j.error||'Could not draft them'); b.disabled=false; b.textContent='Draft 3 posts'; return; }
           location.href='/app#post-'+encodeURIComponent(j.posts[0].id);
@@ -3212,6 +3216,19 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <button type="button" class="btn" onclick="saveCurrency()">Save</button>
       </div>
       <p id="curMsg" class="pm-note" aria-live="polite" style="margin:8px 0 0" />
+    </div>
+    <div id="marketCard" class="card" style="display:none">
+      <h3>Market</h3>
+      <p style="margin-top:0;color:var(--ink-3);max-width:62ch">
+        {"Which holidays and occasions mrkd shows on your calendar and in Studio, like Ramadan, the Eids or national days. It starts from your currency; pick your market if that is wrong, for example a Cairo business that reports in US dollars."}
+      </p>
+      <div class="pm-row" style="gap:8px;align-items:center">
+        <select id="s_market" aria-label="Market" style="width:auto;margin:0">
+          {Object.entries(MARKETS).map(([k, v]) => <option value={k}>{v}</option>)}
+        </select>
+        <button type="button" class="btn" onclick="saveMarket()">Save</button>
+      </div>
+      <p id="marketMsg" class="pm-note" aria-live="polite" style="margin:8px 0 0" />
     </div>
     <div class="card">
       <h3>Change password</h3>
@@ -3685,6 +3702,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           document.getElementById('salesCard').style.display='block';
           document.getElementById('curCard').style.display='block';
           document.getElementById('s_currency').value=pmCurrency;
+          document.getElementById('marketCard').style.display='block';
+          loadMarket();
           loadSalesHook();
           loadCalFeed();
           document.getElementById('wlCard').style.display='block';
@@ -3899,6 +3918,16 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         var r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({currency:sel.value})});
         if(!r.ok){ msg.textContent=(await r.json().catch(function(){return {};})).error||'Could not save.'; sel.value=pmCurrency; return; }
         location.reload();
+      }
+      async function loadMarket(){
+        try{ var r=await fetch('/api/settings'); if(!r.ok) return; var s=await r.json();
+          document.getElementById('s_market').value=s.market_effective||'global'; }catch(e){}
+      }
+      async function saveMarket(){
+        var sel=document.getElementById('s_market'), msg=document.getElementById('marketMsg');
+        var r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({market:sel.value})});
+        if(!r.ok){ msg.textContent=(await r.json().catch(function(){return {};})).error||'Could not save.'; await loadMarket(); return; }
+        msg.textContent='Saved. Occasions now follow '+sel.options[sel.selectedIndex].text+'.';
       }
       // --- Sales webhook: only its existence is readable; the URL shows once. ---
       var __salesSigned=false;

@@ -1,5 +1,5 @@
 import type { AppEnv, Env } from "../types";
-import { marketForCurrency, occasionsBetween } from "../brain/occasions";
+import { accountMarket, occasionsBetween } from "../brain/occasions";
 import { SYNC_PLATFORMS } from "../measure/sync";
 import { accountCurrency } from "../measure/currency";
 import { Hono } from "hono";
@@ -251,7 +251,7 @@ studioRoutes.post("/occasions/plan", requireRole("editor"), rateLimit({ limit: 6
   if (!GENERATABLE_PLATFORMS.includes(platform)) return c.json({ error: "unsupported platform" }, 400);
   // Only an occasion mrkd itself lists for this market: the name goes into a campaign and a prompt.
   const now = Date.now();
-  const market = marketForCurrency(await accountCurrency(c.env.DB, accountId));
+  const market = await accountMarket(c.env.DB, accountId);
   const occ = occasionsBetween(now - 86400000, now + 366 * 86400000, market).find((o) => o.date === raw?.date && o.name === raw?.name);
   if (!occ) return c.json({ error: "that occasion is not on this account's calendar" }, 400);
   const day = Date.parse(occ.date + "T09:00:00Z");
@@ -1208,7 +1208,7 @@ studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 
 // Dates this account's market plans around, for the calendar: a year ahead.
 studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {
   const now = Date.now();
-  const market = marketForCurrency(await accountCurrency(c.env.DB, c.get("accountId")));
+  const market = await accountMarket(c.env.DB, c.get("accountId"));
   return c.json({ market, occasions: occasionsBetween(now - 31 * 86400000, now + 366 * 86400000, market) });
 });
 studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {

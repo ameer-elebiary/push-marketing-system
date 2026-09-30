@@ -5,7 +5,7 @@ import { resolveActiveBrand } from "../db/brands";
 import { listMetrics } from "../db/metrics";
 import { listPosts, todayFor } from "../db/posts";
 import { SYNC_PLATFORMS } from "../measure/sync";
-import { marketForCurrency, occasionsBetween } from "../brain/occasions";
+import { OCCASION_LOOKAHEAD_DAYS, accountMarket, occasionsBetween } from "../brain/occasions";
 import { WEEKLY_CYCLE_KEY, runAccountCycleTick } from "./cycle";
 import { sendEmail } from "../email/send";
 import { audienceByPlatform } from "../measure/audience";
@@ -30,9 +30,9 @@ async function buildDigest(env: Env, accountId, accountName) {
   // What is waiting on the team, so the owner hears it before it goes stale.
   const waiting = await todayFor(env.DB, accountId, { autoSynced: SYNC_PLATFORMS });
   const currency = await accountCurrency(env.DB, accountId);
-  // The next occasion within 30 days, so the owner plans for it this week.
+  // The next occasion within the lookahead, so the owner plans for it this week.
   const now = Date.now();
-  const occ = occasionsBetween(now, now + 30 * 86400000, marketForCurrency(currency))[0] ?? null;
+  const occ = occasionsBetween(now, now + OCCASION_LOOKAHEAD_DAYS * 86400000, await accountMarket(env.DB, accountId))[0] ?? null;
   return {
     nextOccasion: occ ? { name: occ.name, date: occ.date, expected: !!occ.expected, days: Math.max(0, Math.round((Date.parse(occ.date + "T00:00:00Z") - now) / 86400000)) } : null,
     handCount: waiting.handCount,

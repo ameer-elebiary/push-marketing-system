@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { marketForCurrency, occasionsBetween } from "../src/brain/occasions";
+import { readFileSync } from "node:fs";
+import { OCCASION_LOOKAHEAD_DAYS, marketForCurrency, occasionsBetween, orthodoxEaster } from "../src/brain/occasions";
+import * as pages from "../src/ui/pages";
 import { testWorld } from "./helpers/app";
 import { createBrand } from "../src/db/brands";
 
@@ -56,5 +58,45 @@ describe("plan an occasion", () => {
     expect(prompt).toContain("a teaser a week before");
     const inCampaign = w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM posts WHERE campaign_id = ? AND status = 'draft'").get(r.json.campaign.id) as any;
     expect(inCampaign.n).toBe(3);
+  });
+});
+
+describe("Sham el-Nessim", () => {
+  it("is the Monday after Coptic Easter, for Egypt only", async () => {
+    // Coptic (Orthodox) Easter Sundays, from the published calendars.
+    expect([2024, 2025, 2026, 2027, 2028].map(orthodoxEaster)).toEqual(["2024-05-05", "2025-04-20", "2026-04-12", "2027-05-02", "2028-04-16"]);
+    for (const [y, day] of [[2025, "2025-04-21"], [2026, "2026-04-13"], [2027, "2027-05-03"]] as const) {
+      const eg = occasionsBetween(D(`${y}-01-01`), D(`${y}-12-31`), "eg").find((o) => o.name === "Sham el-Nessim");
+      expect(eg).toMatchObject({ date: day, idea: "Spring day out: a Sham el-Nessim offer or greeting" });
+      expect(new Date(D(day)).getUTCDay()).toBe(1);
+      expect(occasionsBetween(D(`${y}-01-01`), D(`${y}-12-31`), "sa").map((o) => o.name)).not.toContain("Sham el-Nessim");
+    }
+  });
+});
+
+describe("market setting", () => {
+  it("starts from the currency, and once picked, occasions follow it", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const s0 = (await a.b.req("GET", "/api/settings")).json;
+    expect([s0.market, s0.market_effective]).toEqual([null, "global"]);
+    expect((await a.b.req("GET", "/api/studio/occasions")).json.market).toBe("global");
+    expect((await a.b.req("PATCH", "/api/settings", { market: "mars" })).status).toBe(400);
+    expect((await a.b.req("PATCH", "/api/settings", { market: "eg" })).status).toBe(200);
+    // A Cairo business reporting in USD keeps Ramadan.
+    const occ = (await a.b.req("GET", "/api/studio/occasions")).json;
+    expect(occ.market).toBe("eg");
+    expect(occ.occasions.map((o: any) => o.name)).toContain("Sham el-Nessim");
+    expect((await a.b.req("GET", "/api/settings")).json).toMatchObject({ currency: "USD", market: "eg", market_effective: "eg" });
+    // Changing the currency later does not move a market someone picked.
+    await a.b.req("PATCH", "/api/settings", { currency: "SAR" });
+    expect((await a.b.req("GET", "/api/studio/occasions")).json.market).toBe("eg");
+  });
+
+  it("Studio and the weekly digest look the same distance ahead", async () => {
+    const html = String(await (pages.AppShell({}) as any));
+    expect(html).toContain(`if(days>${OCCASION_LOOKAHEAD_DAYS}) return;`);
+    const weekly = readFileSync(new URL("../src/digest/weekly.ts", import.meta.url), "utf8");
+    expect(weekly).toContain("now + OCCASION_LOOKAHEAD_DAYS * 86400000");
   });
 });

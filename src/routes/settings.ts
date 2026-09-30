@@ -7,7 +7,8 @@ import { MAX_APPROVALS_REQUIRED } from "../approval/policy";
 import { requireAuth } from "../auth/middleware";
 import { requireRole } from "../auth/roles";
 import { auditAsUser } from "../db/audit-actor";
-import { setUtm, getSettings, setApprovalPolicy, setBudgetThreshold, setSocialApproval, setLinkTracking, setCurrency } from "../db/settings";
+import { setUtm, getSettings, setApprovalPolicy, setBudgetThreshold, setSocialApproval, setLinkTracking, setCurrency, setMarket } from "../db/settings";
+import { MARKETS, isMarket } from "../brain/occasions";
 
 // src/routes/settings.ts
 export var settingsRoutes = new Hono<AppEnv>();
@@ -53,6 +54,8 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
   }
   if (body.currency !== void 0 && !isCurrency(body.currency))
     return c.json({ error: `currency must be one of ${CURRENCIES.join(", ")}` }, 400);
+  if (body.market !== void 0 && !isMarket(body.market))
+    return c.json({ error: `market must be one of ${Object.keys(MARKETS).join(", ")}` }, 400);
   const before = await getSettings(c.env.DB, accountId).catch(() => null);
   // Relabels every figure; it does not convert them. Recorded so the audit trail
   // explains why last month's numbers changed their symbol.
@@ -62,6 +65,16 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
       action: "settings.currency_changed", entity_type: "account", entity_id: accountId,
       summary: `Reporting currency ${before?.currency ?? "USD"} \u2192 ${body.currency} (figures relabelled, not converted)`,
       meta: { from: before?.currency ?? null, to: body.currency }
+    });
+  }
+  // Which holidays and occasions the account sees. Picked once, it no longer
+  // follows the currency.
+  if (body.market !== void 0 && before?.market !== body.market) {
+    await setMarket(c.env.DB, accountId, body.market);
+    await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+      action: "settings.market_changed", entity_type: "account", entity_id: accountId,
+      summary: `Market for occasions set to ${MARKETS[body.market]}`,
+      meta: { from: before?.market ?? null, to: body.market }
     });
   }
   const dialSent = body.social_requires_approval !== void 0;
