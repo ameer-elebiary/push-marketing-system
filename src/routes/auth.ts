@@ -2,8 +2,8 @@ import type { AppEnv, Env } from "../types";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "../auth/password";
-import { mintResetToken, parseResetToken, resetTokenMatches, sha256Hex } from "../auth/reset-token";
-import { createAccountWithUser, findMember, findUserByEmail, landingAccountId, listMembers } from "../db/accounts";
+import { VERIFY_TOKEN_PREFIX, mintResetToken, parseResetToken, resetTokenMatches, sha256Hex } from "../auth/reset-token";
+import { createAccountWithUser, findMember, findUserByEmail, findUserById, landingAccountId, listMembers } from "../db/accounts";
 import { ROLES, atLeast, rank } from "../auth/roles";
 import { joinInviteKey } from "./team";
 import { requireAuth } from "../auth/middleware";
@@ -14,7 +14,8 @@ import { RESET_TTL_MINUTES, RESET_TTL_MS, consumeReset, createResetForEmail, del
 import { createSession, deleteUserSessionsStmt, destroySession, getSession, switchSessionAccount } from "../db/sessions";
 import { sendEmail } from "../email/send";
 import { SampleBusy, sampleAccountFor } from "../demo/sample";
-import { passwordResetEmail, welcomeEmail } from "../email/templates";
+import { confirmEmail, passwordResetEmail, welcomeEmail } from "../email/templates";
+import { VERIFY_TTL_HOURS, consumeVerification, createVerification, deleteUserVerificationsStmt, getVerification, markVerifiedStmt } from "../db/email-verify";
 import { checkRate, clientIp, rateLimit, rateLimited } from "../mw/ratelimit";
 
 // src/routes/auth.ts
@@ -32,11 +33,68 @@ authRoutes.post("/signup", rateLimit({ limit: 10, windowSec: 3600, keyFn: (c) =>
   const { user, account } = await createAccountWithUser(c.env.DB, accountName, email, hash);
   const sid = await createSession(c.env.DB, user.id, account.id);
   setSid(c, sid);
-  const appUrl = new URL(c.req.url).origin + "/app";
-  const tpl = welcomeEmail({ accountName, appUrl });
-  await sendEmail(c.env, { to: email, subject: tpl.subject, html: tpl.html, text: tpl.text });
+  if (!c.env.RESEND_API_KEY) {
+    // Local dev: no mail can go out, so no link could ever arrive. Count the
+    // address as proved, or a dev account could never invite anyone.
+    await markVerifiedStmt(c.env.DB, user.id, Date.now()).run();
+  } else {
+    // Not the welcome email: that carries the account name, which the signer
+    // chose. Until the address is proved, it gets only the fixed confirm text.
+    await sendVerification(c.env, user.id, email, new URL(c.req.url).origin);
+  }
   return c.json({ ok: true });
 });
+async function sendVerification(env: Env, userId: string, email: string, origin: string) {
+  const minted = await mintResetToken(VERIFY_TOKEN_PREFIX);
+  await createVerification(env.DB, { selector: minted.selector, tokenHash: minted.hash, userId, now: Date.now() });
+  const tpl = confirmEmail({ verifyUrl: `${origin}/verify?token=${minted.token}`, expiresHours: VERIFY_TTL_HOURS });
+  return sendEmail(env, { to: email, subject: tpl.subject, html: tpl.html, text: tpl.text });
+}
+/** The live verification row for a raw token, or null. Reads only. */
+export async function liveVerification(db, token, now = Date.now()) {
+  const parsed = parseResetToken(token, VERIFY_TOKEN_PREFIX);
+  if (!parsed) return null;
+  const row = await getVerification(db, parsed.selector);
+  const matches = await resetTokenMatches(parsed.token, row?.token_hash ?? null);
+  return row && matches && row.expires_at > now ? row : null;
+}
+/**
+ * Confirms the address behind a token (POST /verify). Single use: every link the
+ * person has is burned. The welcome email goes now, to the proved owner.
+ */
+export async function confirmEmailToken(env: Env, token, origin: string) {
+  const row = await liveVerification(env.DB, token);
+  if (!row) return false;
+  const before = await findUserById(env.DB, row.user_id);
+  if (!before || !await consumeVerification(env.DB, row, Date.now())) return false;
+  const accountId = await landingAccountId(env.DB, row.user_id);
+  if (accountId) {
+    await auditAsUser(env.DB, accountId, row.user_id, {
+      action: "user.email_verified",
+      entity_type: "user",
+      entity_id: row.user_id,
+      summary: "Confirmed their email address"
+    });
+  }
+  if (!before.email_verified_at) {
+    const acct = accountId ? await env.DB.prepare("SELECT name FROM accounts WHERE id = ?").bind(accountId).first() : null;
+    const tpl = welcomeEmail({ accountName: acct?.name ?? "there", appUrl: origin + "/app" });
+    await sendEmail(env, { to: before.email, subject: tpl.subject, html: tpl.html, text: tpl.text });
+  }
+  return true;
+}
+authRoutes.post(
+  "/verify/resend",
+  requireAuth,
+  rateLimit({ limit: 5, windowSec: 3600, keyFn: (c) => `verify-resend:${c.get("userId")}` }),
+  async (c) => {
+    const user = await findUserById(c.env.DB, c.get("userId"));
+    if (!user) return c.json({ error: "unauthorized" }, 401);
+    if (user.email_verified_at) return c.json({ ok: true, verified: true });
+    const sent = await sendVerification(c.env, user.id, user.email, new URL(c.req.url).origin);
+    return c.json({ ok: true, emailed: sent.sent });
+  }
+);
 authRoutes.post("/login", rateLimit({ limit: 20, windowSec: 900, keyFn: (c) => `login:${clientIp(c)}` }), async (c) => {
   const { email, password } = await c.req.json();
   const user = await findUserByEmail(c.env.DB, email);
@@ -133,6 +191,8 @@ async function acceptJoin(c, token, invite) {
     return c.json({ error: "invite no longer valid" }, 400);
   }
   await spend();
+  // The invite went to this address, and the person holding it is logged in as it.
+  await markVerifiedStmt(c.env.DB, userId, Date.now()).run();
   await switchSessionAccount(c.env.DB, sid, accountId);
   await auditAsUser(c.env.DB, accountId, userId, {
     action: "user.joined",
@@ -159,8 +219,8 @@ authRoutes.post("/accept-invite", rateLimit({ limit: 20, windowSec: 900, keyFn: 
   // password. Tokens from before 0010 have no ph and rely on the second guard.
   const ph = typeof invite.ph === "string" ? invite.ph : null;
   const res = await c.env.DB.prepare(
-    "UPDATE users SET password_hash = ?1 WHERE id = ?2 AND (?4 IS NULL OR password_hash = ?4) AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id = ?3) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id <> ?3)"
-  ).bind(hash, userId, accountId, ph).run();
+    "UPDATE users SET password_hash = ?1, email_verified_at = COALESCE(email_verified_at, ?5) WHERE id = ?2 AND (?4 IS NULL OR password_hash = ?4) AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id = ?3) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id <> ?3)"
+  ).bind(hash, userId, accountId, ph, Date.now()).run();
   if (res.meta.changes !== 1) {
     await c.env.RL.delete("invite:" + token);
     return c.json({ error: "invite no longer valid" }, 400);
@@ -249,7 +309,10 @@ authRoutes.post(
       // in this batch, so the password change and the logout land together or not at all.
       deleteUserSessionsStmt(c.env.DB, row.user_id),
       // The spent link is erased, not just flagged — see deleteUserResetsStmt.
-      deleteUserResetsStmt(c.env.DB, row.user_id)
+      deleteUserResetsStmt(c.env.DB, row.user_id),
+      // The link came by email, so the address is proved; any confirm link is moot.
+      markVerifiedStmt(c.env.DB, row.user_id, Date.now()),
+      deleteUserVerificationsStmt(c.env.DB, row.user_id)
     ]);
     if ((pw.meta?.changes ?? 0) !== 1) return c.json(BAD_TOKEN, 400);
     // The new session opens where a login would. The reset row's account is only

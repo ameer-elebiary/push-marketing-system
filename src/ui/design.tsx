@@ -754,7 +754,7 @@ async function loadNavRole(){
     var a=await r.json();
     if(!pmAccountId) pmAccountId=a.accountId||null;
     el.style.display=(['admin','owner'].indexOf(a.role)>=0)?'':'none';
-    fillAccountSwitcher(a); pmSampleBar(a); }catch(e){}
+    fillAccountSwitcher(a); pmSampleBar(a); pmVerifyBar(a); }catch(e){}
 }
 // --- Sample workspace -------------------------------------------------------
 // A separate, read-only account per person (src/demo/sample.ts). Inside it, one
@@ -818,6 +818,33 @@ function pmSampleBar(a){
     b.disabled=true;
     var r=await fetch('/auth/switch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accountId:home.id})});
     if(r.ok) location.assign('/app'); else { b.disabled=false; alert('Could not switch back.'); }
+  });
+}
+// --- Unconfirmed email -------------------------------------------------------
+// Until the address is proved, one bar on every page says where the link went,
+// with a resend. The address is the only data in it, and it is escaped.
+function pmVerifyBar(a){
+  var main=document.getElementById('main'); if(!main||!a||document.getElementById('pmVerify')) return;
+  var bar=document.createElement('div'); bar.id='pmVerify'; bar.className='pm-sample'; bar.setAttribute('role','note');
+  if(a.verified){
+    var q=new URLSearchParams(location.search); if(q.get('verified')!=='1') return;
+    bar.innerHTML='<span><b>Email confirmed.</b> Thanks. You can invite your team now.</span>';
+    main.insertBefore(bar, main.firstChild);
+    q.delete('verified'); try{ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash); }catch(e){}
+    return;
+  }
+  bar.innerHTML='<span><b>Confirm your email:</b> we sent a link to '+esc(a.email)+'.</span><button type="button" class="btn btn-sm">Resend</button>';
+  main.insertBefore(bar, main.firstChild);
+  var b=bar.querySelector('button');
+  b.addEventListener('click',async function(){
+    b.disabled=true;
+    try{
+      var r=await fetch('/auth/verify/resend',{method:'POST'});
+      var j=await r.json().catch(function(){ return {}; });
+      if(r.ok){ b.textContent=j.verified?'Already confirmed':'Sent'; return; }
+      b.textContent=r.status===429?'Try again later':'Could not send';
+    }catch(e){ b.textContent='Could not send'; }
+    b.disabled=false;
   });
 }
 // --- Several accounts, one login --------------------------------------------

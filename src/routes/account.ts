@@ -26,7 +26,7 @@ accountRoutes.get("/", async (c) => {
   // role is the one in THIS account (from the session's membership). accounts
   // feeds the switcher: every account this person can move to.
   const accounts = await listUserAccounts(c.env.DB, c.get("userId"));
-  return c.json({ account: acct, accountId: c.get("accountId"), userId: c.get("userId"), email: user?.email, role: c.get("role"), sample: !!acct?.is_sample, currency: await accountCurrency(c.env.DB, c.get("accountId")), accounts });
+  return c.json({ account: acct, accountId: c.get("accountId"), userId: c.get("userId"), email: user?.email, verified: !!user?.email_verified_at, role: c.get("role"), sample: !!acct?.is_sample, currency: await accountCurrency(c.env.DB, c.get("accountId")), accounts });
 });
 accountRoutes.get("/export", requireRole("owner"), async (c) => {
   const accountId = c.get("accountId");

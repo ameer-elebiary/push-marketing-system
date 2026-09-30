@@ -24,6 +24,11 @@ teamRoutes.get("/", requireRole("viewer"), async (c) => {
 });
 teamRoutes.post("/invite", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");
+  // Invites send mrkd-branded mail to any address, under an account name the
+  // sender chose. Only someone who has proved their own address may do that.
+  const me = await c.env.DB.prepare("SELECT email_verified_at FROM users WHERE id = ?").bind(c.get("userId")).first();
+  if (!me?.email_verified_at)
+    return c.json({ error: "Confirm your email address before inviting people. We sent you a link; you can resend it from the bar at the top of the page.", code: "email_unverified" }, 403);
   const { email, role } = await c.req.json();
   if (typeof email !== "string" || !email) return c.json({ error: "email required" }, 400);
   if (!isRole(role) || role === "owner") return c.json({ error: "invalid role" }, 400);

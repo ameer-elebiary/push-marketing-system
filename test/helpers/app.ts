@@ -69,10 +69,15 @@ export function testWorld() {
     return b;
   }
 
-  async function signup(name: string, email = `${name}@example.com`, password = "password-" + name) {
+  /**
+   * A signed-up person, email already confirmed (as if they clicked the link),
+   * so tests about other things can invite. { verified: false } leaves it unproved.
+   */
+  async function signup(name: string, email = `${name}@example.com`, password = "password-" + name, opts: { verified?: boolean } = {}) {
     const b = browser();
     const r = await b.req("POST", "/auth/signup", { accountName: name, email, password });
     if (r.status !== 200) throw new Error(`signup ${name}: ${r.status} ${JSON.stringify(r.json)}`);
+    db.sqlite.prepare("UPDATE users SET email_verified_at = ? WHERE email = ?").run(opts.verified === false ? null : Date.now(), email);
     const me = await b.req("GET", "/api/account");
     return { b, email, password, accountId: me.json.accountId as string, userId: userIdOf(email) };
   }

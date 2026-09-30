@@ -9,17 +9,19 @@ export async function sha256Hex(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-export async function mintResetToken() {
+// The prefix names what a token is for; a reset token is never a verify token.
+export var VERIFY_TOKEN_PREFIX = "pmev_";
+export async function mintResetToken(prefix = RESET_TOKEN_PREFIX) {
   const selector = b64url(crypto.getRandomValues(new Uint8Array(16)));
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  const token = `${RESET_TOKEN_PREFIX}${selector}.${verifier}`;
+  const token = `${prefix}${selector}.${verifier}`;
   return { token, selector, hash: await sha256Hex(token) };
 }
 var SAFE_SEGMENT = /^[A-Za-z0-9_-]+$/;
-export function parseResetToken(raw2) {
+export function parseResetToken(raw2, prefix = RESET_TOKEN_PREFIX) {
   if (typeof raw2 !== "string") return null;
-  if (!raw2.startsWith(RESET_TOKEN_PREFIX)) return null;
-  const parts = raw2.slice(RESET_TOKEN_PREFIX.length).split(".");
+  if (!raw2.startsWith(prefix)) return null;
+  const parts = raw2.slice(prefix.length).split(".");
   if (parts.length !== 2) return null;
   const [selector, verifier] = parts;
   if (!SAFE_SEGMENT.test(selector) || !SAFE_SEGMENT.test(verifier)) return null;

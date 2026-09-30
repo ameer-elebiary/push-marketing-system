@@ -4377,6 +4377,44 @@ export var UnsubscribePage = ({ ok, kind, confirm }: { ok: any; kind?: any; conf
   </div>
 </Layout>;
 
+// The page behind a confirm-your-email link. GET shows "confirm" (a button that
+// POSTs); a dead link says why and, for someone logged in, offers a new one.
+export var VerifyPage = ({ state, loggedIn }: { state: "confirm" | "invalid" | "already"; loggedIn?: boolean }) => <Layout title={`${state === "confirm" ? "Confirm your email" : state === "already" ? "Email confirmed" : "Link not valid"} \u2014 ${PRODUCT_NAME}`}>
+  <div class="pm-wrap" style="max-width:520px;margin:80px auto;text-align:center">
+    <div class="card">
+      {state === "confirm" ? <>
+        <h1 style="margin-top:0">Confirm your email</h1>
+        <p style="color:var(--ink-3)">One click and your address is confirmed.</p>
+        <form method="post" style="margin:0">
+          <button type="submit" class="btn btn-accent">Confirm my email</button>
+        </form>
+      </> : state === "already" ? <>
+        <h1 style="margin-top:0">Your email is confirmed</h1>
+        <p style="margin-bottom:0"><a class="btn btn-accent" href="/app">Open {PRODUCT_NAME}</a></p>
+      </> : <>
+        <h1 style="margin-top:0">That link isn't valid</h1>
+        <p style="color:var(--ink-3)">It may have expired (links last 24 hours), been used already, or been cut short by your mail client.</p>
+        {loggedIn ? <>
+          <p style="margin-bottom:0"><button type="button" class="btn btn-accent" onclick="vfResend(this)">Send a new link</button></p>
+          <p id="vfMsg" class="pm-note" aria-live="polite" style="margin-bottom:0" />
+        </> : <p style="margin-bottom:0"><a class="btn btn-accent" href="/login">Log in to get a new link</a></p>}
+      </>}
+    </div>
+  </div>
+  {loggedIn ? <script dangerouslySetInnerHTML={{ __html: `
+      async function vfResend(b){
+        b.disabled=true; var m=document.getElementById('vfMsg');
+        try{
+          var r=await fetch('/auth/verify/resend',{method:'POST'});
+          var j=await r.json().catch(function(){ return {}; });
+          if(r.ok){ m.textContent=j.verified?'Your email is already confirmed.':'Sent. Check your inbox for the new link.'; return; }
+          m.textContent=r.status===429?'Too many tries. Try again in an hour.':'Could not send a new link.';
+        }catch(e){ m.textContent='Could not send a new link.'; }
+        b.disabled=false;
+      }
+    ` }} /> : null}
+</Layout>;
+
 export var Login = () => <Layout title={`Log in \u2014 ${PRODUCT_NAME}`}>
   <div class="pm-panel" style="max-width:420px;margin:clamp(40px,9vh,96px) auto">
     <span class="pm-eyebrow">Welcome back</span>

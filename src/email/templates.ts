@@ -24,6 +24,24 @@ export function welcomeEmail(opts) {
   const text = `Welcome to ${PRODUCT_NAME}. Open your studio: ${opts.appUrl}`;
   return { subject, html, text };
 }
+// Sent at signup, before ownership is proved: it must carry NO text the signer
+// chose (no account name), or anyone could mail anyone a branded message.
+export function confirmEmail(opts: { verifyUrl: string; expiresHours: number }) {
+  const subject = `Confirm your email for ${PRODUCT_NAME}`;
+  const html = wrap(`
+    ${emailTitle("Confirm your email")}
+    <p>Someone signed up for ${PRODUCT_NAME} with this email address. If that was you, confirm it:</p>
+    ${emailButton(opts.verifyUrl, "Confirm my email")}
+    <p style="color:#636B7A">This link works once and expires in ${opts.expiresHours} hours.</p>
+    <p style="color:#636B7A">If you didn't sign up, ignore this email.</p>
+  `);
+  const text = `Confirm your email for ${PRODUCT_NAME}: ${opts.verifyUrl}
+
+This link works once and expires in ${opts.expiresHours} hours.
+
+If you didn't sign up, ignore this email.`;
+  return { subject, html, text };
+}
 export function passwordResetEmail(opts) {
   const mins = Math.max(1, Math.round(Number(opts.expiresMinutes) || 0));
   const subject = `Reset your ${PRODUCT_NAME} password`;

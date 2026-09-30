@@ -44,7 +44,9 @@ import { runDueGenerations } from "./recurring/run";
 import { runMediaSweep } from "./retention/media-sweep";
 import { accountRoutes, whitelabelRoutes } from "./routes/account";
 import { auditRoutes } from "./routes/audit";
-import { authRoutes } from "./routes/auth";
+import { authRoutes, confirmEmailToken, liveVerification } from "./routes/auth";
+import { getCookie } from "hono/cookie";
+import { getSession } from "./db/sessions";
 import { billingRoutes } from "./routes/billing";
 import { campaignRoutes } from "./routes/campaigns";
 import { connectionRoutes } from "./routes/connections";
@@ -60,7 +62,7 @@ import { teamRoutes } from "./routes/team";
 import { PublicDashboardPage } from "./ui/dashboard-public";
 import { HqPage } from "./ui/hq";
 import { Dpa, LegalIndex, Privacy, Terms } from "./ui/legal";
-import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing, Login, NotFound, Notifications, Pricing, Queue, Research, Reset, Settings, Team, UnsubscribePage } from "./ui/pages";
+import { AppShell, Audit, Calendar, Campaigns, Dashboard, Forgot, Join, Landing, Login, NotFound, Notifications, Pricing, Queue, Research, Reset, Settings, Team, UnsubscribePage, VerifyPage } from "./ui/pages";
 import { salesHookRoutes } from "./routes/sales-hook";
 import { withLinkCode } from "./measure/sales";
 import { setNotifyPrefs } from "./db/notifications";
@@ -285,6 +287,24 @@ app.post("/unsubscribe/:token", async (c) => {
   const key = claim.kind === "weekly" ? "weekly_digest" : claim.kind === "reminders" ? "post_reminders" : "approval_digest";
   await setNotifyPrefs(c.env.DB, claim.accountId, claim.userId, { [key]: false });
   return c.html(<UnsubscribePage ok={true} kind={claim.kind} />);
+});
+// Confirm an email address. Same rule as /unsubscribe: mail scanners open every
+// link, so GET only checks the token and asks; the POST from the button acts.
+var verifyLimit = rateLimit({ limit: 60, windowSec: 900, keyFn: (c) => `verify:${clientIp(c)}` });
+async function verifyFallback(c) {
+  const sid = getCookie(c, "sid");
+  const session = sid ? await getSession(c.env.DB, sid) : null;
+  const user = session ? await c.env.DB.prepare("SELECT email_verified_at FROM users WHERE id = ?").bind(session.user_id).first() : null;
+  if (user?.email_verified_at) return c.html(<VerifyPage state="already" />);
+  return c.html(<VerifyPage state="invalid" loggedIn={!!session} />, 400);
+}
+app.get("/verify", verifyLimit, async (c) => {
+  if (await liveVerification(c.env.DB, c.req.query("token"))) return c.html(<VerifyPage state="confirm" />);
+  return verifyFallback(c);
+});
+app.post("/verify", verifyLimit, async (c) => {
+  if (await confirmEmailToken(c.env, c.req.query("token"), new URL(c.req.url).origin)) return c.redirect("/app?verified=1", 303);
+  return verifyFallback(c);
 });
 app.get("/login", (c) => c.html(<Login />));
 app.get("/forgot", (c) => c.html(<Forgot />));
