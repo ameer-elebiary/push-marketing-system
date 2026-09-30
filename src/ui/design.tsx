@@ -966,7 +966,7 @@ try{ ['pointerdown','keydown','submit'].forEach(function(t){ document.addEventLi
   window.fetch=function(input,init){
     var url=typeof input==='string'?input:(input&&input.url)||'';
     var path=url; try{ var u=new URL(url,location.href); path=u.origin===location.origin?u.pathname:''; }catch(e){ path=''; }
-    var plainGet=typeof input==='string'&&(!init||((!init.method||String(init.method).toUpperCase()==='GET')&&!init.body&&!init.signal));
+    var plainGet=typeof input==='string'&&(!init||((!init.method||String(init.method).toUpperCase()==='GET')&&!init.body&&!init.signal&&!init.headers));
     if(!plainGet) pmEndLoad();
     else if(pmLoadReads&&path.indexOf('/api/')===0){
       var shared=pmLoadReads[url]||(pmLoadReads[url]=send(input,init));
