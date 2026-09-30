@@ -74,7 +74,7 @@ var LANDING_LD = {
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   description: "Writes your posts, gets them approved and published, and shows what each one earned.",
-  offers: Object.values(PLANS).map((p: any) => ({ "@type": "Offer", name: p.name, price: String(parseInt(String(p.priceLabel).replace(/[^0-9]/g, ""), 10) || 0), priceCurrency: "USD" })),
+  offers: Object.values(PLANS).map((p: any) => ({ "@type": "Offer", name: p.name, price: String(p.monthlyCents / 100), priceCurrency: "USD" })),
   publisher: { "@type": "Organization", name: "PUSH Holding" }
 };
 export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE}`} description={`${PRODUCT_NAME} writes your posts, gets them approved and published, and shows what each one earned — revenue, not reach.`} wide chrome={<MarketingNav />} canonical="/" jsonLd={LANDING_LD}>
@@ -409,7 +409,7 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
         .lp-price-hero{text-align:center}
         .lp-price-hero h1{max-width:19ch;margin:0 auto}
         .lp-price-hero p{margin:16px auto 0}
-        .lp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:46px;align-items:stretch}
+        .lp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:46px;align-items:stretch}
         /* The plan card. The popular one earns its emphasis from ELEVATION and a
            tinted ground, not a coloured outline \u2014 depth is the material's job. */
         .lp-plan{background:var(--glass-1);
@@ -426,13 +426,15 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
         .lp-plan .pname{font-size:14px;font-weight:650;color:var(--ink-3);margin:0}
         .lp-plan .pprice{font-size:clamp(30px,3.4vw,38px);font-weight:700;letter-spacing:-.035em;
             margin:12px 0 22px;line-height:1;font-variant-numeric:tabular-nums}
+        .lp-plan .pnote{margin:0 0 4px;font-size:13px;color:var(--ink-3)}
         .lp-plan ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px;flex:1;align-content:start}
         .lp-plan li{display:flex;gap:10px;align-items:flex-start;color:var(--ink-2);font-size:14.5px}
         .lp-plan li svg{flex:none;width:17px;height:17px;color:var(--accent-ink);margin-top:3px}
         .lp-plan .cta{margin-top:auto;width:100%}
         .lp-trust{text-align:center}
         .lp-trust p{margin:0 auto 10px;color:var(--ink-2);max-width:56ch}
-        @media (max-width:860px){ .lp-grid{grid-template-columns:1fr} }
+        @media (max-width:1100px){ .lp-grid{grid-template-columns:repeat(2,1fr)} }
+        @media (max-width:640px){ .lp-grid{grid-template-columns:1fr} }
       ` }} />
     <section class="mk-band tint lp-price-hero">
       <div class="pm-wrap">
@@ -481,21 +483,27 @@ export var Pricing = () => <Layout title={`Pricing \u2014 ${PRODUCT_NAME}`} desc
           var gens = esc(L.generationsPerMonth === -1 ? 'Unlimited' : Number(L.generationsPerMonth).toLocaleString('en-US')) + ' AI-drafted posts a month';
           var pop = POP[p.key];
           var isFree = p.key === 'free';
-          var ctaLabel = isFree ? 'Start free' : 'Start free, upgrade in-app';
+          // With billing off, paid plans cannot be bought yet: do not promise an upgrade.
+          var ctaLabel = (isFree || !BILLING) ? 'Start free' : 'Start free, upgrade in-app';
           var ctaClass = pop ? 'btn-accent' : '';
           return '<div class="lp-plan' + (pop ? ' pop' : '') + '">' +
             (pop ? '<span class="pop-tag">Recommended</span>' : '') +
             '<p class="pname">' + esc(p.name) + '</p>' +
             '<div class="pprice">' + esc(p.priceLabel) + '</div>' +
+            (p.annualLabel ? '<p class="pnote">' + esc('or ' + p.annualLabel) + '</p>' : '') +
+            (p.localLabel ? '<p class="pnote">' + esc(p.localLabel) + ', plus VAT where it applies</p>' : '') +
             // Click tracking is refused on free (settings route, 402), so it is listed only where it works.
             '<ul>' + feature(brands) + feature(gens) + feature(members) + feature(conns) + (isFree ? '' : feature('Click tracking on your links')) + '</ul>' +
             '<a class="btn btn-lg cta ' + ctaClass + '" href="/#start">' + ctaLabel + '</a>' +
           '</div>';
         }
         var grid = document.getElementById('planGrid');
+        var BILLING = true;
         fetch('/api/plans').then(function(r){ return r.json(); }).then(function(d){
           var plans = (d && d.plans) || [];
-          grid.innerHTML = plans.map(card).join('');
+          BILLING = !!(d && d.billing);
+          grid.innerHTML = plans.map(card).join('') +
+            (BILLING ? '' : '<p class="pm-empty" style="grid-column:1/-1">Paid plans are not on sale yet. Everyone starts on Free today.</p>');
         }).catch(function(){
           grid.innerHTML = '<p class="pm-empty" style="grid-column:1/-1">Couldn\\'t load plans. <a href="/#start">Start free</a> and pick a plan in-app.</p>';
         });
@@ -3594,8 +3602,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </div>
       <div id="upgradeWrap" style="display:none;margin-top:4px">
         <hr class="pm-rule" />
-        <h3 style="margin:0 0 4px">Upgrade</h3>
-        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">{"Move to a higher tier \u2014 you'll go to secure checkout."}</p>
+        <h3 style="margin:0 0 4px">Change plan</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">{"Prices exclude VAT. New subscriptions go to secure checkout; an existing one switches in place."}</p>
         <div id="planCards" style="display:grid;gap:10px"><Skeleton rows={2} /></div>
       </div>
     </div>
@@ -3988,16 +3996,26 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       // hostile plan name; every dynamic value is esc()'d and the plan key rides a
       // data-* attribute read by the delegated listener below \u2014 never an inline onclick,
       // where an escaped quote decodes back to a real one (the escaper trap up top).
-      function planCardHtml(p,currentKey){
+      function planCardHtml(p,currentKey,opts){
+        opts=opts||{};
         var current=p.key===currentKey;
         var lim=p.limits||{};
-        var meta=fmtLimit(lim.brands)+' brands \xB7 '+fmtLimit(lim.generationsPerMonth)+' generations/mo \xB7 '+fmtLimit(lim.members)+' members \xB7 '+fmtLimit(lim.connections)+' channels';
-        var btn=current
-          ? '<span class="pill pill-ok">Current plan</span>'
-          : (p.key==='free' ? '' : '<button type="button" class="btn btn-accent planUp" data-plan="'+esc(p.key)+'">Upgrade to '+esc(p.name)+'</button>');
+        var meta=fmtLimit(lim.brands)+' brands \xB7 '+fmtLimit(lim.generationsPerMonth)+' AI drafts/mo \xB7 '+fmtLimit(lim.members)+' members \xB7 '+fmtLimit(lim.connections)+' channels';
+        var price=p.priceLabel+(p.annualLabel?' \xB7 or '+p.annualLabel:'');
+        // One button per interval the owner has priced. Subscribers switch their
+        // existing subscription; everyone else goes to checkout. Plan and interval
+        // ride data-* attributes; the server looks up the price itself.
+        var avail=(opts.prices||{})[p.key]||{};
+        var verb=opts.subscribed?'Switch to ':'Upgrade to ';
+        var btns='';
+        if(!current&&p.key!=='free'){
+          if(avail.monthly) btns+='<button type="button" class="btn btn-accent planUp" data-plan="'+esc(p.key)+'" data-interval="monthly">'+esc(verb+p.name)+' monthly</button>';
+          if(avail.annual) btns+='<button type="button" class="btn planUp" data-plan="'+esc(p.key)+'" data-interval="annual">'+esc(verb+p.name)+' yearly</button>';
+        }
+        var btn=current?'<span class="pill pill-ok">Current plan</span>':btns;
         return '<div class="pm-inset'+(current?' current':'')+'" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap'
           +(current?';box-shadow:var(--spec),inset 0 0 0 1px var(--accent)':'')+'">'
-          +'<div style="flex:1;min-width:200px"><strong>'+esc(p.name)+'</strong> <span class="muted">'+esc(p.priceLabel)+'</span>'
+          +'<div style="flex:1;min-width:200px"><strong>'+esc(p.name)+'</strong> <span class="muted">'+esc(price)+'</span>'
           +'<div class="pm-meta" style="margin-top:3px">'+esc(meta)+'</div></div>'
           +btn+'</div>';
       }
@@ -4040,7 +4058,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         }
         note.style.display='none';
         upWrap.style.display=isAdmin?'':'none';
-        if(isAdmin) document.getElementById('planCards').innerHTML=(d.plans||[]).map(function(p){ return planCardHtml(p,d.plan); }).join('');
+        if(isAdmin) document.getElementById('planCards').innerHTML=(d.plans||[]).map(function(p){ return planCardHtml(p,d.plan,{prices:d.prices,subscribed:d.subscribed}); }).join('');
         // Manage needs an existing subscription \u2014 otherwise the portal 400s with subscribe:true.
         manage.style.display=(isAdmin&&d.hasSubscription)?'':'none';
       }
@@ -4066,13 +4084,24 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       // weaker escaper before.
       document.getElementById('planCards').addEventListener('click',function(ev){
         var b=ev.target&&ev.target.closest?ev.target.closest('.planUp'):null;
-        if(b) startCheckout(b.dataset.plan);
+        if(!b) return;
+        if(__billing&&__billing.subscribed) changePlan(b.dataset.plan,b.dataset.interval);
+        else startCheckout(b.dataset.plan,b.dataset.interval);
       });
-      async function startCheckout(plan){
-        const r=await fetch('/api/billing/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plan:plan})});
+      async function startCheckout(plan,interval){
+        const r=await fetch('/api/billing/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plan:plan,interval:interval})});
         if(r.ok){ const j=await r.json(); if(j.url){ location.href=j.url; return; } }
         if(r.status===503){ alert("Billing isn't turned on yet."); return; }
         alert((await r.json().catch(()=>({}))).error||'Could not start checkout');
+      }
+      // An existing subscription moves to the new price; the provider charges the
+      // difference now and its webhook updates the plan shown here.
+      async function changePlan(plan,interval){
+        if(!confirm('Switch your subscription to '+plan+' ('+(interval==='annual'?'yearly':'monthly')+')? The price difference is charged now.')) return;
+        const r=await fetch('/api/billing/change',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plan:plan,interval:interval})});
+        if(r.ok){ alert('Done. Your new plan shows here in a few seconds.'); setTimeout(loadBilling,4000); return; }
+        if(r.status===503){ alert("Billing isn't turned on yet."); return; }
+        alert((await r.json().catch(()=>({}))).error||'Could not change your plan');
       }
       // Manage subscription -> Stripe's own portal. A 400 { subscribe:true } means the
       // account never checked out, so there is nothing to manage yet \u2014 point them at

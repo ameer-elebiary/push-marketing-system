@@ -24,7 +24,8 @@ export var securityHeaders = async (c, next) => {
   h.set("X-Content-Type-Options", "nosniff");
   h.set("X-Frame-Options", "DENY");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  h.set("Permissions-Policy", PERMISSIONS_POLICY);
+  // Same rule: the Paddle pay page sets its own to let the checkout use payment APIs.
+  if (!h.has("Permissions-Policy")) h.set("Permissions-Policy", PERMISSIONS_POLICY);
 };
 /**
  * RFC 9116 security.txt, or null when there is no contact to publish.

@@ -6,6 +6,7 @@ import { requireAuth, requirePage } from "./auth/middleware";
 import { PageAccount, PageCurrency } from "./ui/layout";
 import { accountCurrency } from "./measure/currency";
 import { PLANS } from "./billing/plans";
+import { billingProvider } from "./billing/state";
 import { FAVICON_32_PNG, FAVICON_SVG, ICON_180_PNG, OG_PNG, PUSH_HOLDING_LOGO_PNG, PUSH_HOLDING_LOGO_WHITE_PNG } from "./brand/assets";
 import { ALEXANDRIA_ARABIC_WOFF2, ONEST_WOFF2 } from "./brand/fonts";
 import { buildPublicDashboard } from "./dashboard/public";
@@ -47,7 +48,7 @@ import { auditRoutes } from "./routes/audit";
 import { authRoutes, confirmEmailToken, liveVerification } from "./routes/auth";
 import { getCookie } from "hono/cookie";
 import { getSession } from "./db/sessions";
-import { billingRoutes } from "./routes/billing";
+import { billingRoutes, paddlePayPage } from "./routes/billing";
 import { campaignRoutes } from "./routes/campaigns";
 import { connectionRoutes } from "./routes/connections";
 import { jevRoutes } from "./routes/jev";
@@ -150,7 +151,9 @@ app.get("/wl-logo/:accountId", async (c) => {
   if (!obj) return c.json({ error: "not found" }, 404);
   return new Response(obj.body, { headers: mediaHeaders(obj.httpMetadata?.contentType ?? "image/png") });
 });
-app.get("/api/plans", (c) => c.json({ plans: Object.values(PLANS) }));
+// `billing` false means paid plans cannot be bought yet; the pricing page says so.
+app.get("/api/plans", (c) => c.json({ plans: Object.values(PLANS), billing: !!billingProvider(c.env) }));
+app.get("/billing/pay", paddlePayPage);
 // Public: the composer needs these to show a live counter, and they are the
 // platforms' own published limits, not anything about this account.
 app.get("/api/platform-limits", (c) => c.json({ limits: limitsForClient() }));

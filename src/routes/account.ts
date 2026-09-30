@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { requireAuth } from "../auth/middleware";
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from "../auth/password";
 import { requireRole } from "../auth/roles";
-import { deleteAccountCascade, dropOrphanSamples, findUserById, listUserAccounts, updatePassword } from "../db/accounts";
+import { deleteAccountCascade, dropOrphanSamples, findUserById, getAccountBilling, listUserAccounts, updatePassword } from "../db/accounts";
 import { recordAudit } from "../db/audit";
 import { auditAsUser, resolveActor } from "../db/audit-actor";
 import { deleteMediaKeys, sweepAccountMedia } from "../db/media";
@@ -197,6 +197,13 @@ accountRoutes.delete("/", requireRole("owner"), async (c) => {
   // tab was stale or a switch happened in between.
   const body = await c.req.json().catch(() => ({}));
   if (body?.accountId !== accountId) return c.json({ error: "confirm which account to delete: accountId must match the account you are in" }, 400);
+  // Deleting the account would not stop the card being charged: the provider
+  // keeps billing a subscription nobody can see or cancel any more.
+  const billing = await getAccountBilling(c.env.DB, accountId);
+  if ((billing.stripe_subscription_id || billing.paddle_subscription_id) && billing.plan !== "free" &&
+      (billing.plan_status === "active" || billing.plan_status === "past_due")) {
+    return c.json({ error: "cancel your subscription first (Settings → Plan & billing → Manage subscription), then delete the account", cancelFirst: true }, 409);
+  }
   const actor = await resolveActor(c.env.DB, userId, accountId);
   const logoKey = await getWhiteLabelLogoKey(c.env.DB, accountId);
   const sweep = await sweepAccountMedia(c.env.MEDIA, accountId);

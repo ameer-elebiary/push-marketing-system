@@ -9,6 +9,7 @@ import { connectionRoutes } from "../../src/routes/connections";
 import { metricsRoutes } from "../../src/routes/metrics";
 import { brandRoutes } from "../../src/routes/onboarding";
 import { clientReviewApi, clientReviewPublic } from "../../src/routes/client-review";
+import { billingRoutes } from "../../src/routes/billing";
 import { requireAuth } from "../../src/auth/middleware";
 import { testD1, type TestD1 } from "./d1";
 
@@ -42,6 +43,7 @@ export function testWorld() {
   app.route("/api/brand", brandRoutes);
   app.route("/api/client-review", clientReviewApi);
   app.route("/c", clientReviewPublic);
+  app.route("/api/billing", billingRoutes);
   // A stand-in for any account-scoped write, to see which tenant it lands in.
   app.post("/api/probe", requireAuth, (c: any) => c.json({ accountId: c.get("accountId"), role: c.get("role") }));
 

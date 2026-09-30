@@ -46,10 +46,35 @@ export interface Env {
   /** A LinkedIn app with "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn". */
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
+  /** "stripe" | "paddle". Unset (or that provider's keys missing) = billing off. docs/billing-setup.md */
+  BILLING_PROVIDER?: string;
   STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** "1" turns on Stripe Tax in checkout. Needs Stripe Tax set up first, or checkout fails. */
+  STRIPE_AUTOMATIC_TAX?: string;
+  // Price ids per plan and interval: <PROVIDER>_PRICE_<PLAN>_<MONTHLY|ANNUAL>, read by
+  // priceIdFor() in src/billing/plans.ts.
+  STRIPE_PRICE_STARTER_MONTHLY?: string;
+  STRIPE_PRICE_STARTER_ANNUAL?: string;
+  STRIPE_PRICE_PRO_MONTHLY?: string;
+  STRIPE_PRICE_PRO_ANNUAL?: string;
+  STRIPE_PRICE_AGENCY_MONTHLY?: string;
+  STRIPE_PRICE_AGENCY_ANNUAL?: string;
+  /** Legacy two-plan price ids, still mapped (old Starter -> starter, old $99 Pro -> agency). */
   STRIPE_PRICE_STARTER?: string;
   STRIPE_PRICE_PRO?: string;
-  STRIPE_WEBHOOK_SECRET?: string;
+  PADDLE_API_KEY?: string;
+  /** Client-side token for Paddle.js on /billing/pay (public, starts test_ or live_). */
+  PADDLE_CLIENT_TOKEN?: string;
+  PADDLE_WEBHOOK_SECRET?: string;
+  /** "sandbox" talks to sandbox-api.paddle.com; anything else is live. */
+  PADDLE_ENV?: string;
+  PADDLE_PRICE_STARTER_MONTHLY?: string;
+  PADDLE_PRICE_STARTER_ANNUAL?: string;
+  PADDLE_PRICE_PRO_MONTHLY?: string;
+  PADDLE_PRICE_PRO_ANNUAL?: string;
+  PADDLE_PRICE_AGENCY_MONTHLY?: string;
+  PADDLE_PRICE_AGENCY_ANNUAL?: string;
   SEARCH_API_KEY?: string;
   HF_API_KEY?: string;
   HF_API_SECRET?: string;
@@ -75,7 +100,7 @@ export type AppEnv = { Bindings: Env; Variables: Vars };
 
 /** Ordered least- to most-privileged; `rank()` in src/auth/roles.ts indexes this. */
 export type Role = "viewer" | "editor" | "approver" | "admin" | "owner";
-export type PlanKey = "free" | "starter" | "pro";
+export type PlanKey = "free" | "starter" | "pro" | "agency";
 export type Platform =
   | "instagram" | "linkedin" | "tiktok" | "facebook" | "x" | "threads" | "telegram" | "whatsapp";
 export type PostStatus =
@@ -110,6 +135,9 @@ export interface Account {
   plan_status: string;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
+  paddle_customer_id?: string | null;
+  paddle_subscription_id?: string | null;
+  billing_synced_at?: number | null;
 }
 
 /** An identity: one email, one password (migration 0010). No tenant, no role. */

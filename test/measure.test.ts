@@ -123,7 +123,7 @@ describe("plan limits", () => {
 
   it("treats -1 as unlimited", () => {
     expect(withinLimit(9_999_999, -1)).toBe(true);
-    expect(PLANS.pro.limits.brands).toBe(-1);
+    expect(PLANS.agency.limits.members).toBe(-1);
   });
 
   it("blocks at the limit, not one past it", () => {
@@ -132,11 +132,13 @@ describe("plan limits", () => {
     expect(withinLimit(2, 1)).toBe(false);
   });
 
-  it("gives free the tightest limits of the three plans", () => {
-    expect(PLANS.free.limits.generationsPerMonth)
-      .toBeLessThan(PLANS.starter.limits.generationsPerMonth);
-    expect(PLANS.starter.limits.generationsPerMonth)
-      .toBeLessThan(PLANS.pro.limits.generationsPerMonth);
+  it("orders the four plans: each tier lifts drafts and brands", () => {
+    const tiers = [PLANS.free, PLANS.starter, PLANS.pro, PLANS.agency];
+    for (let i = 1; i < tiers.length; i++) {
+      expect(tiers[i - 1].limits.generationsPerMonth).toBeLessThan(tiers[i].limits.generationsPerMonth);
+      expect(tiers[i - 1].limits.brands).toBeLessThan(tiers[i].limits.brands);
+      expect(tiers[i - 1].monthlyCents).toBeLessThan(tiers[i].monthlyCents);
+    }
   });
 });
 

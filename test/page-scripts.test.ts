@@ -75,6 +75,6 @@ describe("structured data", () => {
     expect(m).toBeTruthy();
     const d = JSON.parse(m![1]);
     expect(d["@type"]).toBe("SoftwareApplication");
-    expect(d.offers.map((o: any) => o.price)).toEqual(["0", "29", "99"]);
+    expect(d.offers.map((o: any) => o.price)).toEqual(["0", "29", "79", "179"]);
   });
 });

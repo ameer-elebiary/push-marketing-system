@@ -11,7 +11,7 @@ export async function marketingStats(env: Env) {
   const generations_total = await one("SELECT COALESCE(SUM(generations),0) n FROM usage");
   const planRows = (await env.DB.prepare("SELECT plan, COUNT(*) n FROM accounts GROUP BY plan")
     .all<{ plan: PlanKey; n: number }>()).results;
-  const plans = { free: 0, starter: 0, pro: 0 };
+  const plans = { free: 0, starter: 0, pro: 0, agency: 0 };
   for (const r of planRows) if (r.plan in plans) plans[r.plan] = r.n;
   const raw2 = (await env.DB.prepare(
     "SELECT impressions,clicks,spend_cents,revenue_cents,likes,comments,shares FROM metrics"

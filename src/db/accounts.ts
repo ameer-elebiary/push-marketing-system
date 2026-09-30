@@ -19,17 +19,34 @@ export async function getAccountName(db, accountId) {
   return r?.name ?? null;
 }
 export async function getAccountBilling(db, accountId) {
-  const r = await db.prepare("SELECT plan, plan_status, stripe_customer_id, stripe_subscription_id FROM accounts WHERE id = ?").bind(accountId).first();
-  return r ?? { plan: "free", plan_status: "active", stripe_customer_id: null, stripe_subscription_id: null };
+  const r = await db.prepare("SELECT plan, plan_status, stripe_customer_id, stripe_subscription_id, paddle_customer_id, paddle_subscription_id, billing_synced_at FROM accounts WHERE id = ?").bind(accountId).first();
+  return r ?? { plan: "free", plan_status: "active", stripe_customer_id: null, stripe_subscription_id: null, paddle_customer_id: null, paddle_subscription_id: null, billing_synced_at: null };
 }
 export async function setAccountPlan(db, accountId, plan, status) {
   await db.prepare("UPDATE accounts SET plan = ?, plan_status = ? WHERE id = ?").bind(plan, status, accountId).run();
 }
+/**
+ * Set the plan from a provider event that happened at `at` (ms). Refused when a
+ * newer event was already applied, so late or replayed deliveries cannot roll
+ * the plan back. True when the row was written.
+ */
+export async function setAccountPlanAt(db, accountId, plan, status, at) {
+  const r = await db.prepare(
+    "UPDATE accounts SET plan = ?, plan_status = ?, billing_synced_at = ? WHERE id = ? AND (billing_synced_at IS NULL OR billing_synced_at <= ?)"
+  ).bind(plan, status, at, accountId, at).run();
+  return (r?.meta?.changes ?? 0) > 0;
+}
 export async function setStripeIds(db, accountId, customerId, subscriptionId) {
   await db.prepare("UPDATE accounts SET stripe_customer_id = ?, stripe_subscription_id = ? WHERE id = ?").bind(customerId, subscriptionId, accountId).run();
 }
+export async function setPaddleIds(db, accountId, customerId, subscriptionId) {
+  await db.prepare("UPDATE accounts SET paddle_customer_id = ?, paddle_subscription_id = ? WHERE id = ?").bind(customerId, subscriptionId, accountId).run();
+}
 export async function findAccountByCustomer(db, customerId) {
   return await db.prepare("SELECT id FROM accounts WHERE stripe_customer_id = ?").bind(customerId).first();
+}
+export async function findAccountByPaddleSubscription(db, subscriptionId) {
+  return await db.prepare("SELECT id FROM accounts WHERE paddle_subscription_id = ?").bind(subscriptionId).first();
 }
 export async function findUserByEmail(db, email) {
   return await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
@@ -155,6 +172,8 @@ var ACCOUNT_SCOPED_TABLES = [
   // A client's answers carry their name and notes; the links go with them.
   "client_feedback",
   "client_review_links",
+  // Checkouts this account started (migration 0026): only a provider reference and a plan.
+  "billing_checkouts",
   "posts",
   "campaigns",
   "recurring_jobs",

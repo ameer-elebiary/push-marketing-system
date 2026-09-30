@@ -81,7 +81,12 @@
   //   GEMINI_API_KEY         image generation; unset falls back to Workers AI
   //   RESEND_API_KEY         transactional email + digests
   //   CREDENTIALS_KEY        AES key wrapping stored channel credentials
-  //   STRIPE_SECRET_KEY, STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO, STRIPE_WEBHOOK_SECRET
+  //   BILLING_PROVIDER       "stripe" or "paddle"; unset = billing off. Steps: docs/billing-setup.md
+  //   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_AUTOMATIC_TAX ("1" once Stripe Tax is set up)
+  //   STRIPE_PRICE_{STARTER,PRO,AGENCY}_{MONTHLY,ANNUAL}
+  //   STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO   legacy two-plan prices, still honoured
+  //   PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, PADDLE_WEBHOOK_SECRET, PADDLE_ENV ("sandbox" or unset)
+  //   PADDLE_PRICE_{STARTER,PRO,AGENCY}_{MONTHLY,ANNUAL}
   //   SEARCH_API_KEY         Tavily, used by the research suite
   //   HF_API_KEY, HF_API_SECRET
   //   OPERATOR_KEY           gates /hq and /api/hq

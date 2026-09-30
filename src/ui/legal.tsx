@@ -260,6 +260,9 @@ export var Terms = () => <LegalDoc title="Terms of Service" eyebrow="Legal" desc
       Payments, where enabled, are processed by our third-party payment processor; we do not store full card details.
     </li>
     <li>
+      {"Where checkout is run by Paddle, our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for those orders and handles customer service inquiries and returns for them."}
+    </li>
+    <li>
       Unless required by law or stated otherwise at purchase, fees are non-refundable and are exclusive of applicable taxes, which you are responsible for.
     </li>
     <li>We may change plans and prices on reasonable notice; changes take effect at your next renewal.</li>
@@ -380,6 +383,10 @@ export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc
         <td>Payment processing for paid plans (used only where billing is enabled).</td>
       </tr>
       <tr>
+        <td><b>Paddle</b></td>
+        <td>Reseller and merchant of record for paid plans (used only where Paddle billing is enabled).</td>
+      </tr>
+      <tr>
         <td><b>Resend</b></td>
         <td>Transactional and digest email delivery (used only where email is enabled).</td>
       </tr>
@@ -395,7 +402,7 @@ export var Privacy = () => <LegalDoc title="Privacy Policy" eyebrow="Legal" desc
     </tbody>
   </table>
   <p>
-    {"Stripe, Resend and the AI provider are engaged only when the corresponding feature is configured \u2014 without them the Service degrades gracefully rather than sharing your data with them. The current list of sub-processors is maintained by "}
+    {"Stripe, Paddle, Resend and the AI provider are engaged only when the corresponding feature is configured \u2014 without them the Service degrades gracefully rather than sharing your data with them. The current list of sub-processors is maintained by "}
     <Ph t="[COMPANY LEGAL NAME]" />
     {"."}
   </p>
@@ -552,7 +559,7 @@ export var Dpa = () => <LegalDoc title="Data Processing Addendum" eyebrow="Legal
     {"You authorise us to engage the sub-processors listed in the"}
     {" "}
     <a href="/privacy">Privacy Policy</a>
-    {" (Cloudflare, and \u2014 where enabled \u2014 Stripe, Resend and the AI model provider). We will impose data-protection obligations on each sub-processor no less protective than this DPA, remain responsible for their performance, and give you notice of any intended change so you can object."}
+    {" (Cloudflare, and \u2014 where enabled \u2014 Stripe or Paddle, Resend and the AI model provider). We will impose data-protection obligations on each sub-processor no less protective than this DPA, remain responsible for their performance, and give you notice of any intended change so you can object."}
   </p>
   <h2>5. Data-subject requests</h2>
   <p>
