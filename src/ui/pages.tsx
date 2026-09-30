@@ -10,7 +10,7 @@ import { PLANS } from "../billing/plans";
 import { CURRENCIES } from "../measure/currency";
 var CURRENCY_NAME: Record<string, string> = { USD: "US dollar (USD)", EUR: "Euro (EUR)", GBP: "British pound (GBP)", EGP: "Egyptian pound (EGP)", SAR: "Saudi riyal (SAR)", AED: "UAE dirham (AED)", QAR: "Qatari riyal (QAR)" };
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
-import { HANDOFF_PLATFORMS, IMPLEMENTED_PLATFORMS } from "../publish/connector";
+import { HANDOFF_PLATFORMS, IMPLEMENTED_PLATFORMS, hasConnector, needsHand } from "../publish/connector";
 
 type MarketingNavProps = { home?: any };
 
@@ -44,10 +44,14 @@ var platformLabel = (p: string) => PLATFORM_LABEL[p] || p;
 // The order people pick from: where small businesses actually post first.
 var CHANNEL_ORDER = ["instagram", "facebook", "whatsapp", "tiktok", "linkedin", "x", "threads", "telegram", "discord", "slack", "bluesky", "mastodon"];
 var byChannelOrder = (list: string[]) => [...list].sort((a, b) => (CHANNEL_ORDER.indexOf(a) + 1 || 99) - (CHANNEL_ORDER.indexOf(b) + 1 || 99));
+// Who posts on a channel before the page has read the account's connections:
+// the same rule the scheduler uses (needsHand), with nothing connected yet.
+// channelMode() in the studio script upgrades it once /api/connections answers.
+var channelNote = (p: string) => needsHand(p, null) ? "you post it" : hasConnector(p) ? "connect it first" : "draft only";
 var PlatformOptions = ({ plain }: { plain?: any }) => <>
   {byChannelOrder(GENERATABLE_PLATFORMS).map((p) => (
-    <option value={p}>
-      {plain || IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : HANDOFF_PLATFORMS.includes(p) ? `${platformLabel(p)} \u2014 you post it` : `${platformLabel(p)} \u2014 draft only`}
+    <option value={p} data-ch={plain ? void 0 : p}>
+      {plain ? platformLabel(p) : `${platformLabel(p)} \u2014 ${channelNote(p)}`}
     </option>
   ))}
 </>;
@@ -384,7 +388,7 @@ export var Landing = () => <Layout title={`${PRODUCT_NAME} — ${PRODUCT_TAGLINE
       async function toJson(f){ event.preventDefault();
         const d=Object.fromEntries(new FormData(f).entries());
         const r=await fetch(f.action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
-        if(r.ok) location.href='/app'; else alert((await r.json()).error||'error'); return false; }
+        if(r.ok) location.href='/app'; else pmToast((await r.json()).error||'error'); return false; }
       function toggleAuth(){ var s=document.getElementById('signupBox'), l=document.getElementById('loginBox');
         var showLogin=(l.style.display==='none'); l.style.display=showLogin?'block':'none'; s.style.display=showLogin?'none':'block';
         var f=(showLogin?l:s).querySelector('input'); if(f) f.focus(); }
@@ -854,11 +858,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           <textarea id="rpSource" placeholder="e.g. Weekend sale on all coffee beans" />
           <label style="display:block;margin-top:10px">Repurpose to</label>
           <div id="rpPlatforms" class="pm-row" style="gap:14px;margin:8px 0 14px">
-            {/* Channels that can publish are pre-checked; the rest say they are draft only. */}
+            {/* Checked: the connected channels, or Instagram and Facebook when none are
+                (where a new business mostly posts). loadChannels() sets it from the
+                account's connections; this is the nothing-connected start. */}
             {byChannelOrder(GENERATABLE_PLATFORMS).map((p) => (
               <label class="pm-row" style="gap:6px">
-                <input type="checkbox" value={p} checked={IMPLEMENTED_PLATFORMS.includes(p)} />
-                {IMPLEMENTED_PLATFORMS.includes(p) ? platformLabel(p) : HANDOFF_PLATFORMS.includes(p) ? `${platformLabel(p)} (you post it)` : `${platformLabel(p)} (draft only)`}
+                <input type="checkbox" value={p} checked={p === "instagram" || p === "facebook"} />
+                <span data-ch={p}>{`${platformLabel(p)} (${channelNote(p)})`}</span>
               </label>
             ))}
           </div>
@@ -953,7 +959,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         <div>
           <label>Platform</label>
           <select id="fltPlatform" onchange="render()" style="width:auto;margin:0">
-            <option value="all">all platforms</option>
+            <option value="all">All platforms</option>
             <PlatformOptions plain />
           </select>
         </div>
@@ -1026,18 +1032,18 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function setLanguage(el){
         if(!activeBrandId) return;
         const r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({language:el.value})});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save the language'); }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not save the language'); }
       }
       async function switchBrand(el){
         const brandId=el.value; if(!brandId) return;
         const r=await fetch('/api/brand/active',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({brandId})});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not switch brand'); el.value=activeBrandId||''; return; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not switch brand'); el.value=activeBrandId||''; return; }
         location.reload();
       }
       async function newBrand(){
         const name=window.prompt('New brand name'); if(!name) return;
         const r=await fetch('/api/brand',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name})});
-        if(!r.ok){alert((await r.json().catch(function(){return {};})).error||'Could not add the brand');return;}
+        if(!r.ok){pmToast((await r.json().catch(function(){return {};})).error||'Could not add the brand');return;}
         location.reload();
       }
       async function loadFacts(){
@@ -1066,21 +1072,21 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function saveFact(id){
         const content=document.getElementById('fc_'+id).value;
         const r=await fetch('/api/brand/facts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({content})});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not save'); return; }
         await loadFacts();
       }
       async function deleteFact(id){
         const r=await fetch('/api/brand/facts/'+id,{method:'DELETE'});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not delete'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not delete'); return; }
         await loadFacts();
       }
       async function addFact(){
-        if(!activeBrandId){alert('Create a brand first');return;}
+        if(!activeBrandId){pmToast('Create a brand first');return;}
         const kind=document.getElementById('factKind').value;
         const content=document.getElementById('factContent').value;
         if(!content) return;
         const r=await fetch('/api/brand/'+activeBrandId+'/facts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,content})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         document.getElementById('factContent').value='';
         await loadFacts();
       }
@@ -1096,8 +1102,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         }
         // The first brand ends first-run: reload into the working studio.
         if(r.ok&&document.body.classList.contains('st-first')){ location.reload(); return false; }
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save the brand'); return false; }
-        alert('Brand saved'); loadBrands(); loadFacts(); return false; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not save the brand'); return false; }
+        pmToast('Brand saved','ok'); loadBrands(); loadFacts(); return false; }
       function openSetup(el){ var d=el&&el.closest&&el.closest('details.st-setup'); if(d) d.open=true; }
       function scrollToTeach(){ var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
       async function importSite(fromHero){
@@ -1105,13 +1111,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var btn=fromHero?document.getElementById('heroImportBtn'):document.getElementById('importBtn');
         var note=fromHero?document.getElementById('heroImportNote'):document.getElementById('importNote');
         const url=urlEl.value.trim();
-        if(!url){alert('Paste your website URL first');return;}
+        if(!url){pmToast('Paste your website URL first');return;}
         const label=btn.textContent;
         btn.disabled=true; btn.textContent='Reading\u2026'; note.textContent='Reading your site \u2014 this can take 10-20s\u2026';
         try{
           const r=await fetch('/api/brand/import',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url})});
           const j=await r.json();
-          if(!r.ok){note.textContent=''; alert(j.error||'Could not read that site'); return;}
+          if(!r.ok){note.textContent=''; pmToast(j.error||'Could not read that site'); return;}
           const p=j.proposal||{};
           if(p.name) document.getElementById('f_name').value=p.name;
           if(p.voice) document.getElementById('f_voice').value=p.voice;
@@ -1119,7 +1125,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           if(p.donts&&p.donts.length){ const dont=document.querySelector('[name="dont"]'); if(dont) dont.value=p.donts.join('; '); }
           note.textContent='Draft from your site \u2014 review & edit, then Save brand.';
           if(fromHero){ scrollToTeach(); document.getElementById('importNote').textContent='Draft from your site \u2014 review & edit, then Save brand.'; }
-        }catch(e){ note.textContent=''; alert('Could not read that site'); }
+        }catch(e){ note.textContent=''; pmToast('Could not read that site'); }
         finally{ btn.disabled=false; btn.textContent=label; }
       }
       // Each activation step deep-links to where it actually gets done. The map is a
@@ -1211,7 +1217,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         try{
           const d=Object.fromEntries(new FormData(f).entries()); d.count=Number(d.count);
           const r=await fetch('/api/studio/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
-          if(!r.ok){alert((await r.json()).error);return false;} await load();
+          if(!r.ok){pmToast((await r.json()).error);return false;} await load();
           // New drafts land in the list below, not here: take the reader to them.
           var pl=document.getElementById('posts'); if(pl) pl.scrollIntoView({block:'start'});
           if(typeof loadStudioWeek==='function') loadStudioWeek();
@@ -1248,7 +1254,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var s=ev.target; if(!s||!s.dataset||!s.dataset.assign) return;
         var id=s.dataset.assign;
         var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/assignee',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({userId:s.value||null})});
-        if(!r.ok){ var j=await r.json().catch(function(){return {};}); alert(j.error||'Could not change who posts it'); await load(); return; }
+        if(!r.ok){ var j=await r.json().catch(function(){return {};}); pmToast(j.error||'Could not change who posts it'); await load(); return; }
         var p=__posts.find(function(x){ return x.id===id; }); if(p) p.assignee_id=s.value||null;
         render();
       });
@@ -1435,8 +1441,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           try{
             const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/retry-publish',{method:'POST'});
             const j=await r.json().catch(function(){return {};});
-            if(!r.ok) alert(j.error||('could not retry this post ('+r.status+')'));
-          }catch(e){ alert('could not reach the server to retry this post'); }
+            if(!r.ok) pmToast(j.error||('could not retry this post ('+r.status+')'));
+          }catch(e){ pmToast('could not reach the server to retry this post'); }
           await load();
         } finally { if(btn) btn.disabled=false; }
       }
@@ -1503,7 +1509,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         try{
           const r=await fetch('/api/studio/posts/'+encodeURIComponent(postId)+'/comments',
             {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body:body})});
-          if(!r.ok){alert((await r.json().catch(function(){return {};})).error||'error');return;}
+          if(!r.ok){pmToast((await r.json().catch(function(){return {};})).error||'error');return;}
           input.value='';
           await loadThread(postId);
         } finally { input.disabled=false; }
@@ -1511,7 +1517,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function removeComment(commentId,postId){
         if(!confirm('Delete this comment?')) return;
         const r=await fetch('/api/studio/comments/'+encodeURIComponent(commentId),{method:'DELETE'});
-        if(!r.ok){alert((await r.json().catch(function(){return {};})).error||'error');return;}
+        if(!r.ok){pmToast((await r.json().catch(function(){return {};})).error||'error');return;}
         await loadThread(postId);
       }
       // ONE delegated listener for the whole list, not inline onclick handlers with
@@ -1555,7 +1561,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       });
       async function submitForReview(id){
         const r=await fetch('/api/studio/posts/'+id+'/submit',{method:'POST'});
-        if(!r.ok){alert((await r.json().catch(function(){return {};})).error||'error');return;}
+        if(!r.ok){pmToast((await r.json().catch(function(){return {};})).error||'error');return;}
         await load(); }
       function filtered(){
         var st=document.getElementById('fltStatus').value;
@@ -1766,10 +1772,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       }
       async function bulk(action){
         var ids=selectedIds();
-        if(!ids.length){alert('Select at least one post');return;}
+        if(!ids.length){pmToast('Select at least one post');return;}
         if(action==='delete' && !confirm('Delete '+ids.length+' post(s)? This cannot be undone.')) return;
         var r=await fetch('/api/studio/posts/bulk',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ids,action})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         await load();
       }
       var __DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -1792,21 +1798,21 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       }
       async function spreadSchedule(btn){
         var ids=selectedIds();
-        if(!ids.length){ alert('Select at least one post'); return; }
+        if(!ids.length){ pmToast('Select at least one post'); return; }
         var f=document.getElementById('spFrom').value, t=document.getElementById('spTo').value;
-        if(!f||!t){ alert('Pick a start and an end date'); return; }
+        if(!f||!t){ pmToast('Pick a start and an end date'); return; }
         var from=new Date(f+'T00:00').getTime(), to=new Date(t+'T23:59').getTime();
         btn.disabled=true;
         try{
           const r=await fetch('/api/studio/schedule-batch',{method:'POST',headers:{'content-type':'application/json'},
             body:JSON.stringify({ids:ids,from:from,to:to,tz:new Date().getTimezoneOffset()})});
           const j=await r.json().catch(function(){return {};});
-          if(!r.ok){ alert(j.error||'Could not schedule'); return; }
+          if(!r.ok){ pmToast(j.error||'Could not schedule'); return; }
           var msg='Scheduled '+j.scheduled.length+' post'+(j.scheduled.length===1?'':'s')+'.';
           var warned=j.scheduled.filter(function(s){return s.warnings&&s.warnings.length;});
           if(warned.length) msg+='\\n\\n'+warned.length+' with warnings \u2014 check them in the post list.';
           if(j.skipped.length) msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return '\u2022 '+s.reason;}).join('\\n');
-          alert(msg);
+          pmToast(msg,'ok');
           document.getElementById('spreadBox').style.display='none';
           await load();
         } finally { btn.disabled=false; }
@@ -1814,13 +1820,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function dupPost(id){
         const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/duplicate',{method:'POST'});
         const j=await r.json().catch(function(){return {};});
-        if(!r.ok){ alert(j.error||'Could not duplicate'); return; }
+        if(!r.ok){ pmToast(j.error||'Could not duplicate'); return; }
         await load();
       }
       async function delPost(id){
         if(!confirm('Delete this post? This cannot be undone.')) return;
         var r=await fetch('/api/studio/posts/'+id,{method:'DELETE'});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         await load();
       }
       // Tracked clicks, fetched alongside the posts and joined here. Quiet
@@ -1845,7 +1851,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         const r=await fetch('/api/studio/posts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({body,status})});
         // A refusal (the post went live, a 403 on approve) must be said, and must not
         // reload the list over the words the writer still has in the box.
-        if(!r.ok){ alert((await r.json().catch(function(){ return {}; })).error||'Could not save'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){ return {}; })).error||'Could not save'); return; }
         // An approve/reject writes a decision entry INTO the thread, so the cached
         // copy is now one entry stale. Drop it (and refetch if the reader has the
         // thread open) rather than showing a decision that silently isn't there.
@@ -1877,17 +1883,17 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       }
       async function variations(id,count){
         const r=await fetch('/api/studio/posts/'+id+'/variations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({count})});
-        if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }
+        if(!r.ok){pmToast((await r.json()).error||'error');return;} await load(); }
       async function repurpose(){
         var source=(document.getElementById('rpSource').value||'').trim();
-        if(!source){alert('Paste an idea or post to repurpose first');return;}
+        if(!source){pmToast('Paste an idea or post to repurpose first');return;}
         var platforms=Array.prototype.slice.call(document.querySelectorAll('#rpPlatforms input:checked')).map(function(b){return b.value;});
-        if(!platforms.length){alert('Pick at least one platform');return;}
+        if(!platforms.length){pmToast('Pick at least one platform');return;}
         var btn=document.getElementById('rpBtn'); var label=btn.textContent;
         btn.disabled=true; btn.textContent='Repurposing\u2026 (10-20s)';
         try{
           var r=await fetch('/api/studio/repurpose',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({source,platforms})});
-          if(!r.ok){alert((await r.json()).error||'error');return;}
+          if(!r.ok){pmToast((await r.json()).error||'error');return;}
           document.getElementById('rpSource').value=''; await load();
         } finally { btn.disabled=false; btn.textContent=label; } }
       async function repurposePost(id){
@@ -1897,8 +1903,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!platforms.length) return;
         var r=await fetch('/api/studio/repurpose',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({postId:id,platforms})});
         var j=await r.json().catch(function(){return {};});
-        if(!r.ok){alert(j.error||'error');return;}
-        if(j.partial){ alert(j.error); }
+        if(!r.ok){pmToast(j.error||'error');return;}
+        if(j.partial){ pmToast(j.error); }
         await load(); }
       async function makeVideo(id, btn){
         var b=btn||document.querySelector('[data-act="video"][data-id="'+id+'"]');
@@ -1906,28 +1912,28 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         try{
           const r=await fetch('/api/studio/posts/'+id+'/video',{method:'POST',headers:{'content-type':'application/json'}});
           const j=await r.json().catch(function(){return {};});
-          if(!r.ok){ alert(j.error||'Could not make a video'); return; }
+          if(!r.ok){ pmToast(j.error||'Could not make a video'); return; }
           await load();
         } finally { if(b){ b.disabled=false; } }
       }
       async function makeImage(id){
         const r=await fetch('/api/studio/posts/'+id+'/image',{method:'POST',headers:{'content-type':'application/json'}});
-        if(!r.ok){alert((await r.json()).error||'error');return;} await load(); }
+        if(!r.ok){pmToast((await r.json()).error||'error');return;} await load(); }
       async function importCsv(input){
         var f=input.files&&input.files[0]; if(!f) return;
         var text=await f.text(); input.value='';
         const r=await fetch('/api/studio/import',{method:'POST',headers:{'content-type':'text/csv'},body:text});
         const j=await r.json().catch(function(){return {};});
-        if(!r.ok){ alert(j.error||'Import failed'); return; }
+        if(!r.ok){ pmToast(j.error||'Import failed'); return; }
         var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
         if(j.skipped&&j.skipped.length){ msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\\n')+(j.skipped.length>8?'\\n\u2026':''); }
-        alert(msg); await load(); }
+        pmToast(msg,'ok'); await load(); }
       var __hoId=null, __hoMedia=null, __hoFile=null;
       async function openHandoff(id){
         var dlg=document.getElementById('hoDlg'); if(!dlg) return;
         const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/handoff',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});
-        if(!r.ok){ alert(j.error||'Could not prepare the post'); return; }
+        if(!r.ok){ pmToast(j.error||'Could not prepare the post'); return; }
         __hoId=id;
         document.getElementById('hoTitle').textContent='Post it on '+j.name;
         document.getElementById('hoLead').textContent=j.linkNote||'Copy the words, post them, then tell mrkd so the results count.';
@@ -1995,27 +2001,27 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       async function publishNow(id){
         const r=await fetch('/api/studio/posts/'+id+'/publish',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});
-        if(!r.ok){alert(j.error||'error');return;}
-        if(j.imageNote){ alert('Published, but without the image: '+j.imageNote); }
+        if(!r.ok){pmToast(j.error||'error');return;}
+        if(j.imageNote){ pmToast('Published, but without the image: '+j.imageNote,'info'); }
         await load(); }
       async function toScroll(id){
         const r=await fetch('/api/studio/posts/'+id+'/to-scroll',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});
-        if(r.ok){ alert('Sent to Scroll (pending review)'); await load(); return; }
-        alert(j.error||'Could not send to Scroll'); }
+        if(r.ok){ pmToast('Sent to Scroll (pending review)','ok'); await load(); return; }
+        pmToast(j.error||'Could not send to Scroll'); }
       async function syncScroll(id){
         const r=await fetch('/api/studio/posts/'+id+'/sync-scroll',{method:'POST',headers:{'content-type':'application/json'}});
         const j=await r.json().catch(function(){return {};});
-        if(r.ok){ alert('Synced '+pmMoney(Number(j.synced&&j.synced.revenue_cents)||0)+' of revenue from Scroll. See ROI.'); await load(); return; }
-        alert(j.error||'Could not sync Scroll sales'); }
+        if(r.ok){ pmToast('Synced '+pmMoney(Number(j.synced&&j.synced.revenue_cents)||0)+' of revenue from Scroll. See ROI.','ok'); await load(); return; }
+        pmToast(j.error||'Could not sync Scroll sales'); }
       async function scheduleAt(id){
         const val=document.getElementById('sch_'+id).value;
-        if(!val){alert('pick a date & time');return;}
+        if(!val){pmToast('pick a date & time');return;}
         const when=new Date(val).getTime();
         const r=await fetch('/api/studio/posts/'+id+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({when})});
         const j=await r.json().catch(function(){return {};});
-        if(!r.ok){alert(j.error||'error');return;}
-        if(j.warnings&&j.warnings.length){ alert('Scheduled. Heads up: '+j.warnings.join(' ')); }
+        if(!r.ok){pmToast(j.error||'error');return;}
+        if(j.warnings&&j.warnings.length){ pmToast('Scheduled. Heads up: '+j.warnings.join(' '),'info'); }
         await load(); }
       async function loadRecurring(){
         try{
@@ -2048,21 +2054,21 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var goal=(document.getElementById('recGoal').value||'').trim();
         var count=Number(document.getElementById('recCount').value)||3;
         var cadence=document.getElementById('recCadence').value;
-        if(!goal){alert('Add a goal first');return;}
+        if(!goal){pmToast('Add a goal first');return;}
         var r=await fetch('/api/recurring',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({platform,goal,count,cadence})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         document.getElementById('recGoal').value='';
         await loadRecurring();
       }
       async function toggleRecurring(id,active){
         var r=await fetch('/api/recurring/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({active:active})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         await loadRecurring();
       }
       async function deleteRecurring(id){
         if(!confirm('Delete this recurring schedule?')) return;
         var r=await fetch('/api/recurring/'+id,{method:'DELETE'});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         await loadRecurring();
       }
       // Deep link from the Content Strategy calendar: /app?goal=...&platform=...
@@ -2085,7 +2091,43 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // The toolbar's pending/unread badges are painted by the shared design module
       // (loadQueueCount / loadNotifCount), so they work on every page that renders the
       // toolbar rather than only here.
-      loadBrands(); loadFacts(); prefillBrand(); loadApproval(); loadRole(); loadMemberEmails(); load(); loadActivation(); prefillGen(); loadRecurring();
+      // --- Who posts on each channel, from this account's connections ---------------
+      // Mirrors needsHand() in src/publish/connector.ts: mrkd posts only where it has a
+      // live connection (a LinkedIn sign-in expires); the review-only apps go to a
+      // person until then; the rest need connecting first.
+      var CH_LIVE=${JSON.stringify(IMPLEMENTED_PLATFORMS).replace(/</g, "\\u003c")};
+      var CH_HAND=${JSON.stringify(HANDOFF_PLATFORMS).replace(/</g, "\\u003c")};
+      function channelMode(p,conns,now){
+        var c=(conns||[]).filter(function(x){ return x&&x.platform===p; })[0];
+        var exp=Number(c&&c.expires_at);
+        if(c&&CH_LIVE.indexOf(p)>=0&&!(exp>0&&exp<=now)) return 'auto';
+        if(CH_HAND.indexOf(p)>=0) return 'hand';
+        return CH_LIVE.indexOf(p)>=0?'connect':'draft';
+      }
+      function channelNote(mode){ return {hand:'you post it',connect:'connect it first',draft:'draft only'}[mode]||''; }
+      // Repurpose starts on the connected channels; with none, Instagram and Facebook.
+      function repurposeDefaults(all,conns,now){
+        var on=all.filter(function(p){ return channelMode(p,conns,now)==='auto'; });
+        return on.length?on:all.filter(function(p){ return p==='instagram'||p==='facebook'; });
+      }
+      var __rpTouched=false;
+      async function loadChannels(){
+        var box=document.getElementById('rpPlatforms');
+        if(box) box.addEventListener('change',function(){ __rpTouched=true; });
+        var conns=[];
+        try{ var r=await fetch('/api/connections'); if(!r.ok) return; conns=(await r.json()).connections||[]; }catch(e){ return; }
+        var now=Date.now();
+        document.querySelectorAll('option[data-ch]').forEach(function(o){
+          var n=channelNote(channelMode(o.value,conns,now)); o.textContent=pmPlat(o.value)+(n?' \u2014 '+n:''); });
+        document.querySelectorAll('#rpPlatforms [data-ch]').forEach(function(el){
+          var p=el.getAttribute('data-ch'), n=channelNote(channelMode(p,conns,now)); el.textContent=pmPlat(p)+(n?' ('+n+')':''); });
+        if(box&&!__rpTouched){
+          var boxes=[].slice.call(box.querySelectorAll('input[type=checkbox]'));
+          var on=repurposeDefaults(boxes.map(function(b){ return b.value; }),conns,now);
+          boxes.forEach(function(b){ b.checked=on.indexOf(b.value)>=0; });
+        }
+      }
+      loadBrands(); loadFacts(); prefillBrand(); loadApproval(); loadRole(); loadMemberEmails(); load(); loadActivation(); prefillGen(); loadRecurring(); loadChannels();
     ` }} />
   {/* THE DESK: Needs you, What earned, Ideas, This week, and the next post under the
       headline. Its own script, so it adds to the page without touching the main one;
@@ -2095,8 +2137,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       var RISE=0.776; /* tan(37.8deg), the m's rising edge */
       var LANG=${JSON.stringify(Object.fromEntries(Object.entries(CONTENT_LANGUAGES).map(([k, v]) => [k, v.label]))).replace(/</g, "\\u003c")};
       var ABBR={telegram:'TG',bluesky:'BS',mastodon:'MA',discord:'DC'};
-      var LIVE=${JSON.stringify(IMPLEMENTED_PLATFORMS).replace(/</g, "\\u003c")};
-      var HAND=${JSON.stringify(HANDOFF_PLATFORMS).replace(/</g, "\\u003c")};
       var BLOCKED={self_approval:'Needs another approver',already_approved:'You approved; waiting on another',role:'Needs an approver'};
       function plat(p){ return pmPlat(p); }
       function abbr(p){ return ABBR[p]||plat(p).slice(0,2).toUpperCase(); }
@@ -2164,12 +2204,12 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           var r=await fetch('/api/studio/posts/'+encodeURIComponent(b.getAttribute('data-approve'))+'/review',
             {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({decision:'approved'})});
           var j={}; try{ j=await r.json(); }catch(e){}
-          if(!r.ok){ b.disabled=false; alert(BLOCKED[j.reason]||j.error||'Could not approve this post.'); return; }
+          if(!r.ok){ b.disabled=false; pmToast(BLOCKED[j.reason]||j.error||'Could not approve this post.'); return; }
           // Still pending means your sign-off counted but another is required.
           if(j.status==='pending_review'){ b.textContent='You approved'; return; }
           var st=row.querySelector('.pm-steps'); if(st) st.outerHTML=pmSteps(j.status||'approved');
           leave(row);
-        }catch(e){ b.disabled=false; alert('Could not reach the server. Try again.'); }
+        }catch(e){ b.disabled=false; pmToast('Could not reach the server. Try again.'); }
       });
       function leave(row){
         function done(){
@@ -2230,8 +2270,11 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           var c=(await r2.json()).content||{};
           var ideas=(c.starter_calendar||[]).filter(function(x){ return x&&x.idea; }).slice(0,3);
           if(!ideas.length){ box.innerHTML=none; return; }
+          // Who posts it, off the real connections (channelMode, in the main script).
+          var conns=[]; try{ var cr=await fetch('/api/connections'); if(cr.ok) conns=(await cr.json()).connections||[]; }catch(e){}
+          var now=Date.now();
           box.innerHTML=ideas.map(function(x){
-            var pl=String(x.platform||'').toLowerCase(); var sub=[x.pillar,pl?(plat(pl)+(LIVE.indexOf(pl)>=0?'':HAND.indexOf(pl)>=0?' (you post it)':' (draft only)')):''].filter(Boolean).join(' · ');
+            var pl=String(x.platform||'').toLowerCase(); var note=pl?channelNote(channelMode(pl,conns,now)):''; var sub=[x.pillar,pl?(plat(pl)+(note?' ('+note+')':'')):''].filter(Boolean).join(' · ');
             return '<div class="st-idea"><svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg><p>'+esc(x.idea)+'</p>'
               +(sub?'<small>'+esc(sub)+'</small>':'')
               +'<button type="button" data-idea="'+esc(x.goal||x.idea)+'" data-platform="'+esc(String(x.platform||'').toLowerCase())+'">Draft it</button></div>';
@@ -2669,7 +2712,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
       });
       async function makeMore(id){
         const r=await fetch('/api/studio/posts/'+id+'/variations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({count:3})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         if(confirm('3 new drafts created from your winner. Open Studio to review them?')) location.href='/app';
       }
       async function loadByPlatform(){
@@ -2787,7 +2830,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         var platform=document.getElementById('audPlatform').value;
         var followers=numOr0(document.getElementById('audFollowers').value);
         var r=await fetch('/api/metrics/audience',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({platform,followers})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){pmToast((await r.json()).error||'error');return;}
         document.getElementById('audFollowers').value='';
         await loadAudience();
       }
@@ -2935,9 +2978,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         try{
           var r=await fetch('/api/studio/occasions/plan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({date:b.dataset.planDate,name:b.dataset.planName,platform:calPlat()})});
           var j=await r.json().catch(function(){return {};});
-          if(!r.ok){ alert(j.error||'Could not draft them'); b.disabled=false; b.textContent='Draft 3 posts'; return; }
+          if(!r.ok){ pmToast(j.error||'Could not draft them'); b.disabled=false; b.textContent='Draft 3 posts'; return; }
           location.href='/app#post-'+encodeURIComponent(j.posts[0].id);
-        }catch(e){ alert('Could not reach the server'); b.disabled=false; b.textContent='Draft 3 posts'; }
+        }catch(e){ pmToast('Could not reach the server'); b.disabled=false; b.textContent='Draft 3 posts'; }
       });
       function render(){
         var y=view.getFullYear(), m=view.getMonth();
@@ -3035,9 +3078,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       async function moveTo(id, old, next){
         var when=next.getTime();
         if(next.toDateString()===old.toDateString()) return false;
-        if(when<Date.now()){ alert('That day has passed. Pick today or later.'); return false; }
+        if(when<Date.now()){ pmToast('That day has passed. Pick today or later.'); return false; }
         var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({when:when})});
-        if(!r.ok){ var j=await r.json().catch(function(){return {};}); alert(r.status===403?'Only approvers can reschedule posts.':(j.error||'Could not reschedule.')); return false; }
+        if(!r.ok){ var j=await r.json().catch(function(){return {};}); pmToast(r.status===403?'Only approvers can reschedule posts.':(j.error||'Could not reschedule.')); return false; }
         if(next.getMonth()!==view.getMonth()){ view=new Date(next.getFullYear(),next.getMonth(),1); }
         await loadItems();
         return true;
@@ -3121,13 +3164,13 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
       });
       async function changeRole(id,role){
         const r=await fetch('/api/team/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({role})});
-        if(!r.ok){alert((await r.json()).error||'error');}
+        if(!r.ok){pmToast((await r.json()).error||'error');}
         await loadMembers();
       }
       async function removeMember(id){
         if(!confirm('Remove this member?')) return;
         const r=await fetch('/api/team/'+id,{method:'DELETE'});
-        if(!r.ok){alert((await r.json()).error||'error');}
+        if(!r.ok){pmToast((await r.json()).error||'error');}
         await loadMembers();
       }
       async function invite(f){ event.preventDefault();
@@ -3137,7 +3180,7 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/team/invite',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(!r.ok){alert(j.error||'error');return false;}
+          if(!r.ok){pmToast(j.error||'error');return false;}
           // The server already returns the absolute link; prefixing the origin
           // again produced http://sitehttp://site/join and every invite was dead.
           const full=j.inviteUrl;
@@ -3839,7 +3882,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/whitelabel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({brand_name:d.brand_name||'',accent:d.accent||''})});
           const j=await r.json().catch(function(){return {};});
-          if(r.ok){ alert('Branding saved. Your clients will see it on shared dashboards & reports.'); } else { alert(j.error||'Could not save branding'); }
+          if(r.ok){ pmToast('Branding saved. Your clients will see it on shared dashboards & reports.','ok'); } else { pmToast(j.error||'Could not save branding'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function uploadWlLogo(f){ event.preventDefault();
@@ -3848,13 +3891,13 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         try{
           const r=await fetch('/api/whitelabel/logo',{method:'POST',body:new FormData(f)});
           const j=await r.json().catch(function(){return {};});
-          if(r.ok){ f.reset(); await loadWhiteLabel(); } else { alert(j.error||'Could not upload logo'); }
+          if(r.ok){ f.reset(); await loadWhiteLabel(); } else { pmToast(j.error||'Could not upload logo'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function removeWlLogo(){
         if(!confirm('Remove your logo?')) return;
         const r=await fetch('/api/whitelabel/logo',{method:'DELETE'});
-        if(!r.ok){ alert((await r.json().catch(()=>({}))).error||'Could not remove logo'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(()=>({}))).error||'Could not remove logo'); return; }
         await loadWhiteLabel();
       }
       // --- Client review links: the URL shows once; the list never has it. ---
@@ -3877,7 +3920,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         try{
           const r=await fetch('/api/client-review/links',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({label:document.getElementById('crLabel').value,brandId:document.getElementById('crBrand').value||null})});
           const j=await r.json().catch(function(){return {};});
-          if(!r.ok){ alert(j.error||'Could not create the link'); return false; }
+          if(!r.ok){ pmToast(j.error||'Could not create the link'); return false; }
           document.getElementById('crUrl').value=j.url;
           document.getElementById('crWa').href=pmWhatsApp('Posts for your review. Tell us what you think: '+j.url);
           document.getElementById('crNew').hidden=false;
@@ -3891,7 +3934,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         var b=e.target&&e.target.closest?e.target.closest('[data-cr-revoke]'):null; if(!b) return;
         if(!confirm('Revoke this link? The client loses access immediately.')) return;
         const r=await fetch('/api/client-review/links/'+encodeURIComponent(b.dataset.crRevoke),{method:'DELETE'});
-        if(!r.ok){ alert('Could not revoke'); return; }
+        if(!r.ok){ pmToast('Could not revoke'); return; }
         loadClientLinks();
       });
       function showDashLink(url){
@@ -3905,7 +3948,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(btn){ btn.disabled=true; btn.textContent='Creating\u2026'; }
         try{
           const r=await fetch('/api/account/dashboard-share',{method:'POST'});
-          if(!r.ok){ const j=await r.json().catch(function(){return {};}); alert(j.error||'Could not create link'); return; }
+          if(!r.ok){ const j=await r.json().catch(function(){return {};}); pmToast(j.error||'Could not create link'); return; }
           const j=await r.json();
           showDashLink(j.url);
         } finally { if(btn){ btn.disabled=false; btn.textContent='Share a live link'; } }
@@ -3959,7 +4002,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         btn.disabled=true;
         try{
           const r=await fetch('/api/account/sales-webhook',{method:'POST'});
-          if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not create the URL'); return; }
+          if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not create the URL'); return; }
           document.getElementById('salesUrl').value=(await r.json()).url;
           document.getElementById('salesNew').hidden=false;
           paintSalesHook(true);
@@ -3969,20 +4012,20 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       async function salesHookOff(){
         if(!confirm('Turn off the sales webhook? Orders your store sends will stop counting.')) return;
         const r=await fetch('/api/account/sales-webhook',{method:'DELETE'});
-        if(!r.ok){ alert('Could not turn it off'); return; }
+        if(!r.ok){ pmToast('Could not turn it off'); return; }
         document.getElementById('salesNew').hidden=true; document.getElementById('salesUrl').value='';
         __salesSigned=false; paintSalesHook(false);
       }
       async function saveSalesSecret(){
         var i=document.getElementById('salesSecret');
         const r=await fetch('/api/account/sales-webhook/secret',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({secret:i.value})});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save the secret'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not save the secret'); return; }
         i.value=''; __salesSigned=true; paintSalesHook(true);
       }
       async function removeSalesSecret(){
         if(!confirm('Remove the signing secret? The URL alone will be accepted again.')) return;
         const r=await fetch('/api/account/sales-webhook/secret',{method:'DELETE'});
-        if(!r.ok){ alert('Could not remove it'); return; }
+        if(!r.ok){ pmToast('Could not remove it'); return; }
         __salesSigned=false; paintSalesHook(true);
       }
       function copySalesUrl(){ var i=document.getElementById('salesUrl'); i.select(); try{ navigator.clipboard.writeText(i.value); }catch(e){} }
@@ -3993,7 +4036,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(btn){ btn.disabled=true; btn.textContent='Creating\u2026'; }
         try{
           const r=await fetch('/api/account/calendar-feed',{method:'POST'});
-          if(!r.ok){ const j=await r.json().catch(function(){return {};}); alert(j.error||'Could not create feed'); return; }
+          if(!r.ok){ const j=await r.json().catch(function(){return {};}); pmToast(j.error||'Could not create feed'); return; }
           showCalFeed((await r.json()).url);
         } finally { if(btn){ btn.disabled=false; btn.textContent='Create feed link'; } }
       }
@@ -4004,7 +4047,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       async function revokeCalFeed(){
         if(!confirm('Revoke the calendar feed? Every calendar subscribed to it stops updating immediately.')) return;
         const r=await fetch('/api/account/calendar-feed',{method:'DELETE'});
-        if(!r.ok){ alert((await r.json().catch(()=>({}))).error||'Could not revoke'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(()=>({}))).error||'Could not revoke'); return; }
         document.getElementById('calHasLink').style.display='none';
         document.getElementById('calNoLink').style.display='block';
         document.getElementById('calUrl').value='';
@@ -4012,7 +4055,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       async function revokeDashLink(){
         if(!confirm('Revoke this live link? Anyone using it will lose access immediately.')) return;
         const r=await fetch('/api/account/dashboard-share',{method:'DELETE'});
-        if(!r.ok){ alert((await r.json().catch(()=>({}))).error||'Could not revoke'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(()=>({}))).error||'Could not revoke'); return; }
         document.getElementById('dashHasLink').style.display='none';
         document.getElementById('dashNoLink').style.display='block';
         document.getElementById('dashUrl').value='';
@@ -4142,17 +4185,17 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       async function startCheckout(plan,interval){
         const r=await fetch('/api/billing/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plan:plan,interval:interval})});
         if(r.ok){ const j=await r.json(); if(j.url){ location.href=j.url; return; } }
-        if(r.status===503){ alert("Billing isn't turned on yet."); return; }
-        alert((await r.json().catch(()=>({}))).error||'Could not start checkout');
+        if(r.status===503){ pmToast("Billing isn't turned on yet."); return; }
+        pmToast((await r.json().catch(()=>({}))).error||'Could not start checkout');
       }
       // An existing subscription moves to the new price; the provider charges the
       // difference now and its webhook updates the plan shown here.
       async function changePlan(plan,interval){
         if(!confirm('Switch your subscription to '+plan+' ('+(interval==='annual'?'yearly':'monthly')+')? The price difference is charged now.')) return;
         const r=await fetch('/api/billing/change',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plan:plan,interval:interval})});
-        if(r.ok){ alert('Done. Your new plan shows here in a few seconds.'); setTimeout(loadBilling,4000); return; }
-        if(r.status===503){ alert("Billing isn't turned on yet."); return; }
-        alert((await r.json().catch(()=>({}))).error||'Could not change your plan');
+        if(r.ok){ pmToast('Done. Your new plan shows here in a few seconds.','ok'); setTimeout(loadBilling,4000); return; }
+        if(r.status===503){ pmToast("Billing isn't turned on yet."); return; }
+        pmToast((await r.json().catch(()=>({}))).error||'Could not change your plan');
       }
       // Manage subscription -> Stripe's own portal. A 400 { subscribe:true } means the
       // account never checked out, so there is nothing to manage yet \u2014 point them at
@@ -4160,17 +4203,17 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       async function openPortal(){
         const r=await fetch('/api/billing/portal',{method:'POST'});
         if(r.ok){ const j=await r.json(); if(j.url){ location.href=j.url; return; } }
-        if(r.status===503){ alert("Billing isn't turned on yet."); return; }
+        if(r.status===503){ pmToast("Billing isn't turned on yet."); return; }
         if(r.status===400){
           const j=await r.json().catch(()=>({}));
           if(j.subscribe){
-            alert('You are not subscribed yet \u2014 pick a plan below to upgrade.');
+            pmToast('You are not subscribed yet \u2014 pick a plan below to upgrade.','info');
             var up=document.getElementById('upgradeWrap');
             if(up&&up.style.display!=='none') up.scrollIntoView({behavior:'smooth'});
             return;
           }
         }
-        alert((await r.json().catch(()=>({}))).error||'Could not open the billing portal');
+        pmToast((await r.json().catch(()=>({}))).error||'Could not open the billing portal');
       }
       async function loadBrands(){
         const r=await fetch('/api/brand/list');
@@ -4197,13 +4240,13 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/account/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(r.ok){ alert('Password updated'); f.reset(); } else { alert(j.error||'Could not update password'); }
+          if(r.ok){ pmToast('Password updated','ok'); f.reset(); } else { pmToast(j.error||'Could not update password'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function deleteBrand(id,name){
         if(!confirm('Delete "'+name+'"? This removes its posts and results. This cannot be undone.')) return;
         const r=await fetch('/api/brand/'+id,{method:'DELETE'});
-        if(!r.ok){ alert((await r.json()).error||'Could not delete brand'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not delete brand'); return; }
         await loadBrands();
       }
       function renderUtmExample(){
@@ -4348,7 +4391,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/connections/telegram',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(r.ok){ alert('Telegram connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+          if(r.ok){ pmToast('Telegram connected','ok'); f.reset(); await loadConnections(); } else { pmToast(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function connectWebhookChannel(f,platform,btnId){ event.preventDefault();
@@ -4358,7 +4401,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/connections/'+platform,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(r.ok){ alert(pmPlat(platform)+' connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+          if(r.ok){ pmToast(pmPlat(platform)+' connected','ok'); f.reset(); await loadConnections(); } else { pmToast(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function connectMastodon(f){ event.preventDefault();
@@ -4368,7 +4411,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/connections/mastodon',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(r.ok){ alert('Mastodon connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+          if(r.ok){ pmToast('Mastodon connected','ok'); f.reset(); await loadConnections(); } else { pmToast(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function connectBluesky(f){ event.preventDefault();
@@ -4378,7 +4421,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/connections/bluesky',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(r.ok){ alert('Bluesky connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+          if(r.ok){ pmToast('Bluesky connected','ok'); f.reset(); await loadConnections(); } else { pmToast(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function connectScroll(f){ event.preventDefault();
@@ -4389,7 +4432,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           if(!d.merchantHandle) delete d.merchantHandle;
           const r=await fetch('/api/connections/scroll',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(r.ok){ alert('Scroll connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+          if(r.ok){ pmToast('Scroll connected','ok'); f.reset(); await loadConnections(); } else { pmToast(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function disconnect(platform){
@@ -4398,7 +4441,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           ? 'LinkedIn posts will then be posted by hand, with a reminder when each one is due.'
           : 'mrkd stops posting to it. Posts scheduled for it will not go out until you connect it again.'))) return;
         const r=await fetch('/api/connections/'+encodeURIComponent(platform),{method:'DELETE'});
-        if(!r.ok){ alert((await r.json()).error||'Could not disconnect'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not disconnect'); return; }
         await loadConnections();
       }
       // THE DANGER GATE. The button is born disabled and only arms once the typed name
@@ -4412,7 +4455,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       }
       async function deleteAccount(){
         const typed=document.getElementById('dzConfirm').value.trim();
-        if(typed!==accountName){ alert('Type your account name exactly to confirm.'); return; }
+        if(typed!==accountName){ pmToast('Type your account name exactly to confirm.'); return; }
         if(!confirm('Permanently delete this account and ALL its data? This cannot be undone.')) return;
         const btn=document.getElementById('dzBtn'); const label=btn.textContent;
         btn.disabled=true; btn.textContent='Deleting\u2026';
@@ -4421,7 +4464,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         const r=await fetch('/api/account',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({accountId:accountId})});
         if(r.ok){ location.href='/'; return; }
         btn.textContent=label; dzGate();
-        alert((await r.json()).error||'Could not delete account');
+        pmToast((await r.json()).error||'Could not delete account');
       }
       loadAccount(); loadBilling(); loadBrands(); loadConnections(); loadNotifyPrefs();
     ` }} />
@@ -4481,7 +4524,7 @@ export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
           if(r.status===401 && j.error==='login_required'){
             location.href='/login?next='+encodeURIComponent('/join?token='+token); return;
           }
-          alert(j.error||'Could not accept invite');
+          pmToast(j.error||'Could not accept invite');
         } finally { btn.disabled=false; btn.textContent=label; }
       }
       async function accept(f){ event.preventDefault();
@@ -4491,7 +4534,7 @@ export var Join = () => <Layout title={`Join your team \u2014 ${PRODUCT_NAME}`}>
           const password=new FormData(f).get('password');
           const r=await fetch('/auth/accept-invite',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token,password})});
           if(r.ok){ location.href='/app'; return false; }
-          alert((await r.json()).error||'Could not accept invite');
+          pmToast((await r.json()).error||'Could not accept invite');
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
     ` }} />
@@ -4963,11 +5006,11 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         try{
           var r=await fetch('/api/research/strategy',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({notes:notes})});
           var j=await r.json();
-          if(!r.ok){ note.textContent=''; alert(j.error||'Could not build the strategy'); return; }
+          if(!r.ok){ note.textContent=''; pmToast(j.error||'Could not build the strategy'); return; }
           note.textContent='Strategy grounded in your brand Brain and its ROI winners.';
           document.getElementById('strategyReport').innerHTML=renderStrategy(j.report);
           await loadReports();
-        }catch(e){ note.textContent=''; alert('Could not build the strategy'); }
+        }catch(e){ note.textContent=''; pmToast('Could not build the strategy'); }
         finally{ btn.disabled=false; btn.textContent=label; }
       }
       async function buildPersonas(){
@@ -4977,27 +5020,27 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         try{
           var r=await fetch('/api/research/personas',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({notes:notes})});
           var j=await r.json();
-          if(!r.ok){ note.textContent=''; alert(j.error||'Could not build personas'); return; }
+          if(!r.ok){ note.textContent=''; pmToast(j.error||'Could not build personas'); return; }
           note.textContent='Personas grounded in your brand Brain.';
           document.getElementById('personasReport').innerHTML=renderPersonas(j.report);
           await loadReports();
-        }catch(e){ note.textContent=''; alert('Could not build personas'); }
+        }catch(e){ note.textContent=''; pmToast('Could not build personas'); }
         finally{ btn.disabled=false; btn.textContent=label; }
       }
       async function buildBenchmark(){
         var topic=(document.getElementById('bmTopic').value||'').trim();
         var urls=(document.getElementById('bmUrls').value||'').split('\\n').map(function(s){return s.trim();}).filter(Boolean);
         var btn=document.getElementById('bmBtn'); var note=document.getElementById('bmNote');
-        if(!topic){ alert('Enter an industry/topic first'); return; }
+        if(!topic){ pmToast('Enter an industry/topic first'); return; }
         var label=btn.textContent; btn.disabled=true; btn.textContent='Benchmarking\u2026'; note.textContent='Benchmarking\u2026 (15-30s)';
         try{
           var r=await fetch('/api/research/benchmark',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic:topic,sourceUrls:urls})});
           var j=await r.json();
-          if(!r.ok){ note.textContent=''; alert(j.error||'Could not build the benchmark'); return; }
+          if(!r.ok){ note.textContent=''; pmToast(j.error||'Could not build the benchmark'); return; }
           note.textContent=urls.length?'Your numbers vs sourced industry figures.':'Your numbers vs industry estimates \u2014 add source URLs to ground them.';
           document.getElementById('benchmarkReport').innerHTML=renderBenchmark(j.report);
           await loadReports();
-        }catch(e){ note.textContent=''; alert('Could not build the benchmark'); }
+        }catch(e){ note.textContent=''; pmToast('Could not build the benchmark'); }
         finally{ btn.disabled=false; btn.textContent=label; }
       }
       async function buildMarket(){
@@ -5005,8 +5048,8 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         var urls=(document.getElementById('mktUrls').value||'').split('\\n').map(function(s){return s.trim();}).filter(Boolean);
         var useSearch=document.getElementById('mktSearch').checked;
         var btn=document.getElementById('mktBtn'); var note=document.getElementById('mktNote');
-        if(!topic){ alert('Enter a topic first'); return; }
-        if(!urls.length&&!useSearch){ alert('Paste at least one source URL, or tick "Search the web instead".'); return; }
+        if(!topic){ pmToast('Enter a topic first'); return; }
+        if(!urls.length&&!useSearch){ pmToast('Paste at least one source URL, or tick "Search the web instead".'); return; }
         var body=urls.length?{topic:topic,sourceUrls:urls}:{topic:topic,search:true};
         var label=btn.textContent; btn.disabled=true; btn.textContent='Researching\u2026'; note.textContent='Researching\u2026 (20-40s)';
         try{
@@ -5014,14 +5057,14 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
           var j=await r.json();
           if(!r.ok){
             note.textContent='';
-            if(r.status===503&&j.configured===false){ alert("Web search isn't turned on yet \u2014 paste source URLs, or add a search key."); }
-            else{ alert(j.error||'Could not build the market report'); }
+            if(r.status===503&&j.configured===false){ pmToast("Web search isn't turned on yet \u2014 paste source URLs, or add a search key."); }
+            else{ pmToast(j.error||'Could not build the market report'); }
             return;
           }
           note.textContent='Cited market report \u2014 every figure links to its source.';
           document.getElementById('marketReport').innerHTML=renderMarket(j.report);
           await loadReports();
-        }catch(e){ note.textContent=''; alert('Could not build the market report'); }
+        }catch(e){ note.textContent=''; pmToast('Could not build the market report'); }
         finally{ btn.disabled=false; btn.textContent=label; }
       }
       async function analyze(){
@@ -5029,17 +5072,17 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
         var btn=document.getElementById('compBtn');
         var note=document.getElementById('compNote');
         var url=urlEl.value.trim();
-        if(!url){ alert('Paste a competitor URL first'); return; }
+        if(!url){ pmToast('Paste a competitor URL first'); return; }
         var label=btn.textContent;
         btn.disabled=true; btn.textContent='Reading\u2026'; note.textContent='Reading their site\u2026 (10-20s)';
         try{
           var r=await fetch('/api/research/competitor',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:url})});
           var j=await r.json();
-          if(!r.ok){ note.textContent=''; alert(j.error||'Could not analyze that URL'); return; }
+          if(!r.ok){ note.textContent=''; pmToast(j.error||'Could not analyze that URL'); return; }
           note.textContent='Grounded teardown from their live site.';
           document.getElementById('compReport').innerHTML=renderReport(j.report);
           await loadReports();
-        }catch(e){ note.textContent=''; alert('Could not analyze that URL'); }
+        }catch(e){ note.textContent=''; pmToast('Could not analyze that URL'); }
         finally{ btn.disabled=false; btn.textContent=label; }
       }
       async function loadReports(){
@@ -5085,7 +5128,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
       async function shareReport(id){
         var box=document.getElementById('share_'+id);
         var r=await fetch('/api/research/'+id+'/share',{method:'POST',headers:{'content-type':'application/json'}});
-        if(!r.ok){ alert((await r.json()).error||'Could not create a share link'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not create a share link'); return; }
         var d=await r.json();
         box.style.display='block';
         // The URL goes into value="" (escaped) and into the anchor's href (encodeURI).
@@ -5112,11 +5155,11 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
       }
       async function revokeShare(id){
         var r=await fetch('/api/research/'+id+'/share',{method:'DELETE'});
-        if(!r.ok){ alert((await r.json()).error||'Could not revoke'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not revoke'); return; }
         var box=document.getElementById('share_'+id); if(box){ box.style.display='none'; box.innerHTML=''; }
       }
       async function viewReport(id){
-        var r=await fetch('/api/research/'+id); if(!r.ok){ alert('Could not load report'); return; }
+        var r=await fetch('/api/research/'+id); if(!r.ok){ pmToast('Could not load report'); return; }
         var d=await r.json();
         showTool(Object.prototype.hasOwnProperty.call({market:1,personas:1,benchmark:1,strategy:1},d.kind)?d.kind:'competitor');
         if(d.kind==='market'){
@@ -5139,7 +5182,7 @@ export var Research = () => <Layout title={`Research \u2014 ${PRODUCT_NAME}`} ch
       async function delReport(id){
         if(!confirm('Delete this report? This cannot be undone.')) return;
         var r=await fetch('/api/research/'+id,{method:'DELETE'});
-        if(!r.ok){ alert((await r.json()).error||'Could not delete'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not delete'); return; }
         await loadReports();
       }
       loadReports();
@@ -5238,8 +5281,8 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
             budget_cents:toCents(fd.get('budget')), starts_at:toMs(fd.get('starts')), ends_at:toMs(fd.get('ends')) };
           var r=await fetch('/api/campaigns',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
           var jd=await r.json();
-          if(!r.ok){ alert(jd.error||'Could not create'); return false; }
-          if(jd.budget_pending) alert('Campaign created. The budget you entered needs approval before it takes effect \u2014 it is waiting in Review.');
+          if(!r.ok){ pmToast(jd.error||'Could not create'); return false; }
+          if(jd.budget_pending) pmToast('Campaign created. The budget you entered needs approval before it takes effect \u2014 it is waiting in Review.','info');
           f.reset(); toggleNew(false); await loadCampaigns();
         } finally { btn.disabled=false; btn.textContent=label; }
         return false;
@@ -5326,7 +5369,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
       async function delCampaign(id){
         if(!confirm('Delete this campaign? Its posts are kept and simply unassigned.')) return;
         var r=await fetch('/api/campaigns/'+id,{method:'DELETE'});
-        if(!r.ok){ alert((await r.json()).error||'Could not delete'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not delete'); return; }
         if(openId===id) closeDetail();
         await loadCampaigns();
       }
@@ -5382,15 +5425,15 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
       async function assignPost(){
         if(!openId) return;
         var postId=document.getElementById('assignSelect').value;
-        if(!postId){ alert('No post to assign.'); return; }
+        if(!postId){ pmToast('No post to assign.'); return; }
         var r=await fetch('/api/campaigns/'+openId+'/assign',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({postId:postId})});
-        if(!r.ok){ alert((await r.json()).error||'Could not assign'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not assign'); return; }
         await loadCampaigns();
       }
       async function unassignPost(postId){
         if(!openId) return;
         var r=await fetch('/api/campaigns/'+openId+'/unassign',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({postId:postId})});
-        if(!r.ok){ alert((await r.json()).error||'Could not remove'); return; }
+        if(!r.ok){ pmToast((await r.json()).error||'Could not remove'); return; }
         await loadCampaigns();
       }
       loadCampaigns();
@@ -5638,13 +5681,13 @@ export var Queue = () => <Layout title={`Review \u2014 ${PRODUCT_NAME}`} chrome=
         if(note) payload.note=note;
         const r=await fetch('/api/campaigns/'+encodeURIComponent(id)+'/budget-review',
           {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'error'); await loadQueue(); return; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'error'); await loadQueue(); return; }
         var out=await r.json().catch(function(){return {};});
         // A PARTIAL approval leaves the money exactly where it was, so without saying so
         // the click looks like it did nothing.
         if(out&&out.approval&&out.changed===false&&out.approval.remaining>0){
-          alert('Approval recorded \u2014 '+out.approval.have+' of '+out.approval.need
-            +'. This budget still needs '+out.approval.remaining+' more before it takes effect.');
+          pmToast('Approval recorded \u2014 '+out.approval.have+' of '+out.approval.need
+            +'. This budget still needs '+out.approval.remaining+' more before it takes effect.','info');
         }
         await loadQueue();
         afterDecision(decision);
@@ -5784,7 +5827,7 @@ export var Queue = () => <Layout title={`Review \u2014 ${PRODUCT_NAME}`} chrome=
         try{
           const r=await fetch('/api/studio/posts/'+encodeURIComponent(postId)+'/comments',
             {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({body:body})});
-          if(!r.ok){alert((await r.json().catch(function(){return {};})).error||'error');return;}
+          if(!r.ok){pmToast((await r.json().catch(function(){return {};})).error||'error');return;}
           input.value='';
           await loadThread(postId);
         } finally { input.disabled=false; }
@@ -5792,7 +5835,7 @@ export var Queue = () => <Layout title={`Review \u2014 ${PRODUCT_NAME}`} chrome=
       async function removeComment(commentId,postId){
         if(!confirm('Delete this comment?')) return;
         const r=await fetch('/api/studio/comments/'+encodeURIComponent(commentId),{method:'DELETE'});
-        if(!r.ok){alert((await r.json().catch(function(){return {};})).error||'error');return;}
+        if(!r.ok){pmToast((await r.json().catch(function(){return {};})).error||'error');return;}
         await loadThread(postId);
       }
       document.getElementById('queueList').addEventListener('click',function(ev){
@@ -5840,14 +5883,14 @@ export var Queue = () => <Layout title={`Review \u2014 ${PRODUCT_NAME}`} chrome=
         var payload={decision:decision};
         if(note) payload.note=note;
         const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/review',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'error'); return; }
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'error'); return; }
         // A PARTIAL approval leaves the post exactly where it was, so without saying so
         // the click looks like it did nothing. The server's own sentence is used rather
         // than one composed here, so the page cannot describe the state differently.
         var out=await r.json().catch(function(){return {};});
         if(out&&out.approval&&out.changed===false&&out.approval.remaining>0){
-          alert('Approval recorded \u2014 '+out.approval.have+' of '+out.approval.need
-            +'. This post still needs '+out.approval.remaining+' more before it can go out.');
+          pmToast('Approval recorded \u2014 '+out.approval.have+' of '+out.approval.need
+            +'. This post still needs '+out.approval.remaining+' more before it can go out.','info');
         }
         // The decision just wrote an entry into this post's thread; the cached copy
         // is stale. The post normally leaves the queue on decision, but not always

@@ -673,6 +673,19 @@ ${DARK_VARS}
 :root[data-theme="dark"]{
 ${DARK_VARS}
 }`;
+// One stack of toasts, bottom right (full width on a phone). pmToast() in UI_JS fills it.
+var CSS_TOAST = `.pm-toasts{position:fixed;z-index:1000;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;
+width:min(420px,calc(100vw - 32px));pointer-events:none}
+.pm-toast{pointer-events:auto;display:flex;align-items:flex-start;gap:8px;padding:10px 8px 10px 14px;
+background:var(--glass-solid);color:var(--ink);border:1px solid var(--hairline-strong);border-left:3px solid var(--info);
+border-radius:var(--r-inner);box-shadow:var(--shadow-2);font-size:14px;line-height:1.45;animation:pm-toast-in var(--dur) var(--ease-out)}
+.pm-toast.bad{border-left-color:var(--bad)}
+.pm-toast>span{flex:1;min-width:0;padding-top:3px;white-space:pre-line;overflow-wrap:anywhere}
+.pm-toast-x{flex:none;min-width:32px;min-height:32px;margin:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;
+color:var(--ink-3);font-size:20px;line-height:1;cursor:pointer}
+.pm-toast-x:hover{background:var(--hover-bg);box-shadow:none;color:var(--ink)}
+@keyframes pm-toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.pm-toast{animation:none}}`;
 export var DESIGN_CSS = [
   CSS_TOKENS,
   CSS_LAYOUT,
@@ -691,6 +704,7 @@ export var DESIGN_CSS = [
   CSS_FOOTER,
   CSS_CONSENT,
   CSS_LEGAL,
+  CSS_TOAST,
   CSS_MOTION_DISCIPLINE,
   CSS_DARK_MODE_DESIGNED_NOT_INVERTED
 ].join("\n");
@@ -703,6 +717,31 @@ export var statusLabel = (s: string) => Object.prototype.hasOwnProperty.call(STA
 export var UI_JS = `
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 async function logout(){ await fetch('/auth/logout',{method:'POST'}); location.href='/'; }
+// --- Toasts -------------------------------------------------------------------
+// Errors and notices, instead of the browser's native alert box: it looks cheap and some
+// in-app browsers block it. kind 'ok' or 'info' is a notice; anything else is an
+// error and is announced at once (role=alert). The message is set as textContent,
+// never as HTML. Hides itself after about 5s (longer for long text); hover or
+// focus holds it, and the x closes it.
+function pmToast(msg,kind){
+  var text=String(msg==null?'':msg); if(!text||!document.body) return;
+  var bad=kind!=='ok'&&kind!=='info';
+  var box=document.getElementById('pmToasts');
+  if(!box){ box=document.createElement('div'); box.id='pmToasts'; box.className='pm-toasts'; box.setAttribute('aria-live','polite'); document.body.appendChild(box); }
+  while(box.children.length>=3) box.removeChild(box.firstChild);
+  var t=document.createElement('div'); t.className='pm-toast'+(bad?' bad':'');
+  t.setAttribute('role',bad?'alert':'status');
+  var p=document.createElement('span'); p.textContent=text; t.appendChild(p);
+  var x=document.createElement('button'); x.type='button'; x.className='pm-toast-x'; x.setAttribute('aria-label','Dismiss'); x.textContent=String.fromCharCode(215);
+  var timer=0;
+  function gone(){ clearTimeout(timer); if(t.parentNode) t.parentNode.removeChild(t); }
+  function arm(){ clearTimeout(timer); timer=setTimeout(gone,Math.min(12000,5000+text.length*30)); }
+  x.addEventListener('click',gone); t.appendChild(x);
+  t.addEventListener('mouseenter',function(){ clearTimeout(timer); }); t.addEventListener('mouseleave',arm);
+  t.addEventListener('focusin',function(){ clearTimeout(timer); }); t.addEventListener('focusout',arm);
+  box.appendChild(t); arm();
+}
+window.pmToast=pmToast;
 // Toolbar counts. Painted by textContent, never innerHTML, and only where the
 // toolbar actually rendered the badge \u2014 so any page carrying <TopNav> gets live
 // counts without repeating the two fetches in its own script.
@@ -779,8 +818,8 @@ async function pmOpenSample(el){
     if(r.ok){ location.assign('/app'); return; }
     // The server says why (still being built, too many tries); pass it on.
     var j=await r.json().catch(function(){ return {}; });
-    alert(j.error||'Could not open the sample workspace.');
-  }catch(e){ alert('Could not reach mrkd to open the sample workspace. Check your connection and try again.'); }
+    pmToast(j.error||'Could not open the sample workspace.');
+  }catch(e){ pmToast('Could not reach mrkd to open the sample workspace. Check your connection and try again.'); }
   if(el) el.disabled=false;
 }
 // The Help menu closes like any menu: outside click, or Escape back to its button.
@@ -830,7 +869,7 @@ function pmSampleBar(a){
   if(b) b.addEventListener('click',async function(){
     b.disabled=true;
     var r=await fetch('/auth/switch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accountId:home.id})});
-    if(r.ok) location.assign('/app'); else { b.disabled=false; alert('Could not switch back.'); }
+    if(r.ok) location.assign('/app'); else { b.disabled=false; pmToast('Could not switch back.'); }
   });
 }
 // --- Unconfirmed email -------------------------------------------------------
@@ -870,9 +909,28 @@ function pmVerifyBar(a){
 // the tab makes carries it. /api/account is only a fallback for pages without it.
 var pmAccountId=null;
 try{ var pmSeed=document.querySelector('meta[name="pm-account"]'); if(pmSeed&&pmSeed.content) pmAccountId=pmSeed.content; }catch(e){}
+// While the page loads, several parts of it read the same thing (the toolbar
+// and the studio both want /api/account, /api/brand, the queue...). Until the
+// person first touches the page, or anything writes, one plain GET per URL is
+// shared and each caller gets its own copy. After that every read is fresh.
+var pmLoadReads={};
+function pmEndLoad(){ pmLoadReads=null; }
+try{ ['pointerdown','keydown','submit'].forEach(function(t){ document.addEventListener(t,pmEndLoad,true); });
+  window.addEventListener('load',function(){ setTimeout(pmEndLoad,4000); }); }catch(e){}
 (function(){
   var realFetch=window.fetch;
   window.fetch=function(input,init){
+    var url=typeof input==='string'?input:(input&&input.url)||'';
+    var path=url; try{ var u=new URL(url,location.href); path=u.origin===location.origin?u.pathname:''; }catch(e){ path=''; }
+    var plainGet=typeof input==='string'&&(!init||((!init.method||String(init.method).toUpperCase()==='GET')&&!init.body&&!init.signal));
+    if(!plainGet) pmEndLoad();
+    else if(pmLoadReads&&path.indexOf('/api/')===0){
+      var shared=pmLoadReads[url]||(pmLoadReads[url]=send(input,init));
+      return shared.then(function(res){ return res.clone(); });
+    }
+    return send(input,init);
+  };
+  function send(input,init){
     var url=typeof input==='string'?input:(input&&input.url)||'';
     var path=url; try{ var u=new URL(url,location.href); path=u.origin===location.origin?u.pathname:''; }catch(e){ path=''; }
     if(pmAccountId && path.indexOf('/api/')===0){
@@ -883,12 +941,12 @@ try{ var pmSeed=document.querySelector('meta[name="pm-account"]'); if(pmSeed&&pm
     return realFetch.call(window,input,init).then(function(res){
       if(res.status===409 && path.indexOf('/api/')===0){
         res.clone().json().then(function(j){
-          if(j&&j.error==='account_switched'){ alert('You switched accounts in another tab. This page will reload.'); location.reload(); }
+          if(j&&j.error==='account_switched'){ pmToast('You switched accounts in another tab. This page will reload.','info'); setTimeout(function(){ location.reload(); },2500); }
         }).catch(function(){});
       }
       return res;
     });
-  };
+  }
 })();
 function fillAccountSwitcher(a){
   var sel=document.getElementById('navAccount'); if(!sel) return;
@@ -902,7 +960,7 @@ async function switchAccount(sel){
   try{
     var r=await fetch('/auth/switch',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({accountId:sel.value})});
     if(r.ok){ location.assign('/app'); return; }
-    alert('Could not switch account.');
+    pmToast('Could not switch account.');
     if(pmAccountId) sel.value=pmAccountId;
   }catch(e){} finally{ sel.disabled=false; }
 }
