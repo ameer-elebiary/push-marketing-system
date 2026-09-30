@@ -5,7 +5,7 @@ import { requireRole } from "../auth/roles";
 import { INTERVALS, PAID_PLANS, PLANS, planFor, priceIdFor, type Interval, type Provider } from "../billing/plans";
 import { changeStripePlan, createCheckout, createPortalSession, fetchStripeSubscription, stripeSubscriptionToBilling, verifyStripeSignature } from "../billing/stripe";
 import { changePaddlePlan, createPaddleCheckout, createPaddlePortal, paddlePayHtml, paddleSubscriptionToBilling, PADDLE_PAY_CSP, verifyPaddleSignature } from "../billing/paddle";
-import { applyPlan, billingProvider, checkoutAccount, claimEvent, recordCheckout, releaseEvent } from "../billing/state";
+import { applyPlan, billingProvider, checkoutAccount, eventDone, markEventDone, recordCheckout } from "../billing/state";
 import { currentPeriod, getUsage } from "../billing/usage";
 import { findAccountByCustomer, findAccountByPaddleSubscription, findUserById, getAccountBilling, listMembers, setPaddleIds, setStripeIds } from "../db/accounts";
 import { auditAsSystem } from "../db/audit-actor";
@@ -28,6 +28,16 @@ function subscriptionOf(billing, provider: Provider | null) {
 function isLiveSubscription(billing, provider: Provider | null) {
   return !!subscriptionOf(billing, provider) && billing.plan !== "free" &&
     (billing.plan_status === "active" || billing.plan_status === "past_due" || billing.plan_status === "canceling");
+}
+
+/**
+ * The provider holding this account's live subscription, whichever is switched
+ * on now. After BILLING_PROVIDER changes, a Stripe payer must still see their
+ * subscription, be refused a second checkout, and reach Stripe's portal.
+ * Stripe first: it was the only provider before Paddle.
+ */
+function liveProvider(billing): Provider | null {
+  return isLiveSubscription(billing, "stripe") ? "stripe" : isLiveSubscription(billing, "paddle") ? "paddle" : null;
 }
 
 /** Which intervals have a price set for each paid plan, for the current provider. */
@@ -69,8 +79,9 @@ billingRoutes.get("/status", requireAuth, requireRole("viewer"), async (c) => {
     plan: plan.key,
     planName: plan.name,
     status: billing.plan_status,
-    hasSubscription: !!subscriptionOf(billing, provider),
-    subscribed: isLiveSubscription(billing, provider),
+    hasSubscription: !!(liveProvider(billing) ?? subscriptionOf(billing, provider)),
+    subscribed: !!liveProvider(billing),
+    subscriptionProvider: liveProvider(billing),
     limits: plan.limits,
     usage: {
       generations: used,
@@ -89,7 +100,7 @@ billingRoutes.post("/checkout", requireAuth, requireRole("admin"), async (c) => 
   const { plan, provider, priceId } = choice;
   const accountId = c.get("accountId");
   const billing = await getAccountBilling(c.env.DB, accountId);
-  if (isLiveSubscription(billing, provider)) {
+  if (liveProvider(billing)) {
     return c.json({ error: "you already have a subscription — switch plan instead", change: true }, 409);
   }
   const origin = new URL(c.req.url).origin;
@@ -124,6 +135,10 @@ billingRoutes.post("/change", requireAuth, requireRole("admin"), async (c) => {
   if (choice.error) return choice.error;
   const { provider, priceId } = choice;
   const billing = await getAccountBilling(c.env.DB, c.get("accountId"));
+  const holder = liveProvider(billing);
+  if (holder && holder !== provider) {
+    return c.json({ error: "your subscription is with our previous payment provider — use Manage subscription to change it" }, 409);
+  }
   const subId = subscriptionOf(billing, provider);
   if (!isLiveSubscription(billing, provider) || !subId) {
     return c.json({ error: "no subscription yet — subscribe to a paid plan first", subscribe: true }, 400);
@@ -136,9 +151,10 @@ billingRoutes.post("/change", requireAuth, requireRole("admin"), async (c) => {
 });
 
 billingRoutes.post("/portal", requireAuth, requireRole("admin"), async (c) => {
-  const provider = billingProvider(c.env);
-  if (!provider) return c.json(OFF, 503);
   const billing = await getAccountBilling(c.env.DB, c.get("accountId"));
+  // The portal of whoever is charging the card, even if new checkouts go elsewhere.
+  const provider = liveProvider(billing) ?? billingProvider(c.env);
+  if (!provider) return c.json(OFF, 503);
   const customerId = provider === "stripe" ? billing.stripe_customer_id : billing.paddle_customer_id;
   if (!customerId) {
     return c.json({ error: "no subscription yet — subscribe to a paid plan first", subscribe: true }, 400);
@@ -152,20 +168,20 @@ billingRoutes.post("/portal", requireAuth, requireRole("admin"), async (c) => {
 });
 
 /**
- * Shared webhook shape: verified already; dedupe by event id so a redelivery is
- * a no-op; if handling throws, forget the event and answer 500 so the provider
- * retries it rather than losing it.
+ * Shared webhook shape: verified already; an event handled to the end before is
+ * a no-op; if handling throws, answer 500 so the provider retries. The event is
+ * marked done only after the handler finished (see markEventDone).
  */
 async function handleOnce(c, provider: Provider, eventId: unknown, handle: () => Promise<void>) {
   if (typeof eventId !== "string" || !eventId) return c.json({ error: "bad payload" }, 400);
-  if (!await claimEvent(c.env.DB, provider, eventId)) return c.json({ received: true, duplicate: true });
+  if (await eventDone(c.env.DB, provider, eventId)) return c.json({ received: true, duplicate: true });
   try {
     await handle();
   } catch (e) {
-    await releaseEvent(c.env.DB, provider, eventId).catch(() => {});
     console.error(`billing webhook ${provider} ${eventId} failed`, e);
     return c.json({ error: "handler failed" }, 500);
   }
+  await markEventDone(c.env.DB, provider, eventId);
   return c.json({ received: true });
 }
 

@@ -20,16 +20,20 @@ export function billingProvider(env: Env): Provider | null {
   return null;
 }
 
-/** First delivery of this event? Records it; false means it was handled before. */
-export async function claimEvent(db, provider: Provider, eventId: string, now = Date.now()) {
-  const r = await db.prepare("INSERT OR IGNORE INTO billing_events (provider, event_id, received_at) VALUES (?, ?, ?)")
-    .bind(provider, eventId, now).run();
-  return (r?.meta?.changes ?? 0) > 0;
+/** Was this event handled to the end before? */
+export async function eventDone(db, provider: Provider, eventId: string) {
+  return !!(await db.prepare("SELECT 1 AS x FROM billing_events WHERE provider = ? AND event_id = ?").bind(provider, eventId).first());
 }
 
-/** Handling failed: forget the event so the provider's retry is processed. */
-export async function releaseEvent(db, provider: Provider, eventId: string) {
-  await db.prepare("DELETE FROM billing_events WHERE provider = ? AND event_id = ?").bind(provider, eventId).run();
+/**
+ * Record an event as handled. Written only AFTER the handler finished, so a
+ * Worker killed mid-handler (CPU limit, deploy) leaves no row and the
+ * provider's retry is processed. Handlers apply whole, time-guarded state, so
+ * two concurrent deliveries both running is harmless.
+ */
+export async function markEventDone(db, provider: Provider, eventId: string, now = Date.now()) {
+  await db.prepare("INSERT OR IGNORE INTO billing_events (provider, event_id, received_at) VALUES (?, ?, ?)")
+    .bind(provider, eventId, now).run();
 }
 
 export async function recordCheckout(db, provider: Provider, ref: string, accountId: string, plan: string, now = Date.now()) {

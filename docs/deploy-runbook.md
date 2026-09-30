@@ -290,6 +290,14 @@ npx wrangler d1 execute pms-dev --remote --command "SELECT COUNT(*) FROM users W
 
 Re-run the probe from step 6. Every value must now be 1.
 
+Close the 0026 gap. Between the migration and the deploy, old code could still
+write `pro` for a legacy $99 payer, and `pro` now means the smaller new plan.
+New code always sets `billing_synced_at`, so only rows the old code touched match:
+
+```sh
+npx wrangler d1 execute pms-dev --remote --command "UPDATE accounts SET plan = 'agency' WHERE plan = 'pro' AND billing_synced_at IS NULL"   # usually 0 rows
+```
+
 Take the second backup now, so there is a clean copy of the new schema:
 
 ```sh

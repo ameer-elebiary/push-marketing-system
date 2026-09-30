@@ -1,6 +1,5 @@
 import type { Env } from "../types";
-import { planForPrice } from "./plans";
-import { anyHmacMatches } from "./stripe";
+import { anyHmacMatches, knownPlan } from "./stripe";
 
 // src/billing/paddle.ts — Paddle Billing (merchant of record).
 //
@@ -67,14 +66,14 @@ export async function createPaddlePortal(env: Env, customerId: string, subscript
 
 /** A Paddle subscription entity to the plan and status mrkd stores. */
 export function paddleSubscriptionToBilling(env: Env, sub) {
-  const planKey = planForPrice(env, "paddle", sub?.items?.[0]?.price?.id) ?? "free";
+  const priceId = sub?.items?.[0]?.price?.id;
   const cancelling = sub?.scheduled_change?.action === "cancel";
   switch (sub?.status) {
     case "active":
     case "trialing":
-      return { plan: planKey, status: cancelling ? "canceling" : "active" };
+      return { plan: knownPlan(env, "paddle", priceId), status: cancelling ? "canceling" : "active" };
     case "past_due":
-      return { plan: planKey, status: "past_due" };
+      return { plan: knownPlan(env, "paddle", priceId), status: "past_due" };
     case "paused":
       return { plan: "free", status: "paused" };
     default:

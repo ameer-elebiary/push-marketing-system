@@ -192,7 +192,10 @@ describe("Paddle events map to plans", () => {
   });
 
   it("a price nobody configured never grants a paid plan", () => {
-    expect(paddleSubscriptionToBilling({} as any, paddleSub({ items: [{ price: { id: "pri_pro_m" } }] }))).toEqual({ plan: "free", status: "active" });
+    // A paying subscription on an unknown price throws (webhook 500, provider retries) instead of granting or stripping a plan.
+    expect(() => paddleSubscriptionToBilling({} as any, paddleSub({ items: [{ price: { id: "pri_pro_m" } }] }))).toThrow(/not set/);
+    expect(() => stripeSubscriptionToBilling({} as any, { status: "active", items: { data: [{ price: { id: "price_x" } }] } })).toThrow(/not set/);
+    expect(stripeSubscriptionToBilling(PRICES as any, { status: "unpaid", items: { data: [{ price: { id: "price_pro_m" } }] } })).toEqual({ plan: "free", status: "past_due" });
     expect(paddleSubscriptionToBilling(PRICES as any, paddleSub({ status: "paused" }))).toEqual({ plan: "free", status: "paused" });
     expect(paddleSubscriptionToBilling(PRICES as any, paddleSub({ status: "trialing" }))).toEqual({ plan: "pro", status: "active" });
   });
@@ -298,6 +301,8 @@ describe("Stripe events map to plans", () => {
     expect(form.get("items[0][id]")).toBe("si_1");
     expect(form.get("items[0][price]")).toBe("price_pro_m");
     expect(post[1].headers["idempotency-key"]).toMatch(/^change-sub_s1-price_pro_m-\d+$/);
+    // A declining card must not get the bigger plan (Stripe's default is allow_incomplete).
+    expect(form.get("payment_behavior")).toBe("error_if_incomplete");
     // Checkout is refused while subscribed: that would bill twice.
     expect((await a.b.req("POST", "/api/billing/checkout", { plan: "agency", interval: "annual" })).status).toBe(409);
   });
@@ -355,5 +360,41 @@ describe("pay page and public plans", () => {
     expect(html).not.toContain("test_</script>");
     const off = await app.request("https://app.test/billing/pay", {}, {});
     expect(off.status).toBe(503);
+  });
+});
+
+describe("review fixes", () => {
+  it("an unknown price on a paying subscription answers 500, keeps the plan, and the retry works once configured", async () => {
+    const { w, a, acct, stripe } = await world("stripe");
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro', plan_status = 'active', stripe_customer_id = 'cus_1', stripe_subscription_id = 'sub_s1' WHERE id = ?").run(a.accountId);
+    const ev = stripeEvent("customer.subscription.updated", { id: "sub_s1", customer: "cus_1", status: "active", items: { data: [{ price: { id: "price_renamed" } }] } });
+    expect((await stripe(ev)).status).toBe(500);
+    expect(acct()).toMatchObject({ plan: "pro", plan_status: "active" });
+    w.env.STRIPE_PRICE_AGENCY_MONTHLY = "price_renamed";
+    expect((await stripe(ev)).status).toBe(200);
+    expect(acct().plan).toBe("agency");
+  });
+
+  it("an event is marked done only after its handler finished", async () => {
+    const { q, stripe, recordCheckout } = await world("stripe");
+    recordCheckout("stripe", "cs_1");
+    const ev = stripeEvent("checkout.session.completed", { id: "cs_1", customer: "cus_1", subscription: "sub_s1" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })));
+    expect((await stripe(ev)).status).toBe(500);
+    expect(q("SELECT COUNT(*) n FROM billing_events WHERE event_id = ?", ev.id).n).toBe(0);
+  });
+
+  it("after switching to Paddle, a Stripe payer still counts as subscribed, cannot buy twice, and gets Stripe's portal", async () => {
+    const { a, w } = await world("paddle");
+    w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro', plan_status = 'active', stripe_customer_id = 'cus_1', stripe_subscription_id = 'sub_s1' WHERE id = ?").run(a.accountId);
+    const f = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("stripe.com") ? { url: "https://billing.stripe.com/p/x" } : {})));
+    vi.stubGlobal("fetch", f);
+    const st = await a.b.req("GET", "/api/billing/status");
+    expect(st.json).toMatchObject({ provider: "paddle", subscribed: true, subscriptionProvider: "stripe" });
+    expect((await a.b.req("POST", "/api/billing/checkout", { plan: "agency" })).status).toBe(409);
+    expect((await a.b.req("POST", "/api/billing/change", { plan: "agency" })).status).toBe(409);
+    const p = await a.b.req("POST", "/api/billing/portal", {});
+    expect(p.json.url).toContain("billing.stripe.com");
+    expect(f.mock.calls.every(([u]) => String(u).includes("stripe.com"))).toBe(true);
   });
 });

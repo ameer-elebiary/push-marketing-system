@@ -75,23 +75,41 @@ export async function changeStripePlan(env: Env, subscriptionId: string, priceId
   form2.set("items[0][id]", itemId);
   form2.set("items[0][price]", priceId);
   form2.set("proration_behavior", "always_invoice");
+  // Stripe's default (allow_incomplete) switches the price even when the
+  // prorated invoice fails, so a declining card would get the bigger plan.
+  form2.set("payment_behavior", "error_if_incomplete");
   form2.set("cancel_at_period_end", "false");
   const r = await stripeCall(env, "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}`, form2,
     `change-${subscriptionId}-${priceId}-${minute(now)}`, fetchImpl);
   return !!r;
 }
 
+/**
+ * A paying subscription whose price no env var names: throw, so the webhook
+ * answers 500 and the provider retries until the owner fixes the price config.
+ * Mapping it to free would strip a paying customer's plan and open the door to
+ * a second subscription.
+ */
+export function knownPlan(env: Env, provider: "stripe" | "paddle", priceId: unknown) {
+  const plan = planForPrice(env, provider, priceId as string);
+  if (!plan) throw new Error(`${provider} price ${String(priceId)} is not set in any ${provider.toUpperCase()}_PRICE_* variable`);
+  return plan;
+}
+
 /** A Stripe subscription object to the plan and status mrkd stores. */
 export function stripeSubscriptionToBilling(env: Env, obj) {
-  const planKey = planForPrice(env, "stripe", obj?.items?.data?.[0]?.price?.id) ?? "free";
+  const priceId = obj?.items?.data?.[0]?.price?.id;
   const stripeStatus = obj?.status;
   const cancelAtPeriodEnd = obj?.cancel_at_period_end === true;
   if (stripeStatus === "active" || stripeStatus === "trialing") {
-    return { plan: planKey, status: cancelAtPeriodEnd ? "canceling" : "active" };
+    return { plan: knownPlan(env, "stripe", priceId), status: cancelAtPeriodEnd ? "canceling" : "active" };
   }
-  if (stripeStatus === "past_due" || stripeStatus === "unpaid") {
-    return { plan: planKey, status: "past_due" };
+  if (stripeStatus === "past_due") {
+    return { plan: knownPlan(env, "stripe", priceId), status: "past_due" };
   }
+  // unpaid: Stripe has stopped retrying the card. Paid features stop; a later
+  // payment makes it active again and the plan comes back.
+  if (stripeStatus === "unpaid") return { plan: "free", status: "past_due" };
   // incomplete (first payment or 3DS not done yet), incomplete_expired, canceled, paused.
   return { plan: "free", status: stripeStatus === "incomplete" ? "incomplete" : "canceled" };
 }
