@@ -541,12 +541,15 @@ transition:opacity var(--dur) var(--ease)}
 .pm-endorse a:hover{opacity:1}
 .pm-endorse img{width:90px;height:auto;display:block}
 .pm-endorse .svc{color:var(--ink-3)}
-/* One mark, two polarities. The app is dark and the marketing pages are light,
-   and a single-colour logo needs the opposite of whatever it sits on. */
-.pm-endorse .ph-dark{display:block}
-.pm-endorse .ph-light{display:none}
-body.wide .pm-endorse .ph-dark{display:none}
-body.wide .pm-endorse .ph-light{display:block}`;
+/* One mark, two polarities: a single-colour logo needs the opposite of the
+   ground it sits on, so it follows the theme (the same rules as the tokens). */
+.pm-endorse .ph-dark{display:none}
+.pm-endorse .ph-light{display:block}
+@media (prefers-color-scheme: dark){
+:root:not([data-theme="light"]) .pm-endorse .ph-dark{display:block}
+:root:not([data-theme="light"]) .pm-endorse .ph-light{display:none}}
+:root[data-theme="dark"] .pm-endorse .ph-dark{display:block}
+:root[data-theme="dark"] .pm-endorse .ph-light{display:none}`;
 var CSS_CONSENT = `.pm-consent{position:fixed;left:0;right:0;bottom:0;z-index:60;
 background:var(--glass-1);box-shadow:0 -1px 0 var(--hairline),var(--shadow-2);
 padding:13px clamp(16px,3.2vw,32px)}

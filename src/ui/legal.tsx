@@ -142,7 +142,7 @@ export var Footer = ({ compact }: FooterProps) => compact ? <footer class="pm-fo
  *
  * Last thing on the page, under the legal line: the product is the subject and
  * the group is the endorsement. The mark links out to PUSH Holding and ships in
- * both polarities because the marketing pages are light and the app is dark.
+ * both polarities, one for each theme (CSS in design.tsx picks).
  */
 export var Endorsement = () => <div class="pm-endorse">
   <span>{CREDIT_LINE}</span>
