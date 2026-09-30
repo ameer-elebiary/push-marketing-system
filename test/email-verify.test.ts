@@ -154,7 +154,7 @@ describe("other proofs of ownership count", () => {
     expect(w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM email_verifications").get()).toEqual({ n: 0 });
   });
 
-  it("accepting an emailed invite (new login) marks the invitee verified", async () => {
+  it("accepting an emailed invite (new login) does not confirm the address: the admin holds the link too", async () => {
     const { w, verifiedAt } = mailWorld();
     const admin = await w.signup("acme");
     w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(admin.accountId);
@@ -162,10 +162,10 @@ describe("other proofs of ownership count", () => {
     expect(inv.status).toBe(200);
     expect(verifiedAt("new@example.com")).toBeNull();
     expect((await w.browser().req("POST", "/auth/accept-invite", { token: inv.json.inviteToken, password: "new-password" })).status).toBe(200);
-    expect(verifiedAt("new@example.com")).not.toBeNull();
+    expect(verifiedAt("new@example.com")).toBeNull();
   });
 
-  it("accepting a join invite while logged in as that address marks it verified", async () => {
+  it("accepting a join invite does not confirm the address either", async () => {
     const { w, verifiedAt, rawSignup } = mailWorld();
     const admin = await w.signup("acme");
     w.db.sqlite.prepare("UPDATE accounts SET plan = 'pro' WHERE id = ?").run(admin.accountId);
@@ -173,7 +173,7 @@ describe("other proofs of ownership count", () => {
     const inv = await admin.b.req("POST", "/api/team/invite", { email: x.email, role: "viewer" });
     expect(inv.status).toBe(200);
     expect((await x.b.req("POST", "/auth/accept-invite", { token: inv.json.inviteToken })).status).toBe(200);
-    expect(verifiedAt(x.email)).not.toBeNull();
+    expect(verifiedAt(x.email)).toBeNull();
   });
 });
 

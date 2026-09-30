@@ -191,8 +191,9 @@ async function acceptJoin(c, token, invite) {
     return c.json({ error: "invite no longer valid" }, 400);
   }
   await spend();
-  // The invite went to this address, and the person holding it is logged in as it.
-  await markVerifiedStmt(c.env.DB, userId, Date.now()).run();
+  // Accepting an invite does NOT confirm the address: the admin who sent it
+  // also holds the link, so it proves nothing about who owns the inbox. The
+  // person confirms like anyone else (the banner's Resend).
   await switchSessionAccount(c.env.DB, sid, accountId);
   await auditAsUser(c.env.DB, accountId, userId, {
     action: "user.joined",
@@ -219,8 +220,8 @@ authRoutes.post("/accept-invite", rateLimit({ limit: 20, windowSec: 900, keyFn: 
   // password. Tokens from before 0010 have no ph and rely on the second guard.
   const ph = typeof invite.ph === "string" ? invite.ph : null;
   const res = await c.env.DB.prepare(
-    "UPDATE users SET password_hash = ?1, email_verified_at = COALESCE(email_verified_at, ?5) WHERE id = ?2 AND (?4 IS NULL OR password_hash = ?4) AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id = ?3) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id <> ?3)"
-  ).bind(hash, userId, accountId, ph, Date.now()).run();
+    "UPDATE users SET password_hash = ?1 WHERE id = ?2 AND (?4 IS NULL OR password_hash = ?4) AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id = ?3) AND NOT EXISTS (SELECT 1 FROM memberships WHERE user_id = ?2 AND account_id <> ?3)"
+  ).bind(hash, userId, accountId, ph).run();
   if (res.meta.changes !== 1) {
     await c.env.RL.delete("invite:" + token);
     return c.json({ error: "invite no longer valid" }, 400);
