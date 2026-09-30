@@ -6,6 +6,7 @@ import { sha256Hex } from "../auth/reset-token";
 import { recordAudit } from "../db/audit";
 import { auditAsUser } from "../db/audit-actor";
 import { getBrandForAccount } from "../db/brands";
+import { getBranding } from "../db/settings";
 import { addComment } from "../db/comments";
 import { notifyClientFeedback } from "../db/notifications";
 import { platformName } from "../email/templates";
@@ -149,7 +150,8 @@ clientReviewPublic.get("/:token", async (c) => {
   const named = link.brand_id
     ? await c.env.DB.prepare("SELECT name FROM brands WHERE id = ? AND account_id = ?").bind(link.brand_id, link.account_id).first()
     : await c.env.DB.prepare("SELECT name FROM accounts WHERE id = ?").bind(link.account_id).first();
-  return c.html(await page(ClientReviewPage({ token, name: String(named?.name ?? ""), posts: posts as any, answers, sent: c.req.query("sent") ?? null })), 200, NO_STORE);
+  const branding = await getBranding(c.env.DB, link.account_id);
+  return c.html(await page(ClientReviewPage({ token, name: String(named?.name ?? ""), posts: posts as any, answers, sent: c.req.query("sent") ?? null, branding })), 200, NO_STORE);
 });
 
 // Only the media of a post this link may show. /media needs a session; this

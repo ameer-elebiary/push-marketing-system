@@ -55,3 +55,12 @@ To stop reminder emails, see [Notifications and emails](notifications-and-emails
 ## Links on Instagram and TikTok
 
 Links in these captions cannot be tapped. Use a [link-in-bio page](link-in-bio.md) so people can still reach them.
+
+## Scroll
+
+Scroll is a shopping feed of short videos. An admin connects it in **Settings**, under **Channels**, with its ingest URL and key.
+
+- **Send to Scroll** (under **More** on a post) turns the post into a short video and sends it to your Scroll feed. It waits for review there.
+- **Sync Scroll sales** brings the views, taps and sales the post got on Scroll into **ROI**.
+
+Making the video needs a video generator set up on the server.

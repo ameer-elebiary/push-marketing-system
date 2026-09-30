@@ -38,9 +38,11 @@ Each post shows its channel, text, and image or video. Under each one the client
 
 They can add their name. Scheduled and live posts do not show.
 
+If you set up **White-label (your brand)** in **Settings**, under **Client-facing**, the page shows your logo, your brand name and your accent colour, the same as the client dashboard.
+
 ## What your team sees
 
-- A notification to approvers, admins and owners.
+- A notification to approvers, admins and owners, for example "Client says it looks good: …".
 - The client's words in the post's **Comments**, from "Client (name)".
 - A line under the post in Studio, for example "Client: Looks good" or "Client asked for changes: …".
 

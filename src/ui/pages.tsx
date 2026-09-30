@@ -1682,8 +1682,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +(p.status==='published'||p.needs_hand||__autoPost.indexOf(p.platform)<0?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
           +'<button type="button" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
           +(p.image_key?'<button type="button" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
-          +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
-          +'<button type="button" data-act="syncscroll" data-id="'+esc(p.id)+'">Sync Scroll sales</button>'
+          +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'" title="Turns this post into a short video and sends it to your Scroll shopping feed, where it waits for review. Connect Scroll in Settings first.">Send to Scroll</button>'
+          +'<button type="button" data-act="syncscroll" data-id="'+esc(p.id)+'" title="Brings the views, taps and sales this post got on Scroll into ROI.">Sync Scroll sales</button>'
           +'<button type="button" data-act="duplicate" data-id="'+esc(p.id)+'" title="Copy this post, with its image and video, as a new draft">Duplicate</button>'
           +'<button type="button" class="danger" data-act="delete" data-id="'+esc(p.id)+'">Delete</button>'
           +'</div></details>'
@@ -3083,7 +3083,7 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
           <input id="inviteLink" readonly class="mono" style="flex:1;min-width:200px;margin:0" />
           <button type="button" class="btn" onclick="copyInvite()">Copy</button>
         </div>
-        <p class="pm-note">{"Send this link to your teammate \u2014 it works once, expires in 7 days."}</p>
+        <p class="pm-note" id="inviteNote" role="status">{"Send this link to your teammate. It works once and ends in 7 days."}</p>
       </div>
     </Panel>
   </div>
@@ -3142,6 +3142,13 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
           // again produced http://sitehttp://site/join and every invite was dead.
           const full=j.inviteUrl;
           document.getElementById('inviteLink').value=full;
+          // Say what really happened to the email, so nobody waits for one that never left.
+          document.getElementById('inviteNote').textContent=(j.emailed
+            ? 'We emailed the invite to '+d.email+'. You can also copy the link and send it yourself.'
+            : j.email_set_up
+            ? 'We could not email the invite. Copy the link and send it to '+d.email+' yourself.'
+            : 'Email is not set up on this server, so copy the link and send it to '+d.email+' yourself.')
+            +' It works once and ends in 7 days.';
           document.getElementById('inviteResult').style.display='block';
           f.reset();
           await loadMembers();
@@ -3567,7 +3574,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
         <h3 style="margin:0 0 4px">Connect Scroll</h3>
         <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
-          Push promos into your Scroll shopping feed (pending review). Needs a video generator to be configured before it can auto-post.
+          {"Scroll is a shopping feed of short videos. Once connected, Send to Scroll (under More on a post) turns the post into a short video and sends it to your Scroll feed, where it waits for review. Sync Scroll sales then brings its views, taps and sales into ROI. Making the video needs a video generator set up on this server."}
         </p>
         <form onsubmit="return connectScroll(this)">
           <label>Ingest URL</label>
@@ -4348,7 +4355,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           const d=Object.fromEntries(new FormData(f).entries());
           const r=await fetch('/api/connections/'+platform,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
           const j=await r.json();
-          if(r.ok){ alert(platform+' connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
+          if(r.ok){ alert(pmPlat(platform)+' connected'); f.reset(); await loadConnections(); } else { alert(j.error||'Could not connect'); }
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function connectMastodon(f){ event.preventDefault();
@@ -4383,7 +4390,10 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         } finally { btn.disabled=false; btn.textContent=label; }
         return false; }
       async function disconnect(platform){
-        if(!confirm('Disconnect '+platform+'? Publishing to it will fall back to the placeholder.')) return;
+        var name=pmPlat(platform);
+        if(!confirm('Disconnect '+name+'? '+(platform==='linkedin'
+          ? 'LinkedIn posts will then be posted by hand, with a reminder when each one is due.'
+          : 'mrkd stops posting to it. Posts scheduled for it will not go out until you connect it again.'))) return;
         const r=await fetch('/api/connections/'+encodeURIComponent(platform),{method:'DELETE'});
         if(!r.ok){ alert((await r.json()).error||'Could not disconnect'); return; }
         await loadConnections();

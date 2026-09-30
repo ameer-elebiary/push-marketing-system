@@ -73,7 +73,8 @@ teamRoutes.post("/invite", requireRole("admin"), async (c) => {
     summary: `Invited ${email} as ${role}`,
     meta: { email, role, emailed: emailRes.sent, existing_login: !!existing }
   });
-  return c.json({ inviteToken: token, inviteUrl, emailed: emailRes.sent });
+  // emailed: it really went out. email_set_up: this server can send mail at all.
+  return c.json({ inviteToken: token, inviteUrl, emailed: emailRes.sent, email_set_up: !!c.env.RESEND_API_KEY });
 });
 teamRoutes.patch("/:userId", requireRole("admin"), async (c) => {
   const accountId = c.get("accountId");

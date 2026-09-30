@@ -36,6 +36,22 @@ async function world() {
 }
 
 describe("client review link", () => {
+  it("wears the account's white-label, like the shared dashboard", async () => {
+    const { w, a, post, link, page } = await world();
+    await post("Fresh beans are in");
+    const l = await link();
+    const plain = await page(l.token);
+    expect(plain.html).toContain("Made with");
+    expect(plain.html).not.toContain("/wl-logo/");
+    w.db.sqlite.prepare("INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING").run(a.accountId);
+    w.db.sqlite.prepare("UPDATE settings SET wl_brand_name = ?, wl_accent = ?, wl_logo_key = ? WHERE account_id = ?").run("Nile Agency", "#AA2200", `${a.accountId}/wl/logo.png`, a.accountId);
+    const branded = await page(l.token);
+    expect(branded.html).toContain(`src="/wl-logo/${a.accountId}"`);
+    expect(branded.html).toContain("Nile Agency");
+    expect(branded.html).toContain("--accent:#aa2200");
+    expect(branded.html).not.toContain("Made with");
+  });
+
   it("stores only the token's hash, shows the URL once, and revoking kills it", async () => {
     const { w, a, q, post, link, page, send } = await world();
     const id = await post("Fresh beans are in");

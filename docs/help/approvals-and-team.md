@@ -24,7 +24,7 @@ Admins and owners can invite. Confirm your own email first.
 1. Open **Team**.
 2. Under **Invite a teammate**, type their **Email** and pick a **Role**.
 3. Press **Create invite**.
-4. Press **Copy** and send them the link. mrkd also emails it to them.
+4. mrkd emails them the invite. The page says if the email went. If it did not, press **Copy** and send them the link yourself.
 
 The link works once and ends after 7 days. You cannot give a role higher than your own. To change a role later, pick a new one next to the person's name. **Remove** takes them off the team.
 

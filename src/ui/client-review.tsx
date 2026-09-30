@@ -2,6 +2,7 @@ import { Layout } from "./layout";
 import { Mark } from "./design";
 import { PRODUCT_NAME } from "../brand/identity";
 import { platformName } from "../email/templates";
+import { brandPalette } from "./brand-accent";
 
 // The page a client opens from a review link (/c/<token>). No app chrome, no
 // login: the posts waiting for sign-off, and a way to answer each one. The
@@ -30,6 +31,8 @@ var CR_CSS = `
 .cr .made{margin-top:34px;display:flex;align-items:center;gap:8px;justify-content:center;font-size:12.5px;color:var(--ink-3)}
 .cr .made a{color:var(--ink-3)}
 .cr .made svg{width:16px;height:16px}
+.cr-by{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+.cr-by img{max-height:36px;max-width:180px;border-radius:6px}
 `;
 var CR_JS = `
 (function(){
@@ -53,10 +56,24 @@ type Answer = { decision: string; note?: string | null; name?: string | null; cr
 
 var Made = () => <p class="made"><Mark />{"Made with "}<a href="/">{PRODUCT_NAME}</a></p>;
 
-export var ClientReviewPage = ({ token, name, posts, answers, sent }: { token: string; name: string; posts: Post[]; answers: Record<string, Answer>; sent?: string | null }) => (
-  <Layout title="Posts for your review" noindex>
+type Branding = { name: string; accent: string; logoUrl: string | null; whiteLabeled: boolean };
+// The same white-label the shared dashboard wears (getBranding): the agency's
+// logo and name on top, its accent on the buttons, and no "Made with" line.
+var DEFAULT_ACCENT = "#0071e3";
+var accentStyle = (b?: Branding | null) => {
+  if (!b?.accent || b.accent.toLowerCase() === DEFAULT_ACCENT) return undefined;
+  const p = brandPalette(b.accent);
+  return `--accent:${p.hex};--accent-press:${p.press};--accent-ink:${p.inkLight};--accent-on:${p.onBrand}`;
+};
+var ByLine = ({ b }: { b?: Branding | null }) => b?.logoUrl || b?.whiteLabeled
+  ? <p class="cr-by">{b.logoUrl ? <img src={b.logoUrl} alt={b.whiteLabeled ? b.name : ""} /> : null}{b.whiteLabeled ? <span>{b.name}</span> : null}</p>
+  : null;
+
+export var ClientReviewPage = ({ token, name, posts, answers, sent, branding }: { token: string; name: string; posts: Post[]; answers: Record<string, Answer>; sent?: string | null; branding?: Branding | null }) => (
+  <Layout title={branding?.whiteLabeled ? `Posts for your review \u2014 ${branding.name}` : "Posts for your review"} noindex>
     <style dangerouslySetInnerHTML={{ __html: CR_CSS }} />
-    <div class="cr">
+    <div class="cr" style={accentStyle(branding)}>
+      <ByLine b={branding} />
       {name ? <p class="who" dir="auto" lang={lang(name)}>{name}</p> : null}
       <h1>{"Posts for your review"}</h1>
       <p class="sub">{"Read each post and tell the team what you think. Your answer goes straight to them. They make the final call and publish."}</p>
@@ -95,7 +112,7 @@ export var ClientReviewPage = ({ token, name, posts, answers, sent }: { token: s
           </article>
         );
       }) : <p class="empty">{"Nothing is waiting for your review right now. Check back when the team sends new posts."}</p>}
-      <Made />
+      {branding?.whiteLabeled ? null : <Made />}
     </div>
     <script dangerouslySetInnerHTML={{ __html: CR_JS }} />
   </Layout>
