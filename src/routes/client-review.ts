@@ -198,7 +198,7 @@ clientReviewPublic.post("/:token/posts/:postId/feedback", async (c) => {
   const said = decision === "approved" ? "Looks good" + (note ? `: ${note}` : "") : `Asked for changes: ${note}`;
   await addComment(c.env.DB, link.account_id, post.id, null, said, "client", who);
   const lead = snippet(post.body) ?? platformName(post.platform);
-  await notifyClientFeedback(c.env.DB, post, decision === "approved" ? `Client approved: ${lead}` : `Client asked for changes: ${lead}`, note || null, now);
+  await notifyClientFeedback(c.env.DB, post, decision === "approved" ? `Client says it looks good: ${lead}` : `Client asked for changes: ${lead}`, note || null, now);
   // The trail records that an answer came in, not what was said: audit_log is
   // append-only and outlives the account, and a client's words do not belong there.
   await recordAudit(c.env.DB, {

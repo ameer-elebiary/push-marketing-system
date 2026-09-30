@@ -58,7 +58,7 @@ function approvalDigestEmail(d, queueUrl, unsubUrl = null) {
     ${more}
     ${emailButton(queueUrl, "Open Review")}`, {
     context: d.accountName,
-    footerNote: unsubUrl ? `Don't want these? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : "Turn these off in Settings, under Notifications."
+    footerNote: unsubUrl ? `This is your review summary, sent on weekdays while posts wait. Don't want it? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : "This is your review summary. Turn it off in Settings, under Notifications."
   });
   const text = `${d.pending} ${noun} waiting for your review in ${d.accountName}. The oldest has waited ${oldest}. Open Review: ${queueUrl}`;
   return { subject, html, text };

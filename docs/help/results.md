@@ -34,7 +34,7 @@ It fills impressions, clicks, likes, comments and shares. Type spend and revenue
 
 Some numbers arrive without typing:
 
-- **Link clicks**, when click tracking is on (Settings, **Attribution**).
+- **Link clicks**, when click tracking is on (**Settings**, **Link attribution**).
 - **Store sales**, when your store is connected. See [Track sales from your store](sales-tracking.md).
 - **Likes, replies and reposts** on Bluesky and Mastodon.
 

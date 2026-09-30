@@ -35,6 +35,9 @@ import { notify } from "../db/notifications";
 import { handoffOpenUrl, isHandoff, needsHand, publishToChannel } from "../publish/connector";
 import { safeHttpUrl } from "../research/url";
 import { platformName } from "../email/templates";
+import { statusLabel } from "../ui/design";
+// A status as people say it, for error messages: "in review", not "pending_review".
+const word = (s) => statusLabel(s).toLowerCase();
 import { GENERATABLE_PLATFORMS } from "../publish/limits";
 import { csvObjects } from "../export/csv";
 import { clicksByPost, pruneCodes } from "../publish/tracking";
@@ -402,7 +405,14 @@ studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
     "SELECT post_id, decision, note, name, created_at FROM client_feedback WHERE rowid IN (SELECT MAX(rowid) FROM client_feedback WHERE account_id = ? GROUP BY post_id)"
   ).bind(accountId).all();
   const latest = new Map((results as any[]).map((r) => [r.post_id, { decision: r.decision, note: r.note, name: r.name, created_at: r.created_at }]));
-  return c.json({ posts: posts.map((p) => (latest.has(p.id) ? { ...p, client_feedback: latest.get(p.id) } : p)) });
+  // Posted by a person or by mrkd: the same rule the handoff and the scheduler
+  // use, so the buttons match what will really happen (LinkedIn depends on the
+  // sign-in).
+  const hand = new Map<string, boolean>();
+  for (const pl of new Set<string>(posts.map((p) => String(p.platform)).filter(isHandoff))) {
+    hand.set(pl, needsHand(pl, await resolveConnection(c.env, accountId, pl).catch(() => null)));
+  }
+  return c.json({ posts: posts.map((p) => ({ ...p, needs_hand: hand.get(p.platform) ?? false, ...(latest.has(p.id) ? { client_feedback: latest.get(p.id) } : {}) })) });
 });
 studioRoutes.get("/activation", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");
@@ -442,7 +452,7 @@ studioRoutes.post("/posts/:id/submit", requireRole("editor"), workflowLimit, asy
   }
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
-  return c.json({ error: `cannot submit a post in status "${post.status}"` }, 409);
+  return c.json({ error: `a post that is ${word(post.status)} cannot be submitted` }, 409);
 });
 studioRoutes.post("/posts/:id/review", requireRole("approver"), workflowLimit, async (c) => {
   const accountId = c.get("accountId");
@@ -458,7 +468,7 @@ studioRoutes.post("/posts/:id/review", requireRole("approver"), workflowLimit, a
   const clean = normalizeNote(note);
   const result = await decideOnPost(c.env, accountId, userId, post, decision, clean);
   if (result.outcome === "illegal")
-    return c.json({ error: `cannot review a post in status "${post.status}"` }, 409);
+    return c.json({ error: `a post that is ${word(post.status)} cannot be reviewed` }, 409);
   if (result.outcome === "blocked")
     return c.json({ error: result.message, reason: result.reason }, 403);
   const after = result.outcome === "partial" ? "pending_review" : decision;
@@ -519,7 +529,7 @@ studioRoutes.delete("/comments/:commentId", requireRole("editor"), async (c) => 
   const comment = await getComment(c.env.DB, accountId, commentId);
   if (!comment) return c.json({ error: "not found" }, 404);
   if (comment.user_id !== userId) {
-    if (!atLeast(c.get("role"), "admin")) return c.json({ error: "insufficient role" }, 403);
+    if (!atLeast(c.get("role"), "admin")) return c.json({ error: "your role cannot do this" }, 403);
   }
   await deleteComment(c.env.DB, accountId, commentId);
   await auditAsUser(c.env.DB, accountId, userId, {
@@ -629,10 +639,10 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
   const isDecision = status === "approved" || status === "rejected";
   const willReview = isDecision && existing.status !== "published";
   if (isDecision) {
-    if (!atLeast(c.get("role"), "approver")) return c.json({ error: "insufficient role" }, 403);
+    if (!atLeast(c.get("role"), "approver")) return c.json({ error: "your role cannot do this" }, 403);
   }
   if (willReview && !canReview(existing.status))
-    return c.json({ error: `cannot review a post in status "${existing.status}"` }, 409);
+    return c.json({ error: `a post that is ${word(existing.status)} cannot be reviewed` }, 409);
   if (willReview && status === "approved") {
     const policy = await getApprovalPolicy(c.env.DB, accountId);
     const casts = await listApprovals(c.env.DB, accountId, id);
@@ -719,7 +729,7 @@ studioRoutes.post("/posts/bulk", requireRole("editor"), async (c) => {
     return c.json({ error: "bad action" }, 400);
   if (ids.length > 200) return c.json({ error: "too many" }, 400);
   if (action === "approve" || action === "reject") {
-    if (!atLeast(c.get("role"), "approver")) return c.json({ error: "insufficient role" }, 403);
+    if (!atLeast(c.get("role"), "approver")) return c.json({ error: "your role cannot do this" }, 403);
   }
   const userId = c.get("userId");
   const uniqueIds = [...new Set(ids.map(String))];
@@ -766,7 +776,7 @@ var NEVER_SHIPPABLE = ["rejected", "pending_review"];
 // of having sent it, and Mastodon's idempotency key lasts an hour.
 var ALREADY_PUBLISHED = "this post is already published \u2014 duplicate it to post it again";
 function terminalRefusal(status, verb) {
-  return NEVER_SHIPPABLE.includes(status) ? `a ${status} post cannot be ${verb} \u2014 resubmit it for review first` : null;
+  return NEVER_SHIPPABLE.includes(status) ? `a post that is ${word(status)} cannot be ${verb} \u2014 resubmit it for review first` : null;
 }
 /**
  * Every check that stands between a post and the queue, then the queueing.
@@ -989,7 +999,7 @@ studioRoutes.post("/posts/:id/handoff", requireRole("editor"), async (c) => {
     const tracking = !!(await getSettings(c.env.DB, c.get("accountId"))).link_tracking;
     const cant = `Links in ${platformName(post.platform)} captions do not click.`;
     linkNote = !tracking
-      ? `${cant} Turn on link tracking and a link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`
+      ? `${cant} Turn on click tracking and a link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`
       : brand?.bio_slug && brand?.bio_on
       ? `${cant} Your bio page lists this post's links once you mark it posted: ${origin}/b/${brand.bio_slug}`
       : `${cant} Turn on your link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`;
@@ -1022,7 +1032,7 @@ studioRoutes.post("/posts/:id/retry-publish", requireRole("approver"), workflowL
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
   if (post.status !== "failed")
-    return c.json({ error: `only a failed post can be retried \u2014 this one is ${post.status}` }, 409);
+    return c.json({ error: `only a failed post can be retried \u2014 this one is ${word(post.status)}` }, 409);
   const whenMs = nowMs();
   if (!await retryFailedPublish(c.env.DB, accountId, id, whenMs))
     return c.json({ error: "post is no longer failed" }, 409);
@@ -1053,7 +1063,7 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), rateLimit({ lim
   const resolved = await resolveConnectionOr409(c, accountId, "scroll");
   if (resolved.response) return resolved.response;
   const conn = resolved.conn;
-  if (!conn) return c.json({ error: "connect Scroll first (Settings \u2192 Connected channels)", configured: false }, 400);
+  if (!conn) return c.json({ error: "connect Scroll first (Settings \u2192 Channels)", configured: false }, 400);
   // Reuse the post's video when it already has one, rather than paying for
   // (or waiting on) a second render of the same thing.
   let video;

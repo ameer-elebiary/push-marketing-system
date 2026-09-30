@@ -255,7 +255,7 @@ app.get("/unsubscribe/:token", async (c) => {
 app.post("/unsubscribe/:token", async (c) => {
   const claim = await verifyUnsubscribeToken(c.env.CREDENTIALS_KEY, c.req.param("token"));
   if (!claim) return c.html(<UnsubscribePage ok={false} />, 400);
-  const key = claim.kind === "weekly" ? "weekly_digest" : claim.kind === "reminders" ? "post_reminders" : "approval_digest";
+  const key = claim.kind === "weekly" ? "weekly_digest" : claim.kind === "reminders" ? "post_reminders" : claim.kind === "decisions" ? "decision_emails" : "approval_digest";
   await setNotifyPrefs(c.env.DB, claim.accountId, claim.userId, { [key]: false });
   return c.html(<UnsubscribePage ok={true} kind={claim.kind} />);
 });

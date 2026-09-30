@@ -15,13 +15,13 @@ A link-in-bio page fixes this. You put one address in your profile's bio. The pa
 
 ## Before you start
 
-- Click tracking must be on. It is part of the paid plans. Open **Settings**, choose **Attribution**, and tick **Track clicks with short links**. If it is off, the card says: "Link tracking is off, so this page would stay empty."
+- Click tracking must be on. It is part of the paid plans. Open **Settings**, choose **Link attribution**, and tick **Track clicks with short links**. If it is off, the card says: "Click tracking is off, so this page would stay empty."
 - You need to be an **admin** or **owner** to save the page.
 - Each brand has its own page. The page is for the brand you have open in **Studio**.
 
 ## Set it up
 
-1. Open **Settings** and choose **Attribution**.
+1. Open **Settings** and choose **Link attribution**.
 2. Find the **Link-in-bio page** card.
 3. Type an address, for example `nimbus-coffee`. Use 3 to 40 lowercase letters, numbers or hyphens.
 4. Press **Save**.

@@ -1,9 +1,10 @@
 import type { Env } from "../types";
 import { atLeast } from "../auth/roles";
 import { findMember, listMembers } from "../db/accounts";
-import { notify } from "../db/notifications";
+import { getNotifyPrefs, notify } from "../db/notifications";
+import { unsubscribeHeaders, unsubscribeUrl } from "./unsubscribe";
 import { sendEmail } from "../email/send";
-import { approvalEmail, rejectionEmail } from "../email/templates";
+import { approvalEmail, platformName, rejectionEmail } from "../email/templates";
 
 // src/notify/workflow.ts
 var SNIPPET_CHARS = 140;
@@ -25,7 +26,7 @@ export async function notifyDecision(env: Env, accountId, actorUserId, post, dec
       kind: rejected ? "post.rejected" : "post.approved",
       entity_type: "post",
       entity_id: post.id,
-      title: `Your ${post.platform} post was ${decision}`,
+      title: `Your ${platformName(post.platform)} post was ${decision}`,
       // The rejection note is the whole point of this notification. When there is no
       // note, fall back to a glimpse of the post so the row still identifies itself.
       body: note ?? snippet(post.body)
@@ -36,9 +37,11 @@ export async function notifyDecision(env: Env, accountId, actorUserId, post, dec
     // exist through another account, and must not keep getting this one's mail.
     const user = await findMember(env.DB, accountId, recipient).catch(() => null);
     if (!user?.email) return;
+    if (!(await getNotifyPrefs(env.DB, accountId, recipient)).decision_emails) return;
     const appUrl = `${env.APP_ORIGIN}/app#post-${post.id}`;
-    const tpl = rejected ? rejectionEmail({ platform: post.platform, note: note ?? null, appUrl }) : approvalEmail({ platform: post.platform, note: note ?? null, appUrl });
-    await sendEmail(env, { to: user.email, subject: tpl.subject, html: tpl.html, text: tpl.text });
+    const unsubUrl = env.APP_ORIGIN ? await unsubscribeUrl(env.APP_ORIGIN.replace(/\/$/, ""), env.CREDENTIALS_KEY, "decisions", accountId, recipient) : null;
+    const tpl = rejected ? rejectionEmail({ platform: post.platform, note: note ?? null, appUrl, unsubUrl }) : approvalEmail({ platform: post.platform, note: note ?? null, appUrl, unsubUrl });
+    await sendEmail(env, { to: user.email, subject: tpl.subject, html: tpl.html, text: tpl.text, headers: unsubscribeHeaders(unsubUrl) });
   } catch {
   }
 }
@@ -57,7 +60,7 @@ export async function notifyComment(env: Env, accountId, actorUserId, post, comm
         kind: "post.commented",
         entity_type: "post",
         entity_id: post.id,
-        title: `New comment on a ${post.platform} post`,
+        title: `New comment on a ${platformName(post.platform)} post`,
         body
       });
     }
@@ -79,7 +82,7 @@ export async function notifyApprovalNeeded(env: Env, accountId, actorUserId, pos
         kind: "post.approval_needed",
         entity_type: "post",
         entity_id: post.id,
-        title: `A ${post.platform} post has ${progress.have} of ${progress.need} approvals \u2014 it needs yours`,
+        title: `A ${platformName(post.platform)} post has ${progress.have} of ${progress.need} approvals \u2014 it needs yours`,
         body
       });
     }
@@ -100,7 +103,7 @@ export async function notifyPublishAbandoned(env: Env, accountId, post, detail) 
         kind: "post.publish_abandoned",
         entity_type: "post",
         entity_id: post.id,
-        title: `Your ${post.platform} post could not be published`,
+        title: `Your ${platformName(post.platform)} post could not be published`,
         // `detail.error` is already sanitised by src/publish/failure.ts before it is
         // written anywhere. It is repeated here because "it failed" without "why" sends
         // the reader hunting, and the why is usually the whole fix ("Unauthorized" =
@@ -123,7 +126,7 @@ export async function notifySubmitted(env: Env, accountId, actorUserId, post) {
         kind: "post.submitted",
         entity_type: "post",
         entity_id: post.id,
-        title: `A ${post.platform} post is waiting for your review`,
+        title: `A ${platformName(post.platform)} post is waiting for your review`,
         body
       });
     }

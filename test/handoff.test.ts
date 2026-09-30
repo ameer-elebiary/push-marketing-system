@@ -27,9 +27,11 @@ describe("hand-posted channels", () => {
     expect(HANDOFF_PLATFORMS).toEqual(["instagram", "linkedin", "tiktok", "facebook", "x", "threads", "whatsapp"]);
     expect(handoffOpenUrl("whatsapp", "Eid offer")).toBe("https://wa.me/?text=Eid%20offer");
     expect(isHandoff("telegram")).toBe(false);
+    // The Studio no longer keeps its own list: each post says whether a person posts it.
     const page = readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
-    const literal = /var __handoff=\[([^\]]*)\]/.exec(page)![1].split(",").map((s) => s.trim().replace(/'/g, ""));
-    expect(literal).toEqual(HANDOFF_PLATFORMS);
+    expect(page).not.toContain("var __handoff=");
+    expect(page).toContain("p.needs_hand && (p.status==='approved'");
+    expect(page).toContain("p.status==='published'||p.needs_hand||__autoPost.indexOf(p.platform)<0");
     expect(handoffOpenUrl("x", "a b")).toBe("https://x.com/intent/post?text=a%20b");
     expect(handoffOpenUrl("instagram", "x")).toBe("https://www.instagram.com/");
   });
@@ -117,7 +119,7 @@ describe("post reminder emails", () => {
     const claim = await verifyUnsubscribeToken(w.env.CREDENTIALS_KEY, link!.split("/unsubscribe/")[1]);
     expect(claim).toMatchObject({ kind: "reminders" });
     await setNotifyPrefs(w.db, a.accountId, a.userId, { post_reminders: false });
-    expect(await getNotifyPrefs(w.db, a.accountId, a.userId)).toEqual({ approval_digest: true, weekly_digest: true, post_reminders: false });
+    expect(await getNotifyPrefs(w.db, a.accountId, a.userId)).toEqual({ approval_digest: true, weekly_digest: true, post_reminders: false, decision_emails: true });
   });
 });
 
@@ -136,13 +138,18 @@ describe("review fixes", () => {
     const { upsertConnection } = await import("../src/db/connections");
     const { needsHand } = await import("../src/publish/connector");
     const { w, a, post } = await world("linkedin");
+    // Not signed in: a person posts it.
+    expect((await a.b.req("GET", "/api/studio/posts")).json.posts[0].needs_hand).toBe(true);
     const save = async (expiresAt: number) => upsertConnection(w.db, a.accountId, "linkedin",
       await encryptSecret(JSON.stringify({ accessToken: "t", personUrn: "urn:li:person:1", expiresAt }), w.env.CREDENTIALS_KEY));
     await save(Date.now() + 86_400_000);
     const r = await a.b.req("POST", `/api/studio/posts/${post.id}/handoff`);
     expect(r.status).toBe(409);
     expect(r.json.error).toContain("connected");
+    const handFlag = async () => (await a.b.req("GET", "/api/studio/posts")).json.posts.find((p: any) => p.id === post.id).needs_hand;
+    expect(await handFlag()).toBe(false);
     await save(Date.now() - 1000);
+    expect(await handFlag()).toBe(true);
     expect((await a.b.req("POST", `/api/studio/posts/${post.id}/handoff`)).status).toBe(200);
     expect(needsHand("linkedin", { creds: { expiresAt: 5 } }, 10)).toBe(true);
     expect(needsHand("linkedin", { creds: { expiresAt: 50 } }, 10)).toBe(false);

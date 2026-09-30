@@ -12,12 +12,12 @@ When your store is connected, you do not type sales in. Your store tells mrkd ab
 ## Before you start
 
 - You need to be an **admin** or **owner**.
-- Click tracking must be on (a paid plan feature). In **Settings**, choose **Attribution** and tick **Track clicks with short links**. Only posts published after this carry tracked links.
+- Click tracking must be on (a paid plan feature). In **Settings**, choose **Link attribution** and tick **Track clicks with short links**. Only posts published after this carry tracked links.
 - Check your currency. In **Settings**, under **Account**, look at **Reporting currency**. Your store's orders must be in the same currency. An order in another currency is skipped. Changing the currency relabels your numbers; it does not convert them.
 
 ## Create the webhook URL
 
-1. Open **Settings** and choose **Attribution**.
+1. Open **Settings** and choose **Link attribution**.
 2. In **Sales from your store**, press **Create webhook URL**.
 3. Press **Copy**. You see this URL only once. Treat it like a password.
 

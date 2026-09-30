@@ -25,6 +25,12 @@ export async function addFact(db, accountId, brandId, kind, content) {
   await db.prepare("INSERT INTO brand_facts (id,brand_id,account_id,kind,content,created_at) VALUES (?,?,?,?,?,?)").bind(id, brandId, accountId, kind, content, Date.now()).run();
   return id;
 }
+// Brand form fields hold one fact each: edit the oldest of that kind, or add it.
+export async function setFirstFact(db, accountId, brandId, kind, content) {
+  const f = await db.prepare("SELECT id FROM brand_facts WHERE account_id = ? AND brand_id = ? AND kind = ? ORDER BY created_at LIMIT 1").bind(accountId, brandId, kind).first();
+  if (f) await updateFact(db, accountId, f.id, content);
+  else await addFact(db, accountId, brandId, kind, content);
+}
 export async function listFacts(db, accountId, brandId) {
   const { results } = await db.prepare("SELECT * FROM brand_facts WHERE account_id = ? AND brand_id = ? ORDER BY created_at").bind(accountId, brandId).all();
   return results;

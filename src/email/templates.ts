@@ -59,6 +59,13 @@ This link works once and expires in ${mins} minutes.
 If you didn't ask for this, ignore this email \u2014 nothing has changed and your password stays exactly as it is.`;
   return { subject, html, text };
 }
+// Approved/rejected emails can be turned off on their own, like the others.
+function decisionFooter(unsubUrl?: string | null) {
+  return { footerNote: unsubUrl ? `Don’t want these? <a href="${unsubUrl}" style="color:#636B7A">Stop approve and reject emails</a>. The app still tells you.` : undefined };
+}
+function decisionTextFooter(unsubUrl?: string | null) {
+  return unsubUrl ? `\n\nStop approve and reject emails: ${unsubUrl}` : "";
+}
 export function rejectionEmail(opts) {
   const subject = `Your ${platformName(opts.platform)} post was rejected`;
   const note = opts.note ? emailNote(opts.note, "bad") : `<p style="color:#636B7A">No note was left with the rejection.</p>`;
@@ -68,8 +75,8 @@ export function rejectionEmail(opts) {
     ${note}
     <p>Edit it and submit it again whenever you're ready.</p>
     ${emailButton(opts.appUrl, "Open the post")}
-  `);
-  const text = `Your ${platformName(opts.platform)} post was rejected.${opts.note ? ` Note: ${opts.note}` : ""} Edit and resubmit: ${opts.appUrl}`;
+  `, decisionFooter(opts.unsubUrl));
+  const text = `Your ${platformName(opts.platform)} post was rejected.${opts.note ? ` Note: ${opts.note}` : ""} Edit and resubmit: ${opts.appUrl}${decisionTextFooter(opts.unsubUrl)}`;
   return { subject, html, text };
 }
 export function approvalEmail(opts) {
@@ -80,8 +87,8 @@ export function approvalEmail(opts) {
     <p>It's cleared review and is ready to go out.</p>
     ${note}
     ${emailButton(opts.appUrl, "Open the post")}
-  `);
-  const text = `Your ${platformName(opts.platform)} post was approved.${opts.note ? ` Note: ${opts.note}` : ""} ${opts.appUrl}`;
+  `, decisionFooter(opts.unsubUrl));
+  const text = `Your ${platformName(opts.platform)} post was approved.${opts.note ? ` Note: ${opts.note}` : ""} ${opts.appUrl}${decisionTextFooter(opts.unsubUrl)}`;
   return { subject, html, text };
 }
 export function handoffDueEmail(opts: { platform: string; snippet: string; full?: boolean; postUrl: string; unsubUrl?: string | null }) {
@@ -132,6 +139,6 @@ export function emailFrame(inner, opts: { context?: string; footerNote?: string 
 export function emailTitle(text) {
   return `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:${INK}">${text}</h1>`;
 }
-function wrap(inner) {
-  return emailFrame(inner);
+function wrap(inner, opts: { footerNote?: string } = {}) {
+  return emailFrame(inner, opts);
 }

@@ -8,7 +8,7 @@ import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
 import { importBrandFromUrl } from "../brain/importer";
 import { auditAsUser } from "../db/audit-actor";
-import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBrandForAccount, getFact, listBrandImageKeys, listBrands, listFacts, renameBrand, resolveActiveBrand, updateFact, setBrandLanguage } from "../db/brands";
+import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBrandForAccount, getFact, listBrandImageKeys, listBrands, listFacts, renameBrand, resolveActiveBrand, setFirstFact, updateFact, setBrandLanguage } from "../db/brands";
 import { deleteMediaKeys } from "../db/media";
 import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
@@ -106,14 +106,20 @@ brandRoutes.post("/active", requireRole("editor"), async (c) => {
 brandRoutes.patch("/:brandId", requireRole("editor"), async (c) => {
   const accountId = c.get("accountId");
   const brandId = c.req.param("brandId");
-  const { name, language } = await c.req.json().catch(() => ({}));
-  if (!name && language === void 0) return c.json({ error: "name or language required" }, 400);
+  const { name, language, voice, audience, dont } = await c.req.json().catch(() => ({}));
+  // The brand form saves name, voice, audience and one rule onto the loaded brand.
+  const fields = { voice, audience, dont };
+  const hasFacts = Object.values(fields).some((v) => typeof v === "string" && v.trim());
+  if (!name && language === void 0 && !hasFacts) return c.json({ error: "name or language required" }, 400);
   if (language !== void 0 && !isContentLanguage(language))
     return c.json({ error: `language must be one of ${Object.keys(CONTENT_LANGUAGES).join(", ")}` }, 400);
   const brand = await getBrandForAccount(c.env.DB, accountId, brandId);
   if (!brand) return c.json({ error: "not found" }, 404);
   if (name) await renameBrand(c.env.DB, accountId, brandId, name);
   if (language !== void 0) await setBrandLanguage(c.env.DB, accountId, brandId, language);
+  for (const [kind, v] of Object.entries(fields)) {
+    if (typeof v === "string" && v.trim()) await setFirstFact(c.env.DB, accountId, brandId, kind, v.trim());
+  }
   return c.json({ ok: true });
 });
 brandRoutes.delete("/:brandId", requireRole("admin"), async (c) => {

@@ -25,6 +25,10 @@ When LinkedIn is connected, mrkd posts your LinkedIn posts to a personal LinkedI
 
 In the channel list, LinkedIn now shows your name, **connected**, and the date the sign-in lasts until.
 
+Press **Check** next to LinkedIn to test the sign-in. mrkd asks LinkedIn whose account it is and posts nothing. You see "signed in as (name), until (date)", or a reason to sign in again.
+
+While LinkedIn is signed in, LinkedIn posts in Studio show **Publish now**. While it is not, they show **Post it yourself**.
+
 If you see "LinkedIn sign-in is not set up on this server yet", LinkedIn is not turned on for this workspace. You can still post LinkedIn posts by hand.
 
 ## Keep the sign-in fresh

@@ -691,6 +691,12 @@ export var DESIGN_CSS = [
   CSS_MOTION_DISCIPLINE,
   CSS_DARK_MODE_DESIGNED_NOT_INVERTED
 ].join("\n");
+// A post's status in words. The one map: filters, pills and step labels all read it.
+export var STATUS_LABEL: Record<string, string> = {
+  draft: "Draft", pending_review: "In review", approved: "Approved", ready: "Ready",
+  scheduled: "Scheduled", published: "Live", rejected: "Rejected", failed: "Failed"
+};
+export var statusLabel = (s: string) => Object.prototype.hasOwnProperty.call(STATUS_LABEL, s) ? STATUS_LABEL[s] : String(s ?? "");
 export var UI_JS = `
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 async function logout(){ await fetch('/auth/logout',{method:'POST'}); location.href='/'; }
@@ -728,15 +734,17 @@ try{ document.addEventListener('DOMContentLoaded',function(){ document.querySele
 // draft 1, waiting on a person 2, queued to go 3, live 4. Failed and rejected are
 // not a step on the way to live, so they keep their pill. The label is plain words:
 // the shards are learnable, but nobody should have to learn them to read a row.
-var PM_STEP={draft:[1,'Draft'],pending_review:[2,'In review'],approved:[3,'Approved'],ready:[3,'Ready'],
-  scheduled:[3,'Scheduled'],published:[4,'Live']};
+var PM_STATUS=${JSON.stringify(STATUS_LABEL)};
+function pmStatus(s){ return Object.prototype.hasOwnProperty.call(PM_STATUS,s)?PM_STATUS[s]:String(s==null?'':s); }
+var PM_STEP={draft:[1,pmStatus('draft')],pending_review:[2,pmStatus('pending_review')],approved:[3,pmStatus('approved')],ready:[3,pmStatus('ready')],
+  scheduled:[3,pmStatus('scheduled')],published:[4,pmStatus('published')]};
 // bare: shards only, for tight places like a calendar chip; the word moves to the
 // accessible name so it is still read out.
 function pmSteps(status,bare){
   var s=PM_STEP[status];
   if(!s){
     var bad=status==='failed'||status==='rejected';
-    return '<span class="pill '+(bad?'pill-bad':'')+'">'+esc(status==null?'':status)+'</span>';
+    return '<span class="pill '+(bad?'pill-bad':'')+'">'+esc(pmStatus(status))+'</span>';
   }
   var sh='<svg><use href="#pm-sh"/></svg>';
   if(bare) return '<span class="pm-steps" data-at="'+s[0]+'" role="img" aria-label="'+s[1]+'"><span>'+sh+sh+sh+sh+'</span></span>';
@@ -766,8 +774,10 @@ async function pmOpenSample(el){
   try{
     var r=await fetch('/auth/sample',{method:'POST'});
     if(r.ok){ location.assign('/app'); return; }
-    alert('Could not open the sample workspace.');
-  }catch(e){ alert('Could not open the sample workspace.'); }
+    // The server says why (still being built, too many tries); pass it on.
+    var j=await r.json().catch(function(){ return {}; });
+    alert(j.error||'Could not open the sample workspace.');
+  }catch(e){ alert('Could not reach mrkd to open the sample workspace. Check your connection and try again.'); }
   if(el) el.disabled=false;
 }
 // The Help menu closes like any menu: outside click, or Escape back to its button.

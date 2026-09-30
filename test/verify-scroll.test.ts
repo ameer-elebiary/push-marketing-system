@@ -7,7 +7,7 @@ const json = (status: number, body: any) =>
 describe("verifyConnection — scroll", () => {
   it("adds scroll to the list of platforms with a check", () => {
     expect(VERIFIABLE.includes("scroll")).toBe(true);
-    expect(VERIFIABLE).toEqual(["telegram", "discord", "slack", "bluesky", "mastodon", "scroll"]);
+    expect(VERIFIABLE).toEqual(["telegram", "discord", "slack", "bluesky", "mastodon", "linkedin", "scroll"]);
   });
 
   it("reads the ingest URL rather than posting to it", async () => {

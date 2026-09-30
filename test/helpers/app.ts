@@ -10,6 +10,8 @@ import { metricsRoutes } from "../../src/routes/metrics";
 import { brandRoutes } from "../../src/routes/onboarding";
 import { clientReviewApi, clientReviewPublic } from "../../src/routes/client-review";
 import { billingRoutes } from "../../src/routes/billing";
+import { settingsRoutes } from "../../src/routes/settings";
+import { notificationRoutes } from "../../src/routes/notifications";
 import { requireAuth } from "../../src/auth/middleware";
 import { testD1, type TestD1 } from "./d1";
 
@@ -44,6 +46,8 @@ export function testWorld() {
   app.route("/api/client-review", clientReviewApi);
   app.route("/c", clientReviewPublic);
   app.route("/api/billing", billingRoutes);
+  app.route("/api/settings", settingsRoutes);
+  app.route("/api/notifications", notificationRoutes);
   // A stand-in for any account-scoped write, to see which tenant it lands in.
   app.post("/api/probe", requireAuth, (c: any) => c.json({ accountId: c.get("accountId"), role: c.get("role") }));
 
@@ -105,5 +109,14 @@ export function testWorld() {
     return { broken, fk };
   }
 
-  return { db, kv, env, app, browser, signup, userIdOf, addSeat, invariant };
+  /** A teammate with `role` on `accountId`, their session switched into it. */
+  async function member(name: string, accountId: string, role: string) {
+    const u = await signup(name);
+    addSeat(u.userId, accountId, role);
+    const r = await u.b.req("POST", "/auth/switch", { accountId });
+    if (r.status !== 200) throw new Error(`switch ${name}: ${r.status}`);
+    return u;
+  }
+
+  return { db, kv, env, app, browser, signup, member, userIdOf, addSeat, invariant };
 }

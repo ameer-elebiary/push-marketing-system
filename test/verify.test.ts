@@ -9,7 +9,7 @@ const json = (status: number, body: any) =>
 
 describe("verifyConnection", () => {
   it("covers every platform with a connector", () => {
-    expect(VERIFIABLE.sort()).toEqual(["bluesky", "discord", "mastodon", "scroll", "slack", "telegram"]);
+    expect(VERIFIABLE.sort()).toEqual(["bluesky", "discord", "linkedin", "mastodon", "scroll", "slack", "telegram"]);
   });
 
   it("refuses a platform it has no check for", async () => {
@@ -139,5 +139,33 @@ describe("failures in general", () => {
       (async () => { throw new Error("connection reset"); }) as never);
     expect(res.ok).toBe(false);
     expect(res.error).toContain("connection reset");
+  });
+});
+
+describe("linkedin", () => {
+  const future = Date.now() + 30 * 86_400_000;
+  const creds = { accessToken: "tok", personUrn: "urn:li:person:abc", name: "Sara", expiresAt: future };
+
+  it("reads who the token belongs to, with a GET only, and says until when", async () => {
+    const calls: any[] = [];
+    const res = await verifyConnection("linkedin", creds, (async (url, init) => {
+      calls.push([url, init?.method ?? "GET", init?.headers?.authorization]);
+      return json(200, { sub: "abc", name: "Sara Ali" });
+    }) as never);
+    expect(calls).toEqual([["https://api.linkedin.com/v2/userinfo", "GET", "Bearer tok"]]);
+    expect(res.ok).toBe(true);
+    expect(res.detail).toBe(`signed in as Sara Ali, until ${new Date(future).toISOString().slice(0, 10)}`);
+  });
+
+  it("says to sign in again when the token is expired or refused", async () => {
+    const expired = await verifyConnection("linkedin", { ...creds, expiresAt: Date.now() - 1 },
+      (async () => { throw new Error("must not be called"); }) as never);
+    expect(expired).toMatchObject({ ok: false });
+    expect(expired.error).toContain("Sign in again");
+    const refused = await verifyConnection("linkedin", creds, (async () => json(401, {})) as never);
+    expect(refused.ok).toBe(false);
+    expect(refused.error).toContain("Sign in again");
+    const other = await verifyConnection("linkedin", creds, (async () => json(200, { sub: "zzz" })) as never);
+    expect(other.ok).toBe(false);
   });
 });

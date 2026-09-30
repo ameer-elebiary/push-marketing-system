@@ -30,14 +30,13 @@ The link works once and ends after 7 days. You cannot give a role higher than yo
 
 ## Set the approval rules
 
-In **Studio**, open **Brand and automation** and find **Autonomy**.
+Admins and owners set the rules in **Settings**, under **Approvals**:
 
-- **Require my approval before posts go out** is on by default. While it is on, a post must be approved before it can be scheduled or published. Only admins and owners can change it.
-
-Admins and owners also see these (also in **Settings**, under **Approvals**):
-
-- **How many approvals a post needs**: one approver, or two different people.
+- **Posts need approval before they go out** is on by default. While it is on, a post must be approved before it can be scheduled or published.
+- **Approvals required**: one approver, or two different people.
 - **Let people approve their own posts**: turn this off so the writer cannot approve their own post.
+
+In **Studio**, **Brand and automation** shows the current rules under **Approvals**, with a link to Settings.
 
 ## Review posts
 

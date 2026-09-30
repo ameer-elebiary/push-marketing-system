@@ -128,7 +128,7 @@ describe("client review link", () => {
 
     const kinds = w.db.sqlite.prepare("SELECT n.user_id, u.email, n.title, n.body FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.kind = 'post.client_feedback' AND n.entity_id = ?").all(pending) as any[];
     expect(kinds.map((k) => k.email).sort()).toEqual(["acme@example.com", "ada@example.com", "apo@example.com"]);
-    expect(kinds[0].title).toBe("Client approved: Pending post body for the client");
+    expect(kinds[0].title).toBe("Client says it looks good: Pending post body for the client");
     const ch = q("SELECT title, body FROM notifications WHERE kind = 'post.client_feedback' AND entity_id = ? AND user_id = ?", approved, a.userId);
     expect(ch).toEqual({ title: "Client asked for changes: Already approved", body: "Swap the photo" });
 

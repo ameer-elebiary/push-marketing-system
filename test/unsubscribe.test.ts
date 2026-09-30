@@ -56,12 +56,13 @@ function fakeDb(row: any = null) {
           return {
             async first() { return sql.startsWith("SELECT") ? row : null; },
             async run() {
-              // [acct, user, a, w, r, now, a, w, r]: null means "leave that column alone".
+              // [acct, user, a, w, r, d, now, a, w, r, d]: null means "leave that column alone".
               writes.push({ sql, args });
               row = {
                 approval_digest: args[2] ?? row?.approval_digest ?? 1,
                 weekly_digest: args[3] ?? row?.weekly_digest ?? 1,
                 post_reminders: args[4] ?? row?.post_reminders ?? 1,
+                decision_emails: args[5] ?? row?.decision_emails ?? 1,
               };
               return { meta: { changes: 1 } };
             },
@@ -74,17 +75,17 @@ function fakeDb(row: any = null) {
 
 describe("notify prefs", () => {
   it("defaults both digests on when there is no row", async () => {
-    expect(await getNotifyPrefs(fakeDb(), "a", "u")).toEqual({ approval_digest: true, weekly_digest: true, post_reminders: true });
+    expect(await getNotifyPrefs(fakeDb(), "a", "u")).toEqual({ approval_digest: true, weekly_digest: true, post_reminders: true, decision_emails: true });
   });
 
   it("turning off one digest leaves the other alone", async () => {
     // The unsubscribe link names one digest. It must not silently kill both.
     const db = fakeDb();
     const next = await setNotifyPrefs(db, "a", "u", { weekly_digest: false });
-    expect(next).toEqual({ approval_digest: true, weekly_digest: false, post_reminders: true });
+    expect(next).toEqual({ approval_digest: true, weekly_digest: false, post_reminders: true, decision_emails: true });
     // Only the named column is sent; the other goes as NULL, which COALESCE
     // keeps as whatever the row already holds.
-    expect(db.writes[0].args.slice(2, 5)).toEqual([null, 0, null]);
+    expect(db.writes[0].args.slice(2, 6)).toEqual([null, 0, null, null]);
   });
 
   it("two changes to different digests both stick, in either order", async () => {
@@ -93,6 +94,6 @@ describe("notify prefs", () => {
     const db = fakeDb({ approval_digest: 1, weekly_digest: 1 });
     await setNotifyPrefs(db, "a", "u", { weekly_digest: false });
     const after = await setNotifyPrefs(db, "a", "u", { approval_digest: false });
-    expect(after).toEqual({ approval_digest: false, weekly_digest: false, post_reminders: true });
+    expect(after).toEqual({ approval_digest: false, weekly_digest: false, post_reminders: true, decision_emails: true });
   });
 });

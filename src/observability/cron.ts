@@ -25,10 +25,10 @@ export var CRON_JOBS = [
   { name: JOB.notificationPrune, label: "Notification prune", staleAfterMs: 20 * MIN },
   { name: JOB.resultsNudge, label: "Results reminders", staleAfterMs: 20 * MIN },
   { name: JOB.weeklyDigestDrain, label: "Weekly digest drain", staleAfterMs: 20 * MIN },
-  { name: JOB.approvalDigestDrain, label: "Approver digest drain", staleAfterMs: 20 * MIN },
-  { name: JOB.weeklyDigest, label: "Weekly owner digest", staleAfterMs: 8 * DAY },
+  { name: JOB.approvalDigestDrain, label: "Review summary drain", staleAfterMs: 20 * MIN },
+  { name: JOB.weeklyDigest, label: "Weekly digest", staleAfterMs: 8 * DAY },
   { name: JOB.mediaSweep, label: "R2 orphan sweep", staleAfterMs: 8 * DAY },
-  { name: JOB.approvalDigest, label: "Approver digest", staleAfterMs: 4 * DAY },
+  { name: JOB.approvalDigest, label: "Review summary", staleAfterMs: 4 * DAY },
   { name: JOB.linkedinExpiry, label: "LinkedIn sign-in expiry warnings", staleAfterMs: 4 * DAY }
 ];
 async function recordHeartbeat(env: Env, job, at = Date.now()) {

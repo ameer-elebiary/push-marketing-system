@@ -32,15 +32,15 @@ notificationRoutes.post("/prefs", requireRole("viewer"), async (c) => {
   const payload = await c.req.json().catch(() => null);
   if (payload === null || typeof payload !== "object" || Array.isArray(payload))
     return c.json({ error: "invalid JSON body" }, 400);
-  const patch: { approval_digest?: boolean; weekly_digest?: boolean; post_reminders?: boolean } = {};
-  for (const k of ["approval_digest", "weekly_digest", "post_reminders"] as const) {
+  const patch: { approval_digest?: boolean; weekly_digest?: boolean; post_reminders?: boolean; decision_emails?: boolean } = {};
+  for (const k of ["approval_digest", "weekly_digest", "post_reminders", "decision_emails"] as const) {
     if (k in payload) {
       if (typeof payload[k] !== "boolean") return c.json({ error: `${k} must be a boolean` }, 400);
       patch[k] = payload[k];
     }
   }
   if (Object.keys(patch).length === 0)
-    return c.json({ error: "approval_digest, weekly_digest or post_reminders (boolean) required" }, 400);
+    return c.json({ error: "approval_digest, weekly_digest, post_reminders or decision_emails (boolean) required" }, 400);
   const prefs = await setNotifyPrefs(c.env.DB, c.get("accountId"), c.get("userId"), patch);
   return c.json({ ok: true, ...prefs });
 });

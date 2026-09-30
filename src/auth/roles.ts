@@ -13,7 +13,7 @@ export function requireRole(min) {
     // means requireAuth did not run, which must fail closed, never open.
     const role = c.get("role");
     if (!role) return c.json({ error: "unauthorized" }, 401);
-    if (!atLeast(role, min)) return c.json({ error: "insufficient role" }, 403);
+    if (!atLeast(role, min)) return c.json({ error: "your role cannot do this" }, 403);
     await next();
   };
 }

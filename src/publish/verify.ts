@@ -84,6 +84,22 @@ async function verifyMastodon(creds, fetchImpl) {
   return ok(`signed in as @${body.username}@${new URL(origin).hostname}`);
 }
 
+// Our sign-in asks for openid + profile, so userinfo is a read-only call the
+// stored token is allowed to make: it proves the token without posting.
+async function verifyLinkedin(creds, fetchImpl, now = Date.now()) {
+  if (!creds?.accessToken) return fail("not signed in to LinkedIn");
+  const until = Number(creds.expiresAt) || 0;
+  if (until && until <= now) return fail("LinkedIn sign-in has expired. Sign in again");
+  const res = await fetchImpl("https://api.linkedin.com/v2/userinfo", { headers: { authorization: `Bearer ${creds.accessToken}` } });
+  if (res.status === 401) return fail("LinkedIn no longer accepts this sign-in. Sign in again");
+  if (!res.ok) return fail(`LinkedIn did not answer the check (${res.status})`);
+  const body = (await res.json().catch(() => null)) as any;
+  if (!body?.sub) return fail("LinkedIn did not say whose account this is");
+  if (creds.personUrn && creds.personUrn !== `urn:li:person:${body.sub}`) return fail("this sign-in belongs to a different LinkedIn member. Sign in again");
+  const who = body.name ? `signed in as ${body.name}` : "signed in";
+  return ok(until ? `${who}, until ${new Date(until).toISOString().slice(0, 10)}` : who);
+}
+
 function verifySlack(creds): VerifyResult {
   if (!isSlackWebhook(creds?.webhookUrl)) return fail("webhook URL is not a slack.com URL");
   // Deliberately not exercised: the only way to test an incoming webhook is to
@@ -95,10 +111,10 @@ function verifySlack(creds): VerifyResult {
   };
 }
 
-/** Platforms with a check (Telegram, Discord, Slack, Bluesky, Mastodon, and
- * Scroll). The first five are real connectors; Scroll is verified by reading
- * its ingest root, not by posting anything. */
-export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky", "mastodon", "scroll"];
+/** Platforms with a check (Telegram, Discord, Slack, Bluesky, Mastodon,
+ * LinkedIn and Scroll). Scroll is verified by reading its ingest root, not by
+ * posting anything. */
+export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky", "mastodon", "linkedin", "scroll"];
 
 export async function verifyConnection(platform, creds, fetchImpl = fetch): Promise<VerifyResult> {
   try {
@@ -107,6 +123,7 @@ export async function verifyConnection(platform, creds, fetchImpl = fetch): Prom
     if (platform === "bluesky") return await verifyBluesky(creds, fetchImpl);
     if (platform === "mastodon") return await verifyMastodon(creds, fetchImpl);
     if (platform === "slack") return verifySlack(creds);
+    if (platform === "linkedin") return await verifyLinkedin(creds, fetchImpl);
     if (platform === "scroll") return await verifyScroll(creds, fetchImpl);
     return { ok: false, error: `no check available for ${platform}` };
   } catch (e) {

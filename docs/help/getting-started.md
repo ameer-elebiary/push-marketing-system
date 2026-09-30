@@ -34,7 +34,7 @@ Open **Brand and automation**. In the **Brand** panel, pick the language your po
 3. Set how many **Posts** you want (1 to 10).
 4. Press **Generate posts**.
 
-Your drafts appear in **Review & export**, lower on the page.
+Your drafts appear in **All posts**, lower on the page.
 
 ## 4. Review
 

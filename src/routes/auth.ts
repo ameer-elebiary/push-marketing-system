@@ -375,7 +375,7 @@ authRoutes.post(
       if (e instanceof SampleBusy) return c.json({ error: "Your sample workspace is being built. Try again in a moment." }, 409);
       throw e;
     }
-    if (!await switchSessionAccount(c.env.DB, getCookie(c, "sid"), accountId, Date.now(), false)) return c.json({ error: "not found" }, 404);
+    if (!await switchSessionAccount(c.env.DB, getCookie(c, "sid"), accountId, Date.now(), false)) return c.json({ error: "Your session has ended. Log in again to open the sample workspace." }, 404);
     await auditAsUser(c.env.DB, accountId, c.get("userId"), {
       action: "session.switched",
       entity_type: "user",

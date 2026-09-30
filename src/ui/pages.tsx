@@ -1,5 +1,5 @@
 import { raw } from "hono/html";
-import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark } from "./design";
+import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark, statusLabel } from "./design";
 import { MARK_INNER, MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
 import { CONTENT_LANGUAGES } from "../brain/assembler";
 import { Layout } from "./layout";
@@ -928,29 +928,15 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             <button type="button" class="btn btn-sm" onclick="addFact()">Add</button>
           </div>
         </Panel>
-        <Panel title="Autonomy" sub="How much rope the system gets before something goes out.">
-          <label class="pm-row" style="gap:10px;font-size:14px;color:var(--ink)">
-            <input type="checkbox" id="approvalToggle" onchange="saveApproval(this)" />
-            {"Require my approval before posts go out"}
-          </label>
-          <div id="policyBox" style="display:none">
-            <hr class="pm-rule" />
-            <label>How many approvals a post needs</label>
-            <select id="approvalsRequired" onchange="savePolicy()" style="margin:6px 0 12px">
-              <option value="1">{"1 \u2014 one approver signs off"}</option>
-              <option value="2">{"2 \u2014 two different people must sign off"}</option>
-            </select>
-            <label class="pm-row" style="gap:10px;font-size:14px;color:var(--ink)">
-              <input type="checkbox" id="allowSelfApprove" onchange="savePolicy()" />
-              {"Let people approve their own posts"}
-            </label>
-            <p class="pm-note">Turn this off and whoever submitted a post cannot be the one who approves it.</p>
-          </div>
+        <Panel title="Approvals" sub="Who signs off before a post goes out.">
+          {/* The rules are set in one place, Settings. This only says what they are. */}
+          <p id="approvalState" class="pm-note" style="margin:0 0 10px" />
+          <a class="btn btn-sm" href="/settings#s-approvals">Approval rules in Settings</a>
         </Panel>
       </div>
     </div>
     </details>
-    <Panel title="Review & export" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<>
+    <Panel title="All posts" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<>
       <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none" onchange="importCsv(this)" />
       <button type="button" class="btn btn-sm" onclick="document.getElementById('csvFile').click()" title="Columns: platform, body, goal. Everything imports as a draft.">Import CSV</button>
       <a class="btn btn-sm" href="/api/studio/export">Export approved as CSV</a>
@@ -959,15 +945,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         <div>
           <label>Status</label>
           <select id="fltStatus" onchange="render()" style="width:auto;margin:0">
-            <option value="all">all statuses</option>
-            <option value="draft">draft</option>
-            <option value="pending_review">{"pending_review"}</option>
-            <option value="approved">approved</option>
-            <option value="rejected">rejected</option>
-            <option value="ready">ready</option>
-            <option value="scheduled">scheduled</option>
-            <option value="published">published</option>
-            <option value="failed">failed</option>
+            <option value="all">All statuses</option>
+            {["draft", "pending_review", "approved", "rejected", "ready", "scheduled", "published", "failed"].map((st) => <option value={st}>{statusLabel(st)}</option>)}
           </select>
         </div>
         <div>
@@ -1050,13 +1029,14 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       }
       async function switchBrand(el){
         const brandId=el.value; if(!brandId) return;
-        await fetch('/api/brand/active',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({brandId})});
+        const r=await fetch('/api/brand/active',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({brandId})});
+        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not switch brand'); el.value=activeBrandId||''; return; }
         location.reload();
       }
       async function newBrand(){
         const name=window.prompt('New brand name'); if(!name) return;
         const r=await fetch('/api/brand',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name})});
-        if(!r.ok){alert((await r.json()).error||'error');return;}
+        if(!r.ok){alert((await r.json().catch(function(){return {};})).error||'Could not add the brand');return;}
         location.reload();
       }
       async function loadFacts(){
@@ -1084,11 +1064,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       });
       async function saveFact(id){
         const content=document.getElementById('fc_'+id).value;
-        await fetch('/api/brand/facts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({content})});
+        const r=await fetch('/api/brand/facts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({content})});
+        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save'); return; }
         await loadFacts();
       }
       async function deleteFact(id){
-        await fetch('/api/brand/facts/'+id,{method:'DELETE'});
+        const r=await fetch('/api/brand/facts/'+id,{method:'DELETE'});
+        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not delete'); return; }
         await loadFacts();
       }
       async function addFact(){
@@ -1103,11 +1085,18 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       }
       async function saveBrand(f){ event.preventDefault();
         const d=Object.fromEntries(new FormData(f).entries());
-        d.donts=d.dont?[d.dont]:[]; delete d.dont;
-        const r=await fetch('/api/brand',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
+        // A loaded brand is edited in place; only a first brand is created.
+        var r;
+        if(activeBrandId){
+          r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
+        } else {
+          d.donts=d.dont?[d.dont]:[]; delete d.dont;
+          r=await fetch('/api/brand',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});
+        }
         // The first brand ends first-run: reload into the working studio.
         if(r.ok&&document.body.classList.contains('st-first')){ location.reload(); return false; }
-        alert(r.ok?'Brand saved':'error'); return false; }
+        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'Could not save the brand'); return false; }
+        alert('Brand saved'); loadBrands(); loadFacts(); return false; }
       function openSetup(el){ var d=el&&el.closest&&el.closest('details.st-setup'); if(d) d.open=true; }
       function scrollToTeach(){ var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
       async function importSite(fromHero){
@@ -1206,25 +1195,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         const first=(k)=>{const m=(facts||[]).find(x=>x.kind===k);return m?m.content:'';};
         document.getElementById('f_voice').value=first('voice');
         document.getElementById('f_audience').value=first('audience');
+        document.getElementById('f_dont').value=first('dont');
         document.getElementById('brandLoaded').style.display='inline'; }
       async function loadApproval(){ const r=await fetch('/api/settings'); if(!r.ok) return;
-        const s=await r.json(); document.getElementById('approvalToggle').checked=!!s.social_requires_approval;
-        // Defaults are today's behaviour (1 / allowed), so an account that never opens
-        // this sees exactly what it always saw.
-        document.getElementById('approvalsRequired').value=String(s.approvals_required||1);
-        document.getElementById('allowSelfApprove').checked=s.allow_self_approve!==false; }
-      async function saveApproval(el){ await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({social_requires_approval:el.checked})}); }
-      // The threshold is sent as a NUMBER: the route validates strictly against {1,2}
-      // and refuses a string, because coercing a value that means nothing is how a 0
-      // ("no signatures required") reaches a shipping control.
-      async function savePolicy(){
-        var payload={
-          approvals_required:Number(document.getElementById('approvalsRequired').value),
-          allow_self_approve:document.getElementById('allowSelfApprove').checked
-        };
-        const r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
-        if(!r.ok){ alert((await r.json().catch(function(){return {};})).error||'could not save the approval policy'); await loadApproval(); }
-      }
+        const s=await r.json(); var n=s.approvals_required||1;
+        document.getElementById('approvalState').textContent=s.social_requires_approval
+          ? 'Posts need '+(n===2?'two approvals':'one approval')+' before they go out.'
+          : 'Posts can go out without approval.'; }
       async function gen(f){ event.preventDefault();
         // The label lives in its own span so the m in the button survives; while
         // posts are written the m builds itself (the .busy animation in the page CSS).
@@ -1246,9 +1223,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // Review decisions (approve/reject, single and bulk) need approver+. Default to
       // false so the controls are never flashed to someone who cannot use them; the
       // API is the real gate either way \u2014 this only stops offering a guaranteed 403.
-      // Channels a person can post by hand. MUST MATCH
-      // HANDOFF_PLATFORMS (src/publish/connector.ts); a test holds the two together.
-      var __handoff=['instagram','linkedin','tiktok','facebook','x','threads','whatsapp'];
+      // Whether a person posts it comes with each post (needs_hand, from needsHand in
+      // src/publish/connector.ts): LinkedIn is by hand only while it is not signed in.
       // Where a published post lives, read off the id its platform gave back:
       // a web link (Mastodon, or one pasted after posting by hand), a Bluesky
       // at:// record, or a LinkedIn share URN. Only http(s) ever becomes a link.
@@ -1261,7 +1237,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       }
       // "Who posts it", on posts a person publishes by hand. Approvers choose.
       function assignHtml(p){
-        if(!__canReview||__handoff.indexOf(p.platform)<0||p.status==='published'||!__posters.length) return '';
+        if(!__canReview||!p.needs_hand||p.status==='published'||!__posters.length) return '';
         var opts='<option value="">Any approver</option>'+__posters.map(function(m){
           return '<option value="'+esc(m.id)+'"'+(m.id===p.assignee_id?' selected':'')+'>'+esc(String(m.email).split('@')[0])+'</option>'; }).join('');
         return '<label class="pm-meta" style="margin:0;display:inline-flex;gap:6px;align-items:center">Who posts it'
@@ -1304,10 +1280,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // The Audit tab lives in the shared toolbar now, so its admin+ reveal lives
           // with it (loadNavRole in src/ui/design.tsx) \u2014 one owner, and it behaves the
           // same on every page that renders the toolbar rather than only on this one.
-          // The approval POLICY is an admin+ setting (the API enforces it); revealed
-          // the same way every other role-gated control on this page is.
-          var pb=document.getElementById('policyBox');
-          if(pb) pb.style.display=__isAdmin?'block':'none';
           // A viewer (and everyone in the sample workspace) reads; the composer says so
           // instead of offering a Generate that the API would refuse.
           if(!__canEdit){
@@ -1690,7 +1662,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +retryButton(p)
           // Review rounds. Collapsed by default so the list stays skimmable.
           +'<button type="button" class="btn btn-sm btn-quiet cmtToggle" data-post-id="'+esc(p.id)+'" aria-controls="cmt_'+esc(p.id)+'" aria-expanded="'+(__threadOpen[p.id]?'true':'false')+'">Comments</button>'
-          +((__canReview||(p.assignee_id&&p.assignee_id===meId())) && __handoff.indexOf(p.platform)>=0 && (p.status==='approved'||p.status==='ready'||p.status==='scheduled')
+          +((__canReview||(p.assignee_id&&p.assignee_id===meId())) && p.needs_hand && (p.status==='approved'||p.status==='ready'||p.status==='scheduled')
             ? '<button type="button" class="btn btn-sm'+(p.status==='scheduled'&&p.scheduled_at&&p.scheduled_at<=Date.now()?' btn-accent':'')+'" data-act="handoff" data-id="'+esc(p.id)+'">'
               +(p.status==='scheduled'&&p.scheduled_at&&p.scheduled_at<=Date.now()?'Due now: post it':'Post it yourself')+'</button>' : '')
           +assignHtml(p)
@@ -1706,7 +1678,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<button type="button" data-act="vary1" data-id="'+esc(p.id)+'">Regenerate</button>'
           +(p.status==='published'?'':'<button type="button" data-act="qa" data-id="'+esc(p.id)+'">QA check</button>')
           +'<button type="button" data-act="repurpose" data-id="'+esc(p.id)+'">Repurpose</button>'
-          +(p.status==='published'||__autoPost.indexOf(p.platform)<0?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
+          +(p.status==='published'||p.needs_hand||__autoPost.indexOf(p.platform)<0?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
           +'<button type="button" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
           +(p.image_key?'<button type="button" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
           +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'">Send to Scroll</button>'
@@ -1831,7 +1803,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           if(!r.ok){ alert(j.error||'Could not schedule'); return; }
           var msg='Scheduled '+j.scheduled.length+' post'+(j.scheduled.length===1?'':'s')+'.';
           var warned=j.scheduled.filter(function(s){return s.warnings&&s.warnings.length;});
-          if(warned.length) msg+='\\n\\n'+warned.length+' with warnings \u2014 check them in the queue.';
+          if(warned.length) msg+='\\n\\n'+warned.length+' with warnings \u2014 check them in the post list.';
           if(j.skipped.length) msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return '\u2022 '+s.reason;}).join('\\n');
           alert(msg);
           document.getElementById('spreadBox').style.display='none';
@@ -2394,7 +2366,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     })();
   ` }} />
 </Layout>;
-export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
+export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
   <style dangerouslySetInnerHTML={{ __html: `
       /* The bottom line is said as a sentence in the heading; this panel proves it: the
          spend/revenue bar (cut on the m's angle) and one quiet row of the figures. */
@@ -2504,7 +2476,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         <div style="flex:1;min-width:180px">
           <h2 id="audienceTitle">Audience</h2>
           <p class="pm-sub">
-            Enter your follower counts to track growth. When you connect a platform, this fills in automatically.
+            Enter your follower counts by hand to track growth. mrkd does not read them from your channels.
           </p>
         </div>
         <div class="pm-stat" style="min-width:150px">
@@ -2597,7 +2569,7 @@ export var Dashboard = () => <Layout title={`ROI Dashboard \u2014 ${PRODUCT_NAME
         document.getElementById('postList').innerHTML=(loaded?'':'<p class="pm-note" role="alert">Could not load the results already entered, so saving is off to protect them. Refresh to try again.</p>')+posts.map(p=>
           '<div class="rrow" id="res-'+esc(p.id)+'">'
           +'<div class="pm-row" style="gap:8px"><span class="pill">'+esc(pmPlat(p.platform))+'</span>'
-            +'<span class="pill">'+esc(p.status)+'</span></div>'
+            +'<span class="pill">'+esc(pmStatus(p.status))+'</span></div>'
           +'<div style="margin-top:6px" id="resT_'+esc(p.id)+'" dir="auto">'+esc((p.body||'').slice(0,120))+'</div>'
           +autoLine(p)
           +'<div class="grid" role="group" aria-labelledby="resT_'+esc(p.id)+'">'
@@ -3187,6 +3159,10 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       .set-wrap>.pm-secnav a[aria-current="true"]{background:var(--glass-1);color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 1px var(--hairline)}
       .set-body .pm-sec-hd h2{font-size:clamp(18px,1.8vw,20px);letter-spacing:-.02em}
       .set-body .card>h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
+      /* Admin-only controls stay hidden until the role is known to be admin or owner. */
+      body:not(.pm-admin) .set-body .adm{display:none !important}
+      .set-body .nonadm{display:none}
+      body.pm-role:not(.pm-admin) .set-body .nonadm{display:block}
       @media (max-width:1100px){
         .set-wrap{grid-template-columns:minmax(0,1fr)}
         .set-wrap>.pm-secnav{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 4px}
@@ -3200,14 +3176,14 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         { href: "#s-approvals", label: "Approvals" },
         { href: "#s-notifications", label: "Notifications" },
         { href: "#s-clients", label: "Client-facing" },
-        { href: "#s-attribution", label: "Attribution" },
+        { href: "#s-attribution", label: "Link attribution" },
         { href: "#s-channels", label: "Channels" },
         { href: "#s-brands", label: "Brands" },
         { href: "#s-billing", label: "Plan & billing" },
         { href: "#s-danger", label: "Danger zone", danger: true }
       ]} />
     <div class="set-body">
-  <Section id="s-account" title="Account & sign-in" sub="Who you are on this account, and the password you get in with.">
+  <Section id="s-account" title="Account" sub="Who you are on this account, and the password you get in with.">
     <div class="card">
       <div id="acctInfo" class="pm-stats" style="margin-top:14px">
         <div class="pm-stat">
@@ -3249,10 +3225,14 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </form>
     </div>
   </Section>
-  <Section id="s-approvals" title="Approval policy & autonomy" sub="What has to be signed off before it goes out, and how much money can move without a second pair of eyes. Admins and owners only.">
+  <Section id="s-approvals" title="Approvals" sub="What has to be signed off before it goes out, and how much money can move without a second pair of eyes. Admins and owners only.">
     <div id="approvalCard" class="card" style="display:none">
       <h3>Approval policy</h3>
       <p style="margin-top:0;color:var(--ink-3)">Who has to sign off before a post can go out.</p>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0 0 12px">
+        <input type="checkbox" id="s_requireApproval" onchange="saveRequireApproval(this)" style="width:auto;margin:0" />
+        {"Posts need approval before they go out"}
+      </label>
       <label style="font-size:13px;color:var(--ink-3)">Approvals required</label>
       <select id="s_approvalsRequired" onchange="saveApprovalPolicy()" style="width:auto;margin:0 0 12px">
         <option value="1">{"1 \u2014 one approver signs off"}</option>
@@ -3288,22 +3268,27 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   <Section id="s-notifications" title="Notifications" sub="Yours alone. Nobody else on the account can change these for you.">
     <div class="card">
       <p style="margin-top:0;color:var(--ink-3)">{"These settings are yours alone \u2014 nobody else can change them for you."}</p>
-      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0">
+      {/* Each email goes to certain roles only; loadAccount shows the ones this person gets. */}
+      <label id="n_approvalRow" style="display:none;align-items:center;gap:10px;font-weight:600;margin:0 0 10px">
         <input type="checkbox" id="n_approvalDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
-        {"Email me a daily summary when posts are waiting for my review"}
+        {"Email me the review summary on weekdays when posts are waiting for my review"}
       </label>
-      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:10px 0 0">
+      <label id="n_weeklyRow" style="display:none;align-items:center;gap:10px;font-weight:600;margin:0 0 10px">
         <input type="checkbox" id="n_weeklyDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
         {"Email me the weekly digest \u2014 revenue, ROI and your top post"}
       </label>
-      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:10px 0 0">
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0">
         <input type="checkbox" id="n_postReminders" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
         {"Email me when a post is due to be posted by hand (Instagram, TikTok and the like)"}
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:10px 0 0">
+        <input type="checkbox" id="n_decisionEmails" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
+        {"Email me when my post is approved or rejected"}
       </label>
       <p id="n_prefMsg" role="status" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
     </div>
   </Section>
-  <Section id="s-clients" title="What your clients see" sub="The links you hand a client, and the brand they wear.">
+  <Section id="s-clients" title="Client-facing" sub="What your clients see: the links you hand them, and the brand they wear.">
     <div id="dashShareCard" class="card" style="display:none">
       <h3>Client dashboard</h3>
       <p style="margin-top:0;color:var(--ink-3)">
@@ -3396,7 +3381,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
     </div>
   </Section>
   <Section id="s-attribution" title="Link attribution" sub="Tag the links in your posts so your analytics can tell you which post brought someone in.">
-    <div id="utmCard" class="card">
+    <p class="pm-note nonadm">Only admins and owners can change link tags, click tracking and the link-in-bio page.</p>
+    <div id="utmCard" class="card adm">
       <h3>Campaign tags (UTM)</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"When this is on, links in a published post are tagged with the channel they went out on and the campaign they belong to. Your own links are never overwritten \u2014 if you already wrote a utm_source, it stays. Tagging happens at publish; the draft you write is left exactly as typed."}
@@ -3410,7 +3396,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p class="pm-note" id="utmExample" style="margin:10px 0 0;font-family:var(--font-mono);font-size:12px;word-break:break-all"></p>
       <p class="pm-note" id="utmMsg" aria-live="polite" style="margin:8px 0 0"></p>
     </div>
-    <div id="trackCard" class="card">
+    <div id="trackCard" class="card adm">
       <h3>Click tracking</h3>
       <p style="margin-top:0;color:var(--ink-3)">
         {"When this is on, each link in a published post goes out as a short link through mrkd. A click takes your audience straight to your page and is counted against the post, so clicks show up in your ROI without entering them by hand. Link previews fetched by the platforms themselves are not counted."}
@@ -3465,7 +3451,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <button type="button" class="btn" id="salesOff" style="display:none" onclick="salesHookOff()">Turn off</button>
       </div>
     </div>
-    <div class="card" id="bioCard" style="margin-top:14px">
+    <div class="card adm" id="bioCard" style="margin-top:14px">
       <h3 style="margin:0 0 4px">Link-in-bio page</h3>
       <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
         {"Instagram and TikTok do not make links in captions clickable. Put this page in your profile's bio: it lists your latest posts' links, and every visit through it counts on the post it came from, sales included."}
@@ -3477,19 +3463,21 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <button type="button" class="btn btn-sm btn-accent" id="bioSave">Save</button>
         <button type="button" class="btn btn-sm btn-quiet" id="bioOff" hidden>Turn off</button>
       </div>
-      <p class="pm-meta" id="bioWarn" hidden style="margin:8px 0 0;color:var(--warn)">{"Link tracking is off, so this page would stay empty. Turn it on above first."}</p>
+      <p class="pm-meta" id="bioWarn" hidden style="margin:8px 0 0;color:var(--warn)">{"Click tracking is off, so this page would stay empty. Turn it on above first."}</p>
       <p class="pm-meta" id="bioMsg" role="status" style="margin:8px 0 0" />
       <p id="bioTaps" class="pm-meta" hidden style="margin:8px 0 0" />
       <p id="bioLive" hidden style="margin:8px 0 0"><a id="bioUrl" target="_blank" rel="noopener" /> <button type="button" class="btn btn-sm" id="bioCopy">Copy</button></p>
     </div>
   </Section>
-  <Section id="s-channels" title="Connected channels" sub="Where mrkd can publish for you. Channels it cannot post to yet, you post by hand, with mrkd reminding you and handing over the words.">
+  <Section id="s-channels" title="Channels" sub="Where mrkd can publish for you. Channels it cannot post to yet, you post by hand, with mrkd reminding you and handing over the words.">
     <div class="card">
       <p style="margin-top:0;color:var(--ink-3)">
         {"Telegram, Discord, Slack, Bluesky, Mastodon and your LinkedIn profile publish straight from mrkd. Instagram, TikTok, Facebook, X, Threads, WhatsApp and LinkedIn company pages need each platform's approval (or a paid API) first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
       </p>
       <p id="liMsg" class="pm-note" role="status" hidden />
       <div id="connList"><Skeleton rows={2} /></div>
+      <p class="pm-note nonadm" style="margin-top:12px">Only admins and owners can connect, check or remove channels.</p>
+      <div class="adm">
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
         <h3 style="margin:0 0 4px">Connect LinkedIn</h3>
         <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
@@ -3573,6 +3561,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           <input name="merchantHandle" placeholder="@yourbrand" />
           <button type="submit" id="scrBtn">Connect</button>
         </form>
+      </div>
       </div>
     </div>
   </Section>
@@ -3669,6 +3658,11 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         document.getElementById('a_email').textContent=a.email||'\u2014';
         document.getElementById('a_role').textContent=a.role||'\u2014';
         __head.name=accountName; __head.role=a.role; setHead();
+        document.body.classList.add('pm-role');
+        // The weekly digest goes to the owner only; the review summary to approvers and up.
+        if(a.role==='owner') document.getElementById('n_weeklyRow').style.display='flex';
+        if(a.role==='approver'||a.role==='admin'||a.role==='owner') document.getElementById('n_approvalRow').style.display='flex';
+        document.body.classList.toggle('pm-admin',a.role==='admin'||a.role==='owner');
         // The billing section's Upgrade/Manage controls reveal off this same role read \u2014
         // the ONE /api/account mechanism, not a second one. applyBillingGate is idempotent
         // and also called by loadBilling, so whichever lands second does the reveal.
@@ -3708,9 +3702,20 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         try{
           const r=await fetch('/api/settings'); if(!r.ok) return;
           const s=await r.json();
+          document.getElementById('s_requireApproval').checked=!!s.social_requires_approval;
           document.getElementById('s_approvalsRequired').value=String(s.approvals_required||1);
           document.getElementById('s_allowSelfApprove').checked=s.allow_self_approve!==false;
         }catch(e){}
+      }
+      async function saveRequireApproval(el){
+        var msg=document.getElementById('s_policyMsg');
+        const r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({social_requires_approval:el.checked})});
+        if(!r.ok){
+          msg.textContent=(await r.json().catch(function(){return {};})).error||'could not save the approval setting';
+          await loadApprovalPolicy();
+          return;
+        }
+        msg.textContent=el.checked?'Saved. Posts need approval before they go out.':'Saved. Posts can go out without approval.';
       }
       async function saveApprovalPolicy(){
         var msg=document.getElementById('s_policyMsg');
@@ -3769,6 +3774,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           document.getElementById('n_approvalDigest').checked=p.approval_digest!==false;
           document.getElementById('n_weeklyDigest').checked=p.weekly_digest!==false;
           document.getElementById('n_postReminders').checked=p.post_reminders!==false;
+          document.getElementById('n_decisionEmails').checked=p.decision_emails!==false;
         }catch(e){}
       }
       async function saveNotifyPrefs(){
@@ -3776,13 +3782,19 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         var on=document.getElementById('n_approvalDigest').checked;
         var weekly=document.getElementById('n_weeklyDigest').checked;
         var rem=document.getElementById('n_postReminders').checked;
-        const r=await fetch('/api/notifications/prefs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({approval_digest:on,weekly_digest:weekly,post_reminders:rem})});
+        var dec=document.getElementById('n_decisionEmails').checked;
+        const r=await fetch('/api/notifications/prefs',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({approval_digest:on,weekly_digest:weekly,post_reminders:rem,decision_emails:dec})});
         if(!r.ok){
           msg.textContent=(await r.json().catch(function(){return {};})).error||'could not save your notification preference';
           await loadNotifyPrefs();
           return;
         }
-        msg.textContent='Saved. Daily summary '+(on?'on':'off')+', weekly digest '+(weekly?'on':'off')+', post reminders '+(rem?'on':'off')+'.';
+        var parts=[];
+        if(document.getElementById('n_approvalRow').style.display!=='none') parts.push('review summary '+(on?'on':'off'));
+        if(document.getElementById('n_weeklyRow').style.display!=='none') parts.push('weekly digest '+(weekly?'on':'off'));
+        parts.push('post reminders '+(rem?'on':'off'));
+        parts.push('approve and reject emails '+(dec?'on':'off'));
+        msg.textContent='Saved: '+parts.join(', ')+'.';
       }
       async function loadWhiteLabel(){
         const r=await fetch('/api/whitelabel'); if(!r.ok) return;
@@ -4195,7 +4207,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         try{
           var r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({link_tracking:on})});
           var j=await r.json().catch(function(){return {};});
-          if(r.ok){ msg.textContent=on?'Saved. Links in posts published from now on are tracked.':'Saved. Tracking is off.'; msg.style.color='var(--ok)'; }
+          if(r.ok){ msg.textContent=on?'Saved. Links in posts published from now on are tracked.':'Saved. Click tracking is off.'; msg.style.color='var(--ok)'; }
           else { msg.textContent=j.error||'Could not save'; msg.style.color='var(--bad)'; document.getElementById('trackEnabled').checked=!on; }
         } catch(e){ msg.textContent='Could not reach the server'; msg.style.color='var(--bad)'; }
       }
@@ -4255,10 +4267,10 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
               +(expired?' <span class="pill pill-warn">sign-in expired</span>':' <span class="pill pill-ok">connected</span>')
               +(li&&x.expires_at&&!expired?' <span class="pm-meta">until '+esc(new Date(x.expires_at).toLocaleDateString())+'</span>':'')
               +'</span>'
-            +(li?'<a class="btn btn-sm" href="/api/connections/linkedin/start">'+(expired?'Reconnect':'Sign in again')+'</a>':'')
+            +(li?'<a class="btn btn-sm adm" href="/api/connections/linkedin/start">'+(expired?'Reconnect':'Sign in again')+'</a>':'')
             +'<span class="pm-note connState" id="connState-'+esc(x.platform)+'" style="flex-basis:100%;margin:0;font-size:12.5px"></span>'
-            +'<button type="button" class="btn btn-sm connCheck" data-platform="'+esc(x.platform)+'">Check</button>'
-            +'<button type="button" class="btn btn-sm btn-danger connDel" data-platform="'+esc(x.platform)+'">Disconnect</button>'
+            +'<button type="button" class="btn btn-sm connCheck adm" data-platform="'+esc(x.platform)+'">Check</button>'
+            +'<button type="button" class="btn btn-sm btn-danger connDel adm" data-platform="'+esc(x.platform)+'">Disconnect</button>'
             +'</div>';
         }).join('') : '<div class="pm-empty"><strong>No channels connected yet</strong>Connect one below to publish for real.</div>';
       }
@@ -4453,7 +4465,9 @@ export var UnsubscribePage = ({ ok, kind, confirm }: { ok: any; kind?: any; conf
             ? "Stop the weekly digest to this address. Everything else about your account stays the same."
             : kind === "reminders"
             ? "Stop the emails that say a post is due to be posted. You will still see them under Notifications in the app."
-            : "Stop the review-queue summaries to this address. You will still see the queue in the app."}
+            : kind === "decisions"
+            ? "Stop the emails that say your post was approved or rejected. You will still see them under Notifications in the app."
+            : "Stop the review summary emails to this address. You will still see waiting posts in Review."}
         </p>
         <form method="post" style="margin:0">
           <button type="submit" class="btn btn-accent">Unsubscribe</button>
@@ -4465,7 +4479,9 @@ export var UnsubscribePage = ({ ok, kind, confirm }: { ok: any; kind?: any; conf
             ? "No more weekly digests to this address. Everything else about your account is unchanged."
             : kind === "reminders"
             ? "No more post reminders to this address. You will still see them under Notifications in the app."
-            : "No more review-queue summaries to this address. You will still see the queue in the app."}
+            : kind === "decisions"
+            ? "No more approve and reject emails to this address. You will still see them under Notifications in the app."
+            : "No more review summary emails to this address. You will still see waiting posts in Review."}
         </p>
         <p style="color:var(--ink-3);font-size:13px">{"Changed your mind? Turn it back on in Settings \u2192 Notifications."}</p>
       </> : <>
@@ -5181,7 +5197,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
           var r=await fetch('/api/campaigns',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
           var jd=await r.json();
           if(!r.ok){ alert(jd.error||'Could not create'); return false; }
-          if(jd.budget_pending) alert('Campaign created. The budget you entered needs approval before it takes effect \u2014 it is waiting in the review queue.');
+          if(jd.budget_pending) alert('Campaign created. The budget you entered needs approval before it takes effect \u2014 it is waiting in Review.');
           f.reset(); toggleNew(false); await loadCampaigns();
         } finally { btn.disabled=false; btn.textContent=label; }
         return false;
@@ -5338,7 +5354,7 @@ export var Campaigns = () => <Layout title={`Campaigns \u2014 ${PRODUCT_NAME}`} 
       loadCampaigns();
     ` }} />
 </Layout>;
-export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/queue" />}>
+export var Queue = () => <Layout title={`Review \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/queue" />}>
   <style dangerouslySetInnerHTML={{ __html: `
       /* THE FLAGSHIP: a review inbox a professional lives in. One decision per row.
          The post body is the hero \u2014 it gets the reading size and the room; the metadata
