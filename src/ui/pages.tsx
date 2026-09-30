@@ -3311,7 +3311,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           <button type="button" onclick="copyDashLink()">Copy</button>
           <a id="dashOpen" href="#" target="_blank" rel="noopener"><button type="button">Open</button></a>
           <a id="dashWa" class="btn" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
-          <button type="button" onclick="revokeDashLink()" style="background:var(--bad)">Revoke</button>
+          <button type="button" class="btn btn-danger" onclick="revokeDashLink()">Revoke</button>
         </div>
         <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">Revoking disables the link immediately.</p>
       </div>
@@ -3329,7 +3329,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <input id="calUrl" readonly onclick="this.select()" style="flex:1;min-width:240px;font-family:monospace;font-size:13px" />
           <button type="button" onclick="copyCalFeed()">Copy</button>
-          <button type="button" onclick="revokeCalFeed()" style="background:var(--bad)">Revoke</button>
+          <button type="button" class="btn btn-danger" onclick="revokeCalFeed()">Revoke</button>
         </div>
         <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">{"Google Calendar: Other calendars \u2192 + \u2192 From URL. Apple Calendar: File \u2192 New Calendar Subscription. Revoking disables the link immediately."}</p>
       </div>
@@ -3821,7 +3821,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           document.getElementById('crList').innerHTML=links.map(function(l){
             return '<li style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--hairline-2)">'
               +'<span dir="auto" style="overflow-wrap:anywhere">'+esc(l.label)+' <span style="color:var(--ink-3);font-size:12.5px">\xB7 '+esc(l.brand_name||'All brands')+'</span></span>'
-              +'<button type="button" class="btn-sm" data-cr-revoke="'+esc(l.id)+'" style="background:var(--bad)">Revoke</button></li>';
+              +'<button type="button" class="btn btn-sm btn-danger" data-cr-revoke="'+esc(l.id)+'">Revoke</button></li>';
           }).join('');
         }catch(e){}
       }

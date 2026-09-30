@@ -11,12 +11,12 @@ var AR = /[؀-ۿ]/;
 var lang = (s: string) => (AR.test(s) ? "ar" : undefined);
 var CR_CSS = `
 .cr{max-width:680px;margin:0 auto;padding:clamp(24px,6vw,48px) 16px 40px}
-.cr .who{font-size:13px;font-weight:640;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);margin:0 0 6px;overflow-wrap:anywhere}
+.cr .who{font-size:14px;font-weight:600;color:var(--ink-2);margin:0 0 6px;overflow-wrap:anywhere}
 .cr h1{font-size:clamp(26px,5.5vw,34px);line-height:1.08;letter-spacing:-.03em;margin:0 0 8px}
 .cr .sub{color:var(--ink-3);margin:0 0 26px;font-size:15px;line-height:1.5}
 .cr-post{background:var(--glass-solid);border-radius:16px;padding:18px;margin:0 0 16px;box-shadow:var(--shadow-1),inset 0 0 0 1px var(--hairline)}
 .cr-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-3);margin-bottom:10px}
-.cr-meta .pl{font-weight:640;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink)}
+.cr-meta .pl{font-weight:640;color:var(--ink)}
 .cr-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.55;margin:0 0 12px}
 .cr-media{display:block;max-width:100%;max-height:520px;border-radius:12px;margin:0 0 12px;background:var(--hairline-2)}
 .cr-prev{font-size:13.5px;color:var(--ink-2);margin:0 0 12px;padding:8px 10px;border-radius:10px;background:var(--hairline-2);overflow-wrap:anywhere}
@@ -88,7 +88,7 @@ export var ClientReviewPage = ({ token, name, posts, answers, sent }: { token: s
               <label for={`w-${p.id}`}>{"Your name (optional)"}</label>
               <input id={`w-${p.id}`} class="cr-name" name="name" maxlength={80} autocomplete="name" dir="auto" />
               <div class="cr-acts">
-                <button type="submit" name="decision" value="approved" formnovalidate>{"Looks good"}</button>
+                <button type="submit" name="decision" value="approved" class="btn-accent" formnovalidate>{"Looks good"}</button>
                 <button type="submit" name="decision" value="changes" class="btn-quiet">{"Ask for changes"}</button>
               </div>
             </form>
