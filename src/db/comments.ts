@@ -7,7 +7,8 @@ export function normalizeCommentBody(raw2) {
   const points = [...trimmed];
   return points.length > MAX_COMMENT_CHARS ? points.slice(0, MAX_COMMENT_CHARS).join("") : trimmed;
 }
-export async function addComment(db, accountId, postId, userId, body, kind = "comment") {
+// authorName is for someone who is not a member (a client): userId is then null.
+export async function addComment(db, accountId, postId, userId, body, kind = "comment", authorName: string | null = null) {
   const row = {
     id: crypto.randomUUID(),
     account_id: accountId,
@@ -15,11 +16,12 @@ export async function addComment(db, accountId, postId, userId, body, kind = "co
     user_id: userId,
     body: normalizeCommentBody(body) ?? "",
     kind,
+    author_name: authorName,
     created_at: Date.now()
   };
   await db.prepare(
-    "INSERT INTO post_comments (id,account_id,post_id,user_id,body,kind,created_at) VALUES (?,?,?,?,?,?,?)"
-  ).bind(row.id, row.account_id, row.post_id, row.user_id, row.body, row.kind, row.created_at).run();
+    "INSERT INTO post_comments (id,account_id,post_id,user_id,body,kind,author_name,created_at) VALUES (?,?,?,?,?,?,?,?)"
+  ).bind(row.id, row.account_id, row.post_id, row.user_id, row.body, row.kind, row.author_name, row.created_at).run();
   return row;
 }
 export async function listComments(db, accountId, postId) {

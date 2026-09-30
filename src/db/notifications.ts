@@ -76,6 +76,10 @@ export async function notifyHandoffDue(db, post, title: string, body: string | n
     : null;
   await notifyPostTeam(db, post, "post.handoff_due", ["owner", "admin", "approver"], title, body, now, assignee ?? null);
 }
+/** A client answered on their review link. Tells the people who approve; changes nothing. */
+export async function notifyClientFeedback(db, post, title: string, body: string | null, now = Date.now()) {
+  await notifyPostTeam(db, post, "post.client_feedback", ["owner", "admin", "approver"], title, body, now);
+}
 /** A post has been out three days with no numbers: ask the people who can enter them. */
 export async function notifyResultsDue(db, post, title: string, body: string | null, now = Date.now()) {
   await notifyPostTeam(db, post, "post.results_due", ["owner", "admin", "approver", "editor"], title, body, now);

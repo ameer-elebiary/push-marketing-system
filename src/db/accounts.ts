@@ -152,6 +152,9 @@ var ACCOUNT_SCOPED_TABLES = [
   // Budget approval casts (migration 0025) — who signed off on whose spending request.
   "entity_approvals",
   "scroll_pushes",
+  // A client's answers carry their name and notes; the links go with them.
+  "client_feedback",
+  "client_review_links",
   "posts",
   "campaigns",
   "recurring_jobs",

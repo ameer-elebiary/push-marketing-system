@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 describe("inline page scripts", () => {
   it("never carry a single-backslash regex escape", () => {
     const bad: string[] = [];
-    for (const f of ["pages.tsx", "design.tsx", "dashboard-public.tsx", "layout.tsx", "report.tsx", "legal.tsx", "bio.tsx"]) {
+    for (const f of ["pages.tsx", "design.tsx", "dashboard-public.tsx", "layout.tsx", "report.tsx", "legal.tsx", "bio.tsx", "client-review.tsx"]) {
       let h = "";
       try { h = readFileSync(new URL(`../src/ui/${f}`, import.meta.url), "utf8"); } catch { continue; }
       for (const m of h.matchAll(/__html:\s*`/g)) {

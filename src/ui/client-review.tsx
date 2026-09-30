@@ -1,0 +1,113 @@
+import { Layout } from "./layout";
+import { Mark } from "./design";
+import { PRODUCT_NAME } from "../brand/identity";
+import { platformName } from "../email/templates";
+
+// The page a client opens from a review link (/c/<token>). No app chrome, no
+// login: the posts waiting for sign-off, and a way to answer each one. The
+// answer only tells the team; the team still approves and publishes in mrkd.
+// Plain forms, so it works with no script; the script only remembers a name.
+var AR = /[؀-ۿ]/;
+var lang = (s: string) => (AR.test(s) ? "ar" : undefined);
+var CR_CSS = `
+.cr{max-width:680px;margin:0 auto;padding:clamp(24px,6vw,48px) 16px 40px}
+.cr .who{font-size:13px;font-weight:640;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);margin:0 0 6px;overflow-wrap:anywhere}
+.cr h1{font-size:clamp(26px,5.5vw,34px);line-height:1.08;letter-spacing:-.03em;margin:0 0 8px}
+.cr .sub{color:var(--ink-3);margin:0 0 26px;font-size:15px;line-height:1.5}
+.cr-post{background:var(--glass-solid);border-radius:16px;padding:18px;margin:0 0 16px;box-shadow:var(--shadow-1),inset 0 0 0 1px var(--hairline)}
+.cr-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-3);margin-bottom:10px}
+.cr-meta .pl{font-weight:640;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink)}
+.cr-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.55;margin:0 0 12px}
+.cr-media{display:block;max-width:100%;max-height:520px;border-radius:12px;margin:0 0 12px;background:var(--hairline-2)}
+.cr-prev{font-size:13.5px;color:var(--ink-2);margin:0 0 12px;padding:8px 10px;border-radius:10px;background:var(--hairline-2);overflow-wrap:anywhere}
+.cr-sent{font-size:13.5px;color:var(--ok);font-weight:600;margin:0 0 12px}
+.cr-form label{display:block;font-size:13px;color:var(--ink-3);margin:10px 0 4px}
+.cr-form textarea{width:100%;min-height:74px}
+.cr-form input{width:100%;max-width:320px}
+.cr-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cr-acts button{min-height:44px}
+.cr .empty{color:var(--ink-3);padding:18px 0}
+.cr .made{margin-top:34px;display:flex;align-items:center;gap:8px;justify-content:center;font-size:12.5px;color:var(--ink-3)}
+.cr .made a{color:var(--ink-3)}
+.cr .made svg{width:16px;height:16px}
+`;
+var CR_JS = `
+(function(){
+  var K='mrkd-client-name', v='';
+  try{ v=localStorage.getItem(K)||''; }catch(e){}
+  document.querySelectorAll('input.cr-name').forEach(function(i){ if(!i.value) i.value=v; });
+  document.addEventListener('submit',function(e){
+    var f=e.target; if(!f||!f.classList||!f.classList.contains('cr-form')) return;
+    var n=f.querySelector('input.cr-name'); if(!n) return;
+    try{ var x=n.value.trim(); if(x) localStorage.setItem(K,x); else localStorage.removeItem(K); }catch(err){}
+  });
+})();
+`;
+
+var day = (ms: number) => {
+  try { return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); } catch { return ""; }
+};
+
+type Post = { id: string; platform: string; body: string; status: string; image_key?: string | null; image_alt?: string | null; video_key?: string | null };
+type Answer = { decision: string; note?: string | null; name?: string | null; created_at: number };
+
+var Made = () => <p class="made"><Mark />{"Made with "}<a href="/">{PRODUCT_NAME}</a></p>;
+
+export var ClientReviewPage = ({ token, name, posts, answers, sent }: { token: string; name: string; posts: Post[]; answers: Record<string, Answer>; sent?: string | null }) => (
+  <Layout title="Posts for your review" noindex>
+    <style dangerouslySetInnerHTML={{ __html: CR_CSS }} />
+    <div class="cr">
+      {name ? <p class="who" dir="auto" lang={lang(name)}>{name}</p> : null}
+      <h1>{"Posts for your review"}</h1>
+      <p class="sub">{"Read each post and tell the team what you think. Your answer goes straight to them. They make the final call and publish."}</p>
+      {posts.length ? posts.map((p) => {
+        const a = answers[p.id];
+        const base = `/c/${token}`;
+        return (
+          <article class="cr-post" id={`post-${p.id}`}>
+            <div class="cr-meta">
+              <span class="pl">{platformName(p.platform)}</span>
+              <span>{p.status === "approved" ? "Approved by the team" : "Waiting for review"}</span>
+            </div>
+            <p class="cr-body" dir="auto" lang={lang(p.body)}>{p.body}</p>
+            {p.video_key
+              ? <video class="cr-media" controls preload="metadata" playsinline src={`${base}/media/${p.id}?kind=video`} />
+              : p.image_key ? <img class="cr-media" src={`${base}/media/${p.id}`} alt={p.image_alt ?? ""} loading="lazy" /> : null}
+            {sent === p.id ? <p class="cr-sent" role="status">{"Thanks. The team has your answer."}</p> : null}
+            {a ? (
+              <p class="cr-prev" dir="auto">
+                {"Your answer: " + (a.decision === "approved" ? "Looks good" : "Asked for changes")}
+                {a.note ? " · " + a.note : ""}
+                {a.name ? " · " + a.name : ""}
+                {" · " + day(a.created_at)}
+              </p>
+            ) : null}
+            <form class="cr-form" method="post" action={`${base}/posts/${p.id}/feedback`}>
+              <label for={`n-${p.id}`}>{"Note for the team (needed to ask for changes)"}</label>
+              <textarea id={`n-${p.id}`} name="note" maxlength={1000} required dir="auto" />
+              <label for={`w-${p.id}`}>{"Your name (optional)"}</label>
+              <input id={`w-${p.id}`} class="cr-name" name="name" maxlength={80} autocomplete="name" dir="auto" />
+              <div class="cr-acts">
+                <button type="submit" name="decision" value="approved" formnovalidate>{"Looks good"}</button>
+                <button type="submit" name="decision" value="changes" class="btn-quiet">{"Ask for changes"}</button>
+              </div>
+            </form>
+          </article>
+        );
+      }) : <p class="empty">{"Nothing is waiting for your review right now. Check back when the team sends new posts."}</p>}
+      <Made />
+    </div>
+    <script dangerouslySetInnerHTML={{ __html: CR_JS }} />
+  </Layout>
+);
+
+export var ClientReviewMissing = (message?: string) => (
+  <Layout title={message ? "Could not send" : "Link not found"} noindex>
+    <style dangerouslySetInnerHTML={{ __html: CR_CSS }} />
+    <div class="cr">
+      <h1>{message ? "Could not send" : "Link not found"}</h1>
+      <p class="sub">{message ? `${message[0].toUpperCase()}${message.slice(1)}. Go back and try again.` : "This review link is not valid or was turned off. Ask the team for a new one."}</p>
+      <Made />
+    </div>
+  </Layout>
+);

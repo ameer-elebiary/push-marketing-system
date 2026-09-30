@@ -13,12 +13,12 @@ export var PageAccount = createContext<string | null>(null);
 // The account's reporting currency, so money renders right on the first paint.
 export var PageCurrency = createContext<string | null>(null);
 
-type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any; canonical?: string; jsonLd?: object };
+type LayoutProps = { title?: any; description?: any; wide?: any; chrome?: any; children?: any; canonical?: string; jsonLd?: object; noindex?: boolean };
 
 // src/ui/layout.tsx
 // Versioned: /og.png is cached as immutable, so a new image needs a new URL.
 var OG_IMAGE = `${APP_ORIGIN}/og.png?v=2`;
-export var Layout = ({ title, description, wide, chrome, children, canonical, jsonLd }: LayoutProps) => {
+export var Layout = ({ title, description, wide, chrome, children, canonical, jsonLd, noindex }: LayoutProps) => {
   const accountId = useContext(PageAccount);
   const currency = useContext(PageCurrency);
   return (<>
@@ -38,6 +38,8 @@ export var Layout = ({ title, description, wide, chrome, children, canonical, js
       <meta name="theme-color" content="#F4F5F7" />
       <link rel="preload" href="/fonts/onest.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
       <title>{title}</title>
+      {/* A page reached by a secret link: never indexed, and the link never leaves in a Referer to another site. */}
+      {noindex ? <><meta name="robots" content="noindex, nofollow" /><meta name="referrer" content="same-origin" /></> : null}
       {canonical ? <link rel="canonical" href={APP_ORIGIN + canonical} /> : null}
       {/* Structured data for search engines. "<" is escaped so the JSON cannot close the script. */}
       {jsonLd ? raw(`<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>`) : null}

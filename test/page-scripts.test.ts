@@ -4,6 +4,7 @@ import * as legal from "../src/ui/legal";
 import { HqPage } from "../src/ui/hq";
 import { PublicDashboardPage } from "../src/ui/dashboard-public";
 import { PublicReport } from "../src/ui/report";
+import { ClientReviewPage } from "../src/ui/client-review";
 
 // Every page ships its behaviour as inline <script> text inside a JS template
 // literal in the TSX. Escapes are processed on the way out, so a "\n" meant
@@ -38,6 +39,7 @@ const RENDERS: Record<string, () => unknown> = {
   Dpa: () => legal.Dpa({}),
   Hq: () => HqPage(),
   PublicDashboard: () => PublicDashboardPage({ token: "t", branding: null } as any),
+  ClientReview: () => ClientReviewPage({ token: "t", name: "N", posts: [{ id: "p", platform: "instagram", body: "b", status: "pending_review" }], answers: {}, sent: "p" }),
   PublicReport: () => PublicReport({ kind: "roi", title: "T", createdAt: 0, data: {}, branding: null } as any),
 };
 

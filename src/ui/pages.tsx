@@ -1356,6 +1356,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +verb+esc(who)+' \xB7 '+esc(whenLabel(p.reviewed_at))
           +(p.review_note?' \xB7 '+esc(p.review_note):'')+'</div>';
       }
+      // A client's latest answer on a review link. Information only: it never moves
+      // the post or counts as an approval, so it reads as a remark, not a verdict.
+      function clientLine(p){
+        var f=p.client_feedback; if(!f) return '';
+        var t=f.decision==='approved' ? 'Client: Looks good' : 'Client asked for changes: '+esc(f.note||'');
+        return '<div class="pm-meta" dir="auto" style="margin-top:5px">'+t+(f.name?' \xB7 '+esc(f.name):'')+' \xB7 '+esc(relTime(f.created_at))+'</div>';
+      }
       // --- Publish failure ---------------------------------------------------
       // The cron half of this already works: a failing post backs off and, after five
       // consecutive failures, moves to the terminal \`failed\` status instead of squatting
@@ -1469,7 +1476,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // A decision is a different KIND of event from a remark, so it reads
           // differently: accented rule, the verdict in the label. Everything else
           // stays plain \u2014 this is a page a marketing manager reads daily.
-          var who=c.author_email?esc(c.author_email):'the system';
+          var who=c.author_email?esc(c.author_email):(c.author_name?esc(c.author_name):'the system');
           var mine=(!!c.author_email&&c.author_email===__meEmail);
           return '<div class="st-cmt'+(decision?' decision':'')+'">'
             +'<div class="pm-meta">'
@@ -1631,7 +1638,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +'<div class="st-post-hd">'
             +'<input type="checkbox" class="selbox" value="'+esc(p.id)+'" onchange="updateSel()" aria-label="select post">'
             +'<span class="pill">'+esc(pmPlat(p.platform))+'</span>'+statusLabel(p)+liveLink(p)
-          +'</div>'+provenance(p)
+          +'</div>'+provenance(p)+clientLine(p)
           // The editor is clipped to ~3 lines too, and a writer editing a long post
           // was scrolling inside a 74px box. Same disclosure, same button, same
           // listener \u2014 but a textarea keeps its own scrollbar and its drag handle, so
@@ -3288,7 +3295,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p id="n_prefMsg" role="status" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
     </div>
   </Section>
-  <Section id="s-clients" title="What your clients see" sub="The read-only link you hand a client, and the brand it wears. Admins and owners only.">
+  <Section id="s-clients" title="What your clients see" sub="The links you hand a client, and the brand they wear.">
     <div id="dashShareCard" class="card" style="display:none">
       <h3>Client dashboard</h3>
       <p style="margin-top:0;color:var(--ink-3)">
@@ -3326,6 +3333,29 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         </div>
         <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">{"Google Calendar: Other calendars \u2192 + \u2192 From URL. Apple Calendar: File \u2192 New Calendar Subscription. Revoking disables the link immediately."}</p>
       </div>
+    </div>
+    <div id="crCard" class="card" style="display:none">
+      <h3>Client review link</h3>
+      <p style="margin-top:0;color:var(--ink-3)">
+        {"Send a client the posts waiting for sign-off. They can say \u201cLooks good\u201d or ask for changes, and you get a notification. Their answer never approves, changes or publishes a post: your team still approves here. Anyone with the link can read those posts, so send it only to the client."}
+      </p>
+      <form onsubmit="return createClientLink(this)">
+        <label>Name the link</label>
+        <input id="crLabel" maxlength={80} required placeholder="e.g. Nimbus Coffee, Sara" />
+        <label>Posts from</label>
+        <select id="crBrand"><option value="">All brands</option></select>
+        <button type="submit" id="crBtn" style="margin-top:12px">Create link</button>
+      </form>
+      <div id="crNew" hidden style="margin-top:12px">
+        <label style="font-size:13px;color:var(--ink-3)">New link</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="crUrl" readonly onclick="this.select()" style="flex:1;min-width:240px;font-family:monospace;font-size:13px" />
+          <button type="button" onclick="copyClientLink()">Copy</button>
+          <a id="crWa" class="btn" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
+        </div>
+        <p style="font-size:12px;color:var(--ink-3);margin:8px 0 0">{"Copy it now. It is shown only once: mrkd keeps a fingerprint of it, not the link."}</p>
+      </div>
+      <ul id="crList" style="list-style:none;padding:0;margin:14px 0 0" />
     </div>
     <div id="wlCard" class="card" style="display:none">
       <h3>White-label (your brand)</h3>
@@ -3643,6 +3673,10 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           // disabled \u2014 this only makes the comparison possible at all).
           dzGate();
         }
+        if((a.role==='approver'||a.role==='admin'||a.role==='owner')&&!a.sample){
+          document.getElementById('crCard').style.display='block';
+          loadClientLinks();
+        }
         if(a.role==='admin'||a.role==='owner'){
           document.getElementById('dashShareCard').style.display='block';
           document.getElementById('calFeedCard').style.display='block';
@@ -3776,6 +3810,43 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(!r.ok){ alert((await r.json().catch(()=>({}))).error||'Could not remove logo'); return; }
         await loadWhiteLabel();
       }
+      // --- Client review links: the URL shows once; the list never has it. ---
+      async function loadClientLinks(){
+        try{
+          const [lr,br]=await Promise.all([fetch('/api/client-review/links'),fetch('/api/brand')]);
+          if(br.ok){ const b=(await br.json()).brand; var sel=document.getElementById('crBrand');
+            if(b&&sel.options.length<2){ var o=document.createElement('option'); o.value=b.id; o.textContent='Only '+b.name; sel.appendChild(o); } }
+          if(!lr.ok) return;
+          const links=((await lr.json()).links||[]).filter(function(l){ return !l.revoked_at; });
+          document.getElementById('crList').innerHTML=links.map(function(l){
+            return '<li style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--hairline-2)">'
+              +'<span dir="auto" style="overflow-wrap:anywhere">'+esc(l.label)+' <span style="color:var(--ink-3);font-size:12.5px">\xB7 '+esc(l.brand_name||'All brands')+'</span></span>'
+              +'<button type="button" class="btn-sm" data-cr-revoke="'+esc(l.id)+'" style="background:var(--bad)">Revoke</button></li>';
+          }).join('');
+        }catch(e){}
+      }
+      async function createClientLink(f){ event.preventDefault();
+        var btn=document.getElementById('crBtn'); btn.disabled=true;
+        try{
+          const r=await fetch('/api/client-review/links',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({label:document.getElementById('crLabel').value,brandId:document.getElementById('crBrand').value||null})});
+          const j=await r.json().catch(function(){return {};});
+          if(!r.ok){ alert(j.error||'Could not create the link'); return false; }
+          document.getElementById('crUrl').value=j.url;
+          document.getElementById('crWa').href=pmWhatsApp('Posts for your review. Tell us what you think: '+j.url);
+          document.getElementById('crNew').hidden=false;
+          document.getElementById('crLabel').value='';
+          document.getElementById('crUrl').focus(); document.getElementById('crUrl').select();
+          loadClientLinks();
+        } finally { btn.disabled=false; }
+        return false; }
+      function copyClientLink(){ var i=document.getElementById('crUrl'); i.select(); try{ navigator.clipboard.writeText(i.value); }catch(e){ document.execCommand('copy'); } }
+      document.addEventListener('click',async function(e){
+        var b=e.target&&e.target.closest?e.target.closest('[data-cr-revoke]'):null; if(!b) return;
+        if(!confirm('Revoke this link? The client loses access immediately.')) return;
+        const r=await fetch('/api/client-review/links/'+encodeURIComponent(b.dataset.crRevoke),{method:'DELETE'});
+        if(!r.ok){ alert('Could not revoke'); return; }
+        loadClientLinks();
+      });
       function showDashLink(url){
         document.getElementById('dashNoLink').style.display='none';
         document.getElementById('dashHasLink').style.display='block';
@@ -5588,7 +5659,7 @@ export var Queue = () => <Layout title={`Review queue \u2014 ${PRODUCT_NAME}`} c
         if(!rows) return skelHtml(2);
         var body=rows.map(function(c){
           var decision=(c.kind==='decision');
-          var who=c.author_email?esc(c.author_email):'the system';
+          var who=c.author_email?esc(c.author_email):(c.author_name?esc(c.author_name):'the system');
           var mine=(!!c.author_email&&c.author_email===__meEmail);
           return '<div class="st-cmt'+(decision?' decision':'')+'">'
             +'<div class="pm-meta">'
@@ -5733,7 +5804,7 @@ export var Notifications = () => <Layout title={`Notifications \u2014 ${PRODUCT_
       }
       // People read words, not event codes.
       var KIND_LABEL={'sale.recorded':'Sale','post.handoff_due':'Time to post','post.results_due':'Add results','post.assigned':'Assigned to you','connection.expiring':'Channel sign-in','post.submitted':'Submitted for review','post.approval_needed':'Needs your approval',
-        'post.commented':'Comment','post.publish_abandoned':'Publishing failed','post.approved':'Approved','post.rejected':'Rejected',
+        'post.commented':'Comment','post.client_feedback':'Client','post.publish_abandoned':'Publishing failed','post.approved':'Approved','post.rejected':'Rejected',
         'campaign.budget_approval_needed':'Budget needs approval','campaign.budget_submitted':'Budget submitted','join':'Joined'};
       function kindLabel(k){ return Object.prototype.hasOwnProperty.call(KIND_LABEL,k)?KIND_LABEL[k]:'Update'; }
       async function loadNotifs(){

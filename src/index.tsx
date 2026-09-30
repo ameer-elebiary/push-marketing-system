@@ -68,6 +68,8 @@ import { withLinkCode } from "./measure/sales";
 import { setNotifyPrefs } from "./db/notifications";
 import { verifyUnsubscribeToken } from "./notify/unsubscribe";
 import { PublicReport } from "./ui/report";
+import { mediaHeaders, parseRange, serveMedia } from "./mw/media-response";
+import { clientReviewApi, clientReviewPublic } from "./routes/client-review";
 
 // src/index.tsx
 var app = new Hono<AppEnv>();
@@ -125,56 +127,21 @@ app.route("/api/billing", billingRoutes);
 app.route("/api/audit", auditRoutes);
 app.route("/api/notifications", notificationRoutes);
 app.route("/api/jev", jevRoutes);
+app.route("/api/client-review", clientReviewApi);
+// A client's review page: public, keyed by the secret in the path, never cached.
+app.route("/c", clientReviewPublic);
 app.route("/hooks/sales", salesHookRoutes);
 app.get("/api/me", requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(c.get("userId")).all();
   return c.json({ email: results[0]?.email });
 });
-/**
- * Stored files are served only as the image and video types mrkd writes,
- * sandboxed and never sniffed: whatever a stored object claims to be, it can
- * never run as a page on this origin.
- */
-const SAFE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4"];
-function mediaHeaders(stored: string | undefined): Record<string, string> {
-  const t = String(stored ?? "").toLowerCase().split(";")[0].trim();
-  return {
-    "content-type": SAFE_MEDIA_TYPES.includes(t) ? t : "application/octet-stream",
-    "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; sandbox",
-    "content-disposition": "inline",
-  };
-}
 app.get("/media/:key{.+}", requireAuth, async (c) => {
   const key = c.req.param("key");
   const accountId = c.get("accountId");
   if (!key || !key.startsWith(accountId + "/")) return c.json({ error: "forbidden" }, 403);
-  // Byte ranges, because Safari will not play a <video> from a server that
-  // ignores them -- it asks for bytes 0-1 first and gives up on a 200.
-  const range = parseRange(c.req.header("range"));
-  const obj = await c.env.MEDIA.get(key, range ? { range } : undefined);
-  if (!obj) return c.json({ error: "not found" }, 404);
-  const headers: Record<string, string> = { ...mediaHeaders(obj.httpMetadata?.contentType ?? "image/jpeg"), "accept-ranges": "bytes" };
-  if (range && "range" in obj && obj.range) {
-    const r = obj.range as { offset: number; length: number };
-    headers["content-range"] = `bytes ${r.offset}-${r.offset + r.length - 1}/${obj.size}`;
-    headers["content-length"] = String(r.length);
-    return new Response(obj.body, { status: 206, headers });
-  }
-  headers["content-length"] = String(obj.size);
-  return new Response(obj.body, { headers });
+  return (await serveMedia(c.env.MEDIA, key, c.req.header("range"))) ?? c.json({ error: "not found" }, 404);
 });
-
-/** `bytes=a-b`, `bytes=a-` and `bytes=-n` as an R2 range; anything else is ignored. */
-export function parseRange(h: string | undefined): { offset: number; length?: number } | { suffix: number } | null {
-  const m = /^bytes=(\d*)-(\d*)$/.exec(h ?? "");
-  if (!m || (m[1] === "" && m[2] === "")) return null;
-  if (m[1] === "") return { suffix: Number(m[2]) };
-  const offset = Number(m[1]);
-  if (m[2] === "") return { offset };
-  const end = Number(m[2]);
-  return end >= offset ? { offset, length: end - offset + 1 } : null;
-}
+export { parseRange };
 app.get("/wl-logo/:accountId", async (c) => {
   const accountId = c.req.param("accountId");
   const key = await getWhiteLabelLogoKey(c.env.DB, accountId);
@@ -212,6 +179,7 @@ app.get("/robots.txt", (c) => {
       "Disallow: /notifications",
       "Disallow: /api/",
       "Disallow: /d/",
+      "Disallow: /c/",
       "Disallow: /r/",
       "Disallow: /hq",
       `Sitemap: ${origin}/sitemap.xml`

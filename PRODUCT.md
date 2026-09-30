@@ -29,6 +29,7 @@ Revenue, not reach. Every post is tied to money: tracked short links, clicks, sp
 
 - Studio: write a brief, generate posts, edit, duplicate.
 - Review queue with roles (viewer, editor, approver) and client approval links.
+- Client review link (/c/<token>): a client reads the posts awaiting sign-off and says "Looks good" or asks for changes; the answer only notifies the team and never approves, changes or publishes a post.
 - Calendar and scheduling, with publish checks that refuse a post before it is queued if the channel cannot take it.
 - Performance: revenue, ROI, clicks, CTR, best times to post, reports and public dashboards.
 - Brand brain: facts about each brand that shape generation.

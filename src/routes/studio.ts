@@ -393,7 +393,15 @@ studioRoutes.get("/today", requireRole("viewer"), async (c) => {
   });
 });
 studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
-  return c.json({ posts: await listPosts(c.env.DB, c.get("accountId")) });
+  const accountId = c.get("accountId");
+  const posts = await listPosts(c.env.DB, accountId);
+  // A client's latest answer on a review link, shown under the status. It is
+  // information only: it never moves the post or counts as an approval.
+  const { results } = await c.env.DB.prepare(
+    "SELECT post_id, decision, note, name, created_at FROM client_feedback WHERE account_id = ? ORDER BY created_at, rowid"
+  ).bind(accountId).all();
+  const latest = new Map((results as any[]).map((r) => [r.post_id, { decision: r.decision, note: r.note, name: r.name, created_at: r.created_at }]));
+  return c.json({ posts: posts.map((p) => (latest.has(p.id) ? { ...p, client_feedback: latest.get(p.id) } : p)) });
 });
 studioRoutes.get("/activation", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");

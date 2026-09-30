@@ -18,6 +18,9 @@ var EXPORT_TABLE_POLICIES: Record<string, ExportPolicy> = {
   usage: { mode: "all" },
   notifications: { mode: "all" },
   notify_prefs: { mode: "all" },
+  client_feedback: { mode: "all" },
+  // excludes token_hash
+  client_review_links: { mode: "columns", columns: ["id", "account_id", "brand_id", "label", "created_by", "created_at", "revoked_at"] },
   // Tables with a credential/token/hash column — explicit allowlist, secret column dropped.
   research_reports: { mode: "columns", columns: ["id", "account_id", "brand_id", "kind", "title", "input", "content", "created_at"] },
   // excludes share_token
