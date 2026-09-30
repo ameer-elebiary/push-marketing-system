@@ -59,6 +59,8 @@ unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
 --shadow-1:0 1px 2px rgba(11,13,18,.05),0 2px 6px -2px rgba(11,13,18,.06);
 --shadow-2:0 12px 32px -22px rgba(11,13,18,.28),0 1px 2px rgba(11,13,18,.05);
 --r-panel:14px; --r-card:14px; --r-inner:10px; --r-control:10px; --r-chip:980px;
+/* One control height: a button, a field and a select in a row share a baseline. */
+--ctl-h:40px;
 /* tan(37.8deg): the rising edge of the m. Every cut and wipe uses it. */
 --rise:.776;
 --ease:cubic-bezier(.16,1,.3,1);
@@ -156,7 +158,7 @@ color:#fff;background:var(--accent);border-radius:5px;padding:1px 6px;min-width:
 .pm-tab .count:empty{display:none}
 .pm-nav-end{display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:14px;
 border-top:1px solid var(--hairline-2)}
-.pm-nav-end select{margin:0;padding:7px 10px;font-size:13px}
+.pm-nav-end select{margin:0;padding:7px 10px;font-size:13px;min-height:32px}
 .pm-nav-end .btn{justify-content:flex-start}
 .pm-help{position:relative}
 .pm-help>summary{list-style:none;cursor:pointer;width:100%}
@@ -215,7 +217,7 @@ flex-wrap:wrap;margin-bottom:14px}
 .pm-rule{height:1px;background:var(--hairline);border:0;margin:16px 0}`;
 var CSS_CONTROLS = `input,textarea,select,button{font:inherit;font-family:inherit;letter-spacing:inherit}
 input,textarea,select{
-width:100%;margin:6px 0;padding:9px 12px;border-radius:var(--r-control);
+width:100%;margin:6px 0;padding:8px 12px;font-size:14px;border-radius:var(--r-control);
 color:var(--ink);background:var(--field-bg);
 border:1px solid var(--hairline-strong);box-shadow:inset 0 1px 1px rgba(16,18,24,.03);
 transition:border-color var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease)}
@@ -223,10 +225,16 @@ input::placeholder,textarea::placeholder{color:var(--ink-3)}
 input:focus-visible,textarea:focus-visible,select:focus-visible{
 outline:none;border-color:var(--accent);
 box-shadow:0 0 0 3px var(--accent-wash),inset 0 1px 1px rgba(16,18,24,.03)}
-input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--accent)}
+input,select{min-height:var(--ctl-h)}
+input[type=checkbox],input[type=radio]{width:auto;min-height:0;accent-color:var(--accent)}
+/* In a row the row's gap spaces the controls; a stray field margin would knock
+   them off the shared baseline. */
+.pm-row>:is(input,select){margin:0}
 input[type=color]{padding:2px}
 textarea{min-height:76px;resize:vertical;line-height:1.5}
-label{font-weight:540;font-size:12.5px;color:var(--ink-2);letter-spacing:0}
+/* A label always sits above its field, never beside it: side-by-side and stacked
+   labels in one row gave ragged baselines. */
+label{display:block;font-weight:540;font-size:12.5px;color:var(--ink-2);letter-spacing:0}
 button,.btn{
 display:inline-flex;align-items:center;justify-content:center;gap:6px;
 width:auto;margin:0;padding:8px 15px;border:0;cursor:pointer;text-decoration:none;
@@ -235,6 +243,7 @@ background:var(--glass-1);color:var(--ink);
 box-shadow:var(--spec),inset 0 0 0 1px var(--hairline-strong),0 1px 2px rgba(16,18,24,.06);
 transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease),
 background var(--dur-fast) var(--ease),opacity var(--dur-fast) var(--ease)}
+.btn{min-height:var(--ctl-h)}
 button:hover,.btn:hover{background:var(--glass-2);
 box-shadow:var(--spec),inset 0 0 0 1px var(--hairline-strong),0 3px 10px -3px rgba(16,18,24,.16)}
 button:active,.btn:active{transform:scale(.985)}
@@ -254,9 +263,12 @@ box-shadow:inset 0 0 0 1px var(--bad-wash)}
 .btn-danger:hover{background:var(--bad-wash);box-shadow:inset 0 0 0 1px var(--bad)}
 .btn-quiet{background:transparent;box-shadow:none;color:var(--ink-2)}
 .btn-quiet:hover{background:var(--hover-bg);box-shadow:none;color:var(--ink)}
-.btn-sm{padding:5px 10px;min-height:32px;font-size:12.5px;border-radius:var(--r-chip)}
-@media (pointer:coarse){.btn-sm{min-height:44px}}
-.btn-lg{padding:12px 20px;font-size:15px;border-radius:var(--r-inner)}`;
+/* One button shape: every size takes the 10px control radius. Pills are for
+   chips and status only. */
+.btn-sm{padding:5px 10px;min-height:32px;font-size:12.5px;border-radius:var(--r-control)}
+.btn-lg{padding:12px 20px;font-size:15px;min-height:48px;border-radius:var(--r-control)}
+@media (pointer:coarse){.btn,.btn-sm,input,select{min-height:44px}
+input[type=checkbox],input[type=radio]{min-height:0}}`;
 var CSS_STATUS = `.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:var(--r-chip);
 font-size:11.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap;
 font-family:var(--font-mono);font-variant-numeric:tabular-nums;
@@ -344,19 +356,19 @@ color:var(--accent-ink);margin-top:10px}
 .pm-figure .sub{font-size:13.5px;color:var(--ink-3);margin-top:10px;max-width:34ch}
 
 /* A proportional value bar \u2014 money out against money in, two real figures made visible.
-   The gain is the one accent; the base spend is quiet ink. Solid fills, not a gradient. */
+   The gain is money earned, so it is green; the base spend is quiet ink. Solid fills. */
 .pm-bar{display:flex;height:13px;border-radius:var(--r-chip);overflow:hidden;
 background:var(--hover-bg);box-shadow:inset 0 0 0 1px var(--hairline-2)}
 .pm-bar i{display:block;height:100%}
 .pm-bar .base{background:var(--ink-3)}
-.pm-bar .gain{background:var(--accent)}
+.pm-bar .gain{background:var(--ok)}
 .pm-bar-key{display:flex;gap:18px;margin-top:11px;font-size:12px;color:var(--ink-3);flex-wrap:wrap}
 .pm-bar-key span{display:inline-flex;align-items:center;gap:6px}
 .pm-bar-key b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink-2)}
 .pm-bar-key .dot{width:9px;height:9px;border-radius:3px;flex:none}
 .pm-bar-key .dot.base{background:var(--ink-3)}
-.pm-bar-key .dot.gain{background:var(--accent)}
-.pm-bar-key .k-gain b{color:var(--accent-ink)}
+.pm-bar-key .dot.gain{background:var(--ok)}
+.pm-bar-key .k-gain b{color:var(--ok)}
 
 /* Approval progress as a real signal, not a sentence: one pip per required sign-off,
    filled gold as they land. The text stays (it survives greyscale and a screen reader);
@@ -814,6 +826,9 @@ function pmMoney(c){ var d=(Number(c)||0)/100, a=Math.abs(d), cents=a<100&&Math.
   try{ return new Intl.NumberFormat('en-US',{style:'currency',currency:pmCurrency,currencyDisplay:'narrowSymbol',
     minimumFractionDigits:cents?2:0,maximumFractionDigits:cents?2:0}).format(d); }
   catch(e){ return (d<0?'-':'')+a.toLocaleString('en-US',{maximumFractionDigits:cents?2:0})+' '+pmCurrency; } }
+// The currency said as words, for sentences: "US dollar", "Egyptian pound".
+function pmCurrencyName(){ try{ var n=new Intl.DisplayNames(['en'],{type:'currency'}).of(pmCurrency)||pmCurrency;
+  return n.replace(/(^|\\s)([A-Z][a-z]+)$/,function(m,sp,w){ return sp+w.toLowerCase(); }); }catch(e){ return pmCurrency; } }
 // Form labels that name the currency carry data-cur; they read the same code.
 try{ document.addEventListener('DOMContentLoaded',function(){ document.querySelectorAll('[data-cur]').forEach(function(e){ e.textContent=pmCurrency; }); }); }catch(e){}
 // --- A post's steps, as four shards ------------------------------------------

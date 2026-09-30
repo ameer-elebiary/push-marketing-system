@@ -25,6 +25,15 @@ var Ph = ({ t }: PhProps) => {
   const filled = FILLED[t];
   return filled ? <span>{filled}</span> : <code class="lg-ph">{t}</code>;
 };
+/**
+ * The footer is chrome, not a legal document: a value still unset (empty or a
+ * "[BRACKET]") hides its row instead of showing the bracket to every visitor.
+ * The documents keep the brackets, where they mark an unfinished clause.
+ */
+var footVal = (t: string): string => {
+  const v = FILLED[t] || "";
+  return v && !v.startsWith("[") ? v : "";
+};
 var LegalNav = () => <nav class="mk-nav">
   <div class="pm-wrap">
     <a class="pm-brand" href="/">
@@ -87,7 +96,7 @@ export var Footer = ({ compact, locale = "en", page = "home" }: FooterProps) => 
         <a href="/dpa">DPA</a>
         <a href="/pricing">Pricing</a>
         <a href="/help">Help</a>
-        <span><Ph t="[CONTACT EMAIL]" /></span>
+        {footVal("[CONTACT EMAIL]") ? <span><bdi>{footVal("[CONTACT EMAIL]")}</bdi></span> : null}
       </div>
     </div>
     <Endorsement />
@@ -117,11 +126,11 @@ export var Footer = ({ compact, locale = "en", page = "home" }: FooterProps) => 
           <a href="/dpa">{t.dpa}</a>
           <a href="/legal">{t.all}</a>
         </div>
-        <div class="pm-foot-col">
+        {footVal("[CONTACT EMAIL]") || footVal("[REGISTERED ADDRESS]") ? <div class="pm-foot-col">
           <span class="h">{t.contact}</span>
-          <span><bdi><Ph t="[CONTACT EMAIL]" /></bdi></span>
-          <span><Ph t="[REGISTERED ADDRESS]" /></span>
-        </div>
+          {footVal("[CONTACT EMAIL]") ? <span><bdi>{footVal("[CONTACT EMAIL]")}</bdi></span> : null}
+          {footVal("[REGISTERED ADDRESS]") ? <span>{footVal("[REGISTERED ADDRESS]")}</span> : null}
+        </div> : null}
       </div>
     </div>
     <div class="pm-foot-btm">
@@ -130,11 +139,11 @@ export var Footer = ({ compact, locale = "en", page = "home" }: FooterProps) => 
         <bdi><Ph t="[COMPANY LEGAL NAME]" /></bdi>
         {t.rights}
       </span>
-      <span>
+      {footVal("[JURISDICTION]") ? <span>
         {t.operated}
-        <bdi><Ph t="[JURISDICTION]" /></bdi>
+        <bdi>{footVal("[JURISDICTION]")}</bdi>
         {"."}
-      </span>
+      </span> : null}
       <span class="pm-foot-links"><LangSwitch locale={locale} page={page} /></span>
     </div>
     <Endorsement />

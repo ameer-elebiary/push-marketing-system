@@ -507,16 +507,19 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       .st-hero h2{font-size:clamp(23px,3vw,30px);letter-spacing:-.028em;margin:0 0 8px}
       .st-hero p{color:var(--ink-2);margin:0 0 22px;max-width:46ch}
       .st-hero a{color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none;font-size:13.5px}
+      .st-hero-alt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0!important;font-size:13.5px;color:var(--ink-3)}
+      .st-hero-alt a+span+a{color:var(--ink-2)}
       .st-chip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:560;
         padding:6px 11px;border-radius:var(--r-chip);background:var(--glass-2);color:var(--ink-2);
         box-shadow:inset 0 0 0 1px var(--hairline-2)}
-      .st-chip.done{color:var(--ok);background:var(--ok-wash)}
+      /* Done is cobalt plus a check: green on this product means money. */
+      .st-chip.done{color:var(--accent-ink);background:var(--accent-wash)}
       /* A step chip is a deep-link into the studio: it stays a chip, but reads as
          pressable and takes you to where that step gets done. */
       button.st-chip{border:0;cursor:pointer;font-family:inherit;
         transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
       button.st-chip:hover{color:var(--ink);background:var(--hover-bg)}
-      button.st-chip.done:hover{color:var(--ok);background:var(--ok-wash)}
+      button.st-chip.done:hover{color:var(--accent-ink);background:var(--accent-soft)}
       /* One post. The body is the hero of the row; everything else is quiet until
          it needs not to be. */
       .st-post{padding:16px 0;border-top:1px solid var(--hairline-2)}
@@ -539,7 +542,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         background:var(--glass-1);border-radius:10px;box-shadow:inset 0 0 0 1px var(--hairline);
         font-size:13px;color:var(--ink-2)}
       .st-next[hidden]{display:none}
-      body.st-first .st-heads,body.st-first #genCard,body.st-first .st-over,body.st-first .st-week{display:none}
+      body.st-first .st-heads,body.st-first #genCard,body.st-first .st-over,body.st-first .st-ideas,body.st-first .st-week,
+      body.st-first #allPosts,body.st-first #repurposeCard,body.st-first #recurringCard,body.st-first .st-rail{display:none}
+      /* No brand yet: the paste panel is the one path. Setup appears only when the
+         reader picks "set it up by hand", and then only the brand form. */
+      body.st-first:not(.st-manual) .st-setup{display:none}
+      body.st-first .st-setup .st-grid{grid-template-columns:minmax(0,1fr)}
+      body.st-first #teachCard .pm-inset{display:none}
       .st-heads{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:16px}
       .st-heads .st-next{margin:0}
       .st-brandline{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink-3)}
@@ -578,8 +587,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       .st-gen.busy .st-mb path:nth-child(3){animation-delay:.3s}
       @keyframes st-build{0%{opacity:0;transform:translateY(6%)}30%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-3%)}}
 
-      /* THE DESK. Needs you on the left; what earned and the ideas on the right. */
-      .st-over{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:clamp(14px,1.8vw,18px);align-items:start}
+      /* THE DESK. Needs you and what earned side by side, equal height; ideas run full width under them. */
+      .st-over{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:clamp(14px,1.8vw,18px);align-items:stretch}
       @media (max-width:1100px){.st-over{grid-template-columns:minmax(0,1fr)}}
       .st-col{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(14px,1.8vw,18px);min-width:0}
       .st-card{padding:0}
@@ -598,7 +607,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       .st-row-acts{display:flex;gap:8px;align-items:center}
       .st-list .st-more{padding:12px 18px;border-top:1px solid var(--hairline-2);font-size:13px}
       .st-empty{padding:28px 18px;text-align:center;color:var(--ink-3);font-size:13.5px}
-      .st-empty .pm-sh{display:block;width:20px;height:24px;margin:0 auto 10px;color:var(--accent-soft)}
       /* A row leaves on a wipe whose edge rises at the m's angle: --run is the
          row's height over tan(37.8deg), set per row by the script. */
       @keyframes st-wipe{from{clip-path:polygon(0 0,calc(100% + var(--run,120px)) 0,100% 100%,0 100%)}
@@ -729,9 +737,10 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         <button type="button" class="btn btn-accent" id="heroImportBtn" onclick="importSite(true)">Read my site</button>
       </div>
       <p id="heroImportNote" aria-live="polite" style="font-size:12.5px;color:var(--ink-3);margin:10px 0 0;min-height:1em" />
-      <p class="pm-row" style="margin:16px 0 0;gap:20px">
-        <a onclick="scrollToTeach()">{"or set it up manually"}</a>
-        <a id="heroDemoBtn" onclick="pmOpenSample(null)" style="color:var(--ink-3)">{"or look around a sample brand first"}</a>
+      <p class="st-hero-alt">
+        <a href="#teachCard" onclick="event.preventDefault();scrollToTeach()">{"Or set it up by hand"}</a>
+        <span aria-hidden="true">{"\u00B7"}</span>
+        <a id="heroDemoBtn" href="#" onclick="event.preventDefault();pmOpenSample(null)">{"Look around a sample brand"}</a>
       </p>
     </div>
     <section id="activationChecklist" class="pm-panel pm-panel-tight" style="display:none">
@@ -759,7 +768,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           <label class="st-opt"><span>Channel</span><select name="platform"><PlatformOptions /></select></label>
           <label class="st-opt"><span>Posts</span><input type="number" name="count" value="3" min="1" max="10" /></label>
           <button type="button" class="st-opt st-lang" id="genLangBtn" title="Change it under Brand"><span>Output</span><b id="genLang">Brand language</b></button>
-          <small id="genHint" class="pill pill-accent" style="display:none">Generate your first batch</small>
           <button type="submit" class="btn btn-accent st-gen" id="genBtn">
             <svg class="st-mb" viewBox={MARK_VIEWBOX} aria-hidden="true">{raw(MARK_STROKES.map((d) => `<path d="${d}"/>`).join(""))}</svg>
             <span class="lbl">Generate posts</span>
@@ -775,11 +783,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             <div class="end"><a class="btn btn-sm" href="/queue">Open Review</a></div></div>
           <ul class="st-list" id="needsList"><li><Skeleton rows={2} /></li></ul>
         </section>
-        <section class="st-ideas" aria-labelledby="ideasH">
-          <Shard />
-          <h2 id="ideasH">Ideas from your strategy</h2>
-          <div id="ideasList"><p class="st-idea-none">Loading ideas</p></div>
-        </section>
       </div>
       <div class="st-col">
         <section class="pm-panel st-card" aria-labelledby="earnedH">
@@ -790,6 +793,11 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         </section>
       </div>
     </div>
+    <section class="st-ideas" aria-labelledby="ideasH">
+      <Shard />
+      <h2 id="ideasH">Ideas from your strategy</h2>
+      <div id="ideasList"><p class="st-idea-none">Loading ideas</p></div>
+    </section>
     <section class="pm-panel st-card st-week" aria-labelledby="weekH">
       <div class="st-ch"><h2 id="weekH">This week</h2><span class="n" id="weekCount" />
         <div class="end st-legend" aria-hidden="true">{raw(
@@ -820,7 +828,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             <input id="f_voice" name="voice" placeholder="warm, playful, no jargon" />
             <label for="f_audience">Audience</label>
             <input id="f_audience" name="audience" placeholder="Cairo cafe-goers 20-35" />
-            <label for="f_dont">A rule it must never break (DONT)</label>
+            <label for="f_dont">Never say or do</label>
             <input id="f_dont" name="dont" placeholder="never discount below 10%" />
             <div class="pm-row" style="margin-top:14px">
               <button type="submit" class="btn btn-accent">Save brand</button>
@@ -885,7 +893,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             <option value="ar-msa">{"Arabic \u2014 Modern Standard"}</option>
             <option value="bilingual">Arabic + English</option>
           </select>
-            <button type="button" class="btn btn-sm" onclick="newBrand()">{"\uFF0B New brand"}</button>
+            <button type="button" class="btn" onclick="newBrand()">{"\uFF0B New brand"}</button>
           </div>
         </Panel>
         <Panel title="Brand Brain" sub="Everything your marketing knows about this brand.">
@@ -907,7 +915,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
               <label>Content</label>
               <input id="factContent" placeholder="add something to the brain" style="margin:0" />
             </div>
-            <button type="button" class="btn btn-sm" onclick="addFact()">Add</button>
+            <button type="button" class="btn" onclick="addFact()">Add</button>
           </div>
         </Panel>
         <Panel title="Approvals" sub="Who signs off before a post goes out.">
@@ -918,7 +926,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       </div>
     </div>
     </details>
-    <Panel title="All posts" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<>
+    <Panel id="allPosts" title="All posts" sub="Everything this brand has made. Filter it, act on it, take it with you." actions={<>
       <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none" onchange="importCsv(this)" />
       <button type="button" class="btn btn-sm" onclick="document.getElementById('csvFile').click()" title="Columns: platform, body, goal. Everything imports as a draft.">Import CSV</button>
       <a class="btn btn-sm" href="/api/studio/export">Export approved as CSV</a>
@@ -996,7 +1004,6 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!lr.ok||!ar.ok) return;
         const {brands}=await lr.json(); const {brand}=await ar.json();
         activeBrandId=brand?brand.id:null;
-        var sb=document.getElementById('setupBox'); if(sb&&!brand) sb.open=true;
         var langSel=document.getElementById('brandLanguage');
         if(langSel){ langSel.value=(brand&&brand.language)||'en'; langSel.disabled=!brand; }
         document.getElementById('activeBrandName').textContent=brand?brand.name:'No brand yet';
@@ -1080,7 +1087,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not save the brand'); return false; }
         pmToast('Brand saved','ok'); loadBrands(); loadFacts(); return false; }
       function openSetup(el){ var d=el&&el.closest&&el.closest('details.st-setup'); if(d) d.open=true; }
-      function scrollToTeach(){ var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
+      function scrollToTeach(){ document.body.classList.add('st-manual'); var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
       async function importSite(fromHero){
         var urlEl=fromHero?document.getElementById('heroImportUrl'):document.getElementById('importUrl');
         var btn=fromHero?document.getElementById('heroImportBtn'):document.getElementById('importBtn');
@@ -1131,7 +1138,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // user dismissed it \u2014 otherwise it keeps carrying them to the next step.
           var wrap=document.getElementById('activationChecklist');
           var allDone=(complete>=total);
-          wrap.style.display=(allDone||actDismissed())?'none':'block';
+          wrap.style.display=(!brandDone||allDone||actDismissed())?'none':'block';
           document.getElementById('actCount').textContent=complete+' of '+total+' done';
           document.getElementById('actPips').innerHTML=steps.map(function(s){
             return '<span class="pm-pip'+(s.done?' on':'')+'"></span>';
@@ -1143,7 +1150,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           document.getElementById('actSteps').innerHTML=steps.map(function(s){
             var tgt=ACT_TARGET[s.key]||'#teachCard';
             return '<button type="button" class="st-chip'+(s.done?' done':'')+'" data-act-go="'+esc(tgt)+'">'
-              +esc(s.label)+'</button>';
+              +(s.done?'<span aria-hidden="true">\u2713</span>':'')+esc(s.label)+(s.done?'<span class="sr-only"> (done)</span>':'')+'</button>';
           }).join('');
           // The single next thing to do, foregrounded and deep-linked. This is what keeps
           // a taught-but-not-yet-generated account pointed at "Generate posts".
@@ -1820,7 +1827,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       }
       async function load(){ await loadClicks(); const r=await fetch('/api/studio/posts'); const {posts}=await r.json();
         __posts=posts||[]; __postsLoaded=true; render();
-        var hint=document.getElementById('genHint'); if(hint) hint.style.display=__posts.length?'none':'inline';
+        if(typeof deskLine==='function') deskLine();
         loadActivation(); if(typeof window.__refreshNeeds==='function') window.__refreshNeeds(); }
       async function save(id,status){ const body=document.getElementById('b_'+id).value;
         const r=await fetch('/api/studio/posts/'+id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({body,status})});
@@ -2124,9 +2131,16 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       var earnedBy={}, weekItems=null, needTotal=0;
       var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+      // The headline names the next job: the reviews waiting, or, on a brand with
+      // no posts yet, writing them. "Nothing needs you" is only true after that.
+      function deskLine(){
+        var el=document.getElementById('needLine'); if(!el||document.body.classList.contains('st-first')) return;
+        var none=typeof __postsLoaded!=='undefined'&&__postsLoaded&&!__posts.length;
+        el.textContent=needTotal?(needTotal+(needTotal===1?' post needs you.':' posts need you.')):none?'Write your first posts.':'Nothing needs you.';
+      }
       function setNeed(n){
         needTotal=n;
-        var el=document.getElementById('needLine'); if(el&&!document.body.classList.contains('st-first')) el.textContent=n?(n+(n===1?' post needs you.':' posts need you.')):'Nothing needs you.';
+        deskLine();
         var c=document.getElementById('needsCount'); if(c) c.textContent=n?String(n):'';
         if(typeof loadQueueCount==='function') loadQueueCount();
       }
@@ -2156,7 +2170,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
               +'<div class="st-row-acts"><a class="btn btn-sm" href="#post-'+esc(p.id)+'">See why</a></div></li>';
           }).join('');
           var res=nres?'<li class="st-more"><a href="/dashboard">'+nres+(nres===1?' post needs its results':' posts need their results')+'</a></li>':'';
-          if(!items.length){ box.innerHTML=(top||res||budgets?'':'<li class="st-empty"><svg class="pm-sh" aria-hidden="true"><use href="#pm-sh"/></svg>Nothing needs you right now.</li>')+top+res+bud; return; }
+          if(!items.length){ box.innerHTML=(top||res||budgets?'':'<li class="st-empty">Nothing waiting. Posts you send to review appear here.</li>')+top+res+bud; return; }
           var shown=items.slice(0,6);
           box.innerHTML=top+shown.map(function(p){
             var a=p.approvals||{}, of=(a.need>1)?(' · '+a.have+' of '+a.need+' approvals'):'';
@@ -2396,7 +2410,10 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
       .db-strip>div{padding:14px 16px 4px 0}
       .db-strip dt{font-size:12.5px;font-weight:600;color:var(--ink-3)}
       .db-strip dd{margin:4px 0 0;font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
-      .db-strip>div:first-child dd{color:var(--accent-ink)}
+      .db-strip>div:first-child dd{color:var(--ok)}
+      /* No results yet: one empty state, none of the figures or tables it would fill. */
+      body.db-empty .db-data{display:none}
+      .db-empty-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}
       .db-sum .k-total{color:var(--ink-3)}
       @media (max-width:640px){
         .db-strip{grid-template-columns:1fr;margin-top:14px}
@@ -2414,12 +2431,15 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
   <div class="pm-stack">
     <div id="roiNudge" class="pm-panel" style="display:none">
       <h2 style="margin:0 0 6px">No results yet</h2>
-      <p style="margin:0 0 12px;max-width:62ch">
-        {"Two ways in: connect your store and each sale lands on the post that brought the buyer, or record a post's spend and revenue by hand below."}
+      <p style="margin:0;max-width:62ch">
+        {"Once a post has results, this page shows what it earned: revenue, spend and return, per post, per platform and per campaign. Type a post's totals below to start."}
       </p>
-      <a class="btn btn-accent" href="/settings#s-attribution">Connect your store</a>
+      <div class="db-empty-acts">
+        <a class="btn btn-accent" href="#results">Record a post's results</a>
+        <a href="/settings#s-attribution">Or connect your store, so each sale lands on its post</a>
+      </div>
     </div>
-    <section class="pm-panel db-sum" aria-label="Summary">
+    <section class="pm-panel db-sum db-data" aria-label="Summary">
       <div class="pm-bar" aria-hidden="true">
         <i class="base" id="barSpend" style="width:0" />
         <i class="gain" id="barGain" style="width:0" />
@@ -2430,17 +2450,18 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         <span class="k-total"><span id="k_totalLbl">{"Whole bar: revenue "}</span><b id="k_revenue">{"\u2014"}</b></span>
       </div>
       <dl class="db-strip">
-        <div><dt>Return on spend</dt><dd id="k_roi">{"\u2014"}</dd></div>
+        <div><dt>Revenue</dt><dd id="k_rev2">{"\u2014"}</dd></div>
         <div><dt>Profit</dt><dd id="k_profit">{"\u2014"}</dd></div>
-        <div><dt>ROAS</dt><dd id="k_roas">{"\u2014"}</dd></div>
+        <div><dt>ROI</dt><dd id="k_roi">{"\u2014"}</dd></div>
+        <div><dt>Return on spend (ROAS)</dt><dd id="k_roas">{"\u2014"}</dd></div>
         <div><dt>Interactions</dt><dd id="k_interactions">{"\u2014"}</dd></div>
         <div><dt>Engagement</dt><dd id="k_engagement">{"\u2014"}</dd></div>
         <div><dt>Published</dt><dd id="k_published">{"\u2014"}</dd></div>
       </dl>
-      <p class="pm-note" id="roiSub">What every dollar of marketing spend brought back.</p>
+      <p class="pm-note" id="roiSub" />
     </section>
-    <Panel title="Revenue vs spend over time" sub={"Every day in the last 30, money in against money out. The solid line is revenue; the dotted line is spend. A widening gap is widening profit \u2014 and it is drawn only from what you recorded."}><div id="trendBox" class="pm-spark"><Skeleton rows={2} /></div></Panel>
-    <Panel title="Per-post performance" sub={"Which posts actually made money. Sorted by revenue \u2014 the best is marked, and anything that lost money is called out."}>
+    <Panel class="db-data" title="Revenue vs spend over time" sub={"Every day in the last 30, money in against money out. The solid line is revenue; the dotted line is spend. A widening gap is widening profit \u2014 and it is drawn only from what you recorded."}><div id="trendBox" class="pm-spark"><Skeleton rows={2} /></div></Panel>
+    <Panel class="db-data" title="Per-post performance" sub={"Which posts actually made money. Sorted by revenue \u2014 the best is marked, and anything that lost money is called out."}>
       <div class="pm-scroll">
         <table class="pm-tbl cards">
           <thead>
@@ -2458,7 +2479,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         </table>
       </div>
     </Panel>
-    <Panel title="By platform" sub="Which channels return the most, in money.">
+    <Panel class="db-data" title="By platform" sub="Which channels return the most, in money.">
       <div class="pm-scroll">
         <table class="pm-tbl cards">
           <thead>
@@ -2474,7 +2495,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         </table>
       </div>
     </Panel>
-    <Panel title="By campaign" sub="How each campaign is doing against what you recorded for its posts — spend, revenue, and ROI. Campaigns with no recorded posts yet sit at the bottom.">
+    <Panel class="db-data" title="By campaign" sub="How each campaign is doing against what you recorded for its posts — spend, revenue, and ROI. Campaigns with no recorded posts yet sit at the bottom.">
       <div class="pm-scroll">
         <table class="pm-tbl cards">
           <thead>
@@ -2520,8 +2541,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         <button type="button" class="btn" onclick="recordFollowers()">Save</button>
       </div>
     </section>
-    <p style="margin:0 0 -6px;text-align:right"><a class="btn btn-sm" href="/api/metrics/export.csv" download>Download results (CSV)</a></p>
-    <Panel title="Results per post" sub="Type each post's totals so far, as the platform shows them. Saving again replaces them, so nothing is counted twice. Store sales and link clicks are added on their own."><p id="shotHint" hidden>{"Upload a screenshot of the post's insights; mrkd fills the numbers for you to check, then you save."}</p><div id="postList"><Skeleton rows={3} /></div></Panel>
+    <Panel id="results" title="Results per post" actions={<a class="btn btn-sm db-data" href="/api/metrics/export.csv" download>Download results (CSV)</a>} sub="Type each post's totals so far, as the platform shows them. Saving again replaces them, so nothing is counted twice. Store sales and link clicks are added on their own."><p id="shotHint" hidden>{"Upload a screenshot of the post's insights; mrkd fills the numbers for you to check, then you save."}</p><div id="postList"><Skeleton rows={3} /></div></Panel>
   </div>
   <script dangerouslySetInnerHTML={{ __html: `
       const money = c => pmMoney(c);
@@ -2529,6 +2549,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
       async function loadSummary(){
         const r=await fetch('/api/metrics/summary'); if(!r.ok) return; const s=await r.json();
         document.getElementById('k_revenue').textContent=money(s.revenue_cents);
+        document.getElementById('k_rev2').textContent=money(s.revenue_cents);
         document.getElementById('k_spend').textContent=money(s.spend_cents);
         document.getElementById('k_profit').textContent=money(s.profit_cents);
         document.getElementById('k_roi').textContent=s.roi_pct==null?'\u2014':Math.round(s.roi_pct).toLocaleString('en-US')+'%';
@@ -2551,7 +2572,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         var sub=document.getElementById('roiSub');
         if(sub) sub.textContent=spd>0
           ? 'Measured on '+money(s.spend_cents)+' of tracked spend.'
-          : 'What every dollar of marketing spend brought back.';
+          : 'What every '+pmCurrencyName()+' of spend brought back.';
         // The sentence: what the posts made, then what each dollar returned.
         if(rev>0){
           document.getElementById('dbLine').textContent='Your posts made '+money(rev)+'.';
@@ -2570,6 +2591,8 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         if(!r.ok){ document.getElementById('postList').innerHTML='<p class="pm-note">Could not load your posts \u2014 refresh to try again.</p>'; return; }
         const {posts}=await r.json();
         const published=posts.filter(p=>p.status==='published').length;
+        // Nothing written yet: the way to results starts in the Studio, not below.
+        if(!posts.length){ var na=document.querySelector('#roiNudge .btn-accent'); if(na){ na.href='/app'; na.textContent='Write posts in Studio'; } }
         document.getElementById('k_published').textContent=String(published);
         // Ids travel in data-*, read by the one delegated listener below \u2014 never
         // spliced into an inline onclick, where a value is decoded twice.
@@ -2663,6 +2686,7 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         if(!r.ok){ body.innerHTML='<tr><td colspan="7" class="muted">Could not load per-post results.</td></tr>'; return; }
         const {posts}=await r.json();
         var nudge=document.getElementById('roiNudge'); if(nudge) nudge.style.display=posts.length?'none':'block';
+        document.body.classList.toggle('db-empty',!posts.length);
         if(!posts.length){ body.innerHTML='<tr><td colspan="7" class="muted">No results recorded yet \u2014 publish a post, then record how it did. That\\'s how the system proves ROI.</td></tr>'; return; }
         body.innerHTML=posts.map((p,i)=>{
           const loss=p.revenue_cents<p.spend_cents;
