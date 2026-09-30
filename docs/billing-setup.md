@@ -174,7 +174,9 @@ When it works, delete `PADDLE_ENV` (`npx wrangler secret delete PADDLE_ENV`) and
 - **A subscription is tied to an account only through a checkout mrkd started.** An account id typed into some other payment link does nothing.
 - **An account that already pays cannot start a second checkout.** It switches plan instead, and the difference is charged at once.
 - **An account with a live subscription cannot be deleted** until the subscription is cancelled, so no one is charged for a deleted account.
-- Webhooks keep working for a provider as long as its webhook secret is set, even after you switch `BILLING_PROVIDER`. People who subscribed through the old provider keep their plan until they cancel.
+- Webhooks keep working for a provider as long as its webhook secret is set, even after you switch `BILLING_PROVIDER`. People who subscribed through the old provider keep their plan until they cancel. They cannot buy a second plan through the new provider, and Manage subscription opens the old provider's portal.
+- **Never remove or rename a price variable while anyone pays on that price.** A renewal on a price mrkd does not know makes the webhook fail on purpose (the provider shows failed deliveries and retries for days). Put the variable back and the retries go through. Nobody is dropped to Free by mistake.
+- **A plan change with a card that declines is refused.** The customer stays on the old plan.
 
 ## Monthly check
 
