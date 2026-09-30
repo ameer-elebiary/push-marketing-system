@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { marketForCurrency, occasionsBetween } from "../src/brain/occasions";
+import { testWorld } from "./helpers/app";
+import { createBrand } from "../src/db/brands";
 
 const D = (s: string) => Date.parse(s + "T00:00:00Z");
 
@@ -35,8 +37,6 @@ describe("occasions", () => {
 
 describe("plan an occasion", () => {
   it("makes a campaign and three drafts for an occasion on the account's calendar, and only those", async () => {
-    const { testWorld } = await import("./helpers/app");
-    const { createBrand } = await import("../src/db/brands");
     const w = testWorld();
     const a = await w.signup("acme");
     await createBrand(w.db, a.accountId, "Acme");
