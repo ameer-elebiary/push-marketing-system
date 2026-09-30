@@ -34,7 +34,7 @@ Read notifications are kept for 30 days. Unread ones for 90 days.
 
 Open **Settings** and choose **Notifications**. These switches are yours alone.
 
-- **Email me the review summary on weekdays when posts are waiting for my review.** The review summary lists the posts waiting in **Review**. For approvers, admins and owners. Sent Monday to Friday at 09:00 UTC, only when something is waiting.
+- **Email me the review summary on working days when posts are waiting for my review.** The review summary lists the posts waiting in **Review**. For approvers, admins and owners. Sent at 09:00 UTC on your market's working days (Sunday to Thursday in Egypt, Saudi Arabia, Qatar, Kuwait, Bahrain and Oman; Monday to Friday in the UAE and everywhere else), only when something is waiting.
 - **Email me the weekly digest.** Every Monday: revenue, ROI, your top post, what is waiting, and the next occasion. It goes to the account owner.
 - **Email me when a post is due to be posted by hand.** The email has the full text with your tracked links, so you can copy it from your phone.
 - **Email me when my post is approved or rejected.** Goes to the person who submitted the post.

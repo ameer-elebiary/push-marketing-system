@@ -40,7 +40,8 @@ export async function setCurrency(db, accountId, currency: string) {
   await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();
   await db.prepare("UPDATE settings SET currency = ? WHERE account_id = ?").bind(currency, accountId).run();
 }
-export async function setMarket(db, accountId, market: string) {
+/** null goes back to following the reporting currency. */
+export async function setMarket(db, accountId, market: string | null) {
   await db.prepare(`INSERT INTO settings (account_id) VALUES (?) ON CONFLICT(account_id) DO NOTHING`).bind(accountId).run();
   await db.prepare("UPDATE settings SET market = ? WHERE account_id = ?").bind(market, accountId).run();
 }

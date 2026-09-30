@@ -3231,6 +3231,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       </p>
       <div class="pm-row" style="gap:8px;align-items:center">
         <select id="s_market" aria-label="Market" style="width:auto;margin:0">
+          <option value="" id="s_market_auto">Follow my currency</option>
           {Object.entries(MARKETS).map(([k, v]) => <option value={k}>{v}</option>)}
         </select>
         <button type="button" class="btn" onclick="saveMarket()">Save</button>
@@ -3295,7 +3296,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       {/* Each email goes to certain roles only; loadAccount shows the ones this person gets. */}
       <label id="n_approvalRow" style="display:none;align-items:center;gap:10px;font-weight:600;margin:0 0 10px">
         <input type="checkbox" id="n_approvalDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
-        {"Email me the review summary on weekdays when posts are waiting for my review"}
+        {"Email me the review summary on working days when posts are waiting for my review"}
       </label>
       <label id="n_weeklyRow" style="display:none;align-items:center;gap:10px;font-weight:600;margin:0 0 10px">
         <input type="checkbox" id="n_weeklyDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
@@ -3928,13 +3929,15 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       }
       async function loadMarket(){
         try{ var r=await fetch('/api/settings'); if(!r.ok) return; var s=await r.json();
-          document.getElementById('s_market').value=s.market_effective||'global'; }catch(e){}
+          document.getElementById('s_market_auto').textContent='Follow my currency (now '+(s.market_effective?document.querySelector('#s_market option[value="'+s.market_effective+'"]').textContent:'Global')+')';
+          document.getElementById('s_market').value=s.market||''; }catch(e){}
       }
       async function saveMarket(){
         var sel=document.getElementById('s_market'), msg=document.getElementById('marketMsg');
         var r=await fetch('/api/settings',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({market:sel.value})});
         if(!r.ok){ msg.textContent=(await r.json().catch(function(){return {};})).error||'Could not save.'; await loadMarket(); return; }
-        msg.textContent='Saved. Occasions now follow '+sel.options[sel.selectedIndex].text+'.';
+        msg.textContent=sel.value?'Saved. Occasions now follow '+sel.options[sel.selectedIndex].text+'.':'Saved. Occasions follow your currency.';
+        await loadMarket();
       }
       // --- Sales webhook: only its existence is readable; the URL shows once. ---
       var __salesSigned=false;

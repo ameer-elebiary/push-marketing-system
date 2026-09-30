@@ -112,7 +112,7 @@ npx wrangler whoami            # must show the account that owns pushholding.com
 ## 4. Check config against live **[OWNER]**
 
 1. Cron: the dashboard's Triggers tab for `push-marketing-system` must match
-   `wrangler.jsonc` (`*/5 * * * *`, `0 8 * * 1`, `0 9 * * 1-5`). The 5-minute one
+   `wrangler.jsonc` (`*/5 * * * *`, `0 8 * * 1`, `0 9 * * 0-5`). The 5-minute one
    is a guess. STOP and fix `wrangler.jsonc` if it differs.
 2. Plain vars: `wrangler deploy` replaces dashboard vars with the ones in
    `wrangler.jsonc`. Note any plain var in the dashboard that is not in the file.

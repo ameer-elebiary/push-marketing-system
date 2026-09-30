@@ -9,7 +9,7 @@ const D = (s: string) => Date.parse(s + "T00:00:00Z");
 
 describe("occasions", () => {
   it("reads the market off the currency", () => {
-    expect(["EGP", "SAR", "AED", "QAR", "USD"].map(marketForCurrency)).toEqual(["eg", "sa", "ae", "gulf", "global"]);
+    expect(["EGP", "SAR", "AED", "QAR", "USD"].map(marketForCurrency)).toEqual(["eg", "sa", "ae", "qa", "global"]);
   });
 
   it("finds Ramadan and the Eids by the Umm al-Qura calendar, marked expected", () => {
@@ -22,7 +22,8 @@ describe("occasions", () => {
     expect(byName["White Friday"].date).toBe("2026-11-27");
     // November 2029 starts on a Thursday: the day after the fourth Thursday is the 23rd, not the last Friday.
     expect(occasionsBetween(D("2029-11-01"), D("2029-11-30"), "global").map((o) => o.date)).toEqual(["2029-11-23"]);
-    expect(occasionsBetween(D("2026-12-01"), D("2026-12-31"), "gulf").map((o) => o.name)).toContain("Qatar National Day");
+    expect(occasionsBetween(D("2026-12-01"), D("2026-12-31"), "qa").map((o) => o.name)).toContain("Qatar National Day");
+    expect(occasionsBetween(D("2026-12-01"), D("2026-12-31"), "gulf").map((o) => o.name)).not.toContain("Qatar National Day");
     expect(eg.map((o) => o.date)).toEqual([...eg.map((o) => o.date)].sort());
   });
 
@@ -98,5 +99,26 @@ describe("market setting", () => {
     expect(html).toContain(`if(days>${OCCASION_LOOKAHEAD_DAYS}) return;`);
     const weekly = readFileSync(new URL("../src/digest/weekly.ts", import.meta.url), "utf8");
     expect(weekly).toContain("now + OCCASION_LOOKAHEAD_DAYS * 86400000");
+  });
+});
+
+describe("market settings", () => {
+  it("working days follow each market's weekend", async () => {
+    const { isWorkday } = await import("../src/brain/occasions");
+    // 0 Sun .. 6 Sat
+    expect([0, 1, 2, 3, 4, 5, 6].map((d) => isWorkday("eg", d))).toEqual([true, true, true, true, true, false, false]);
+    expect([0, 1, 2, 3, 4, 5, 6].map((d) => isWorkday("ae", d))).toEqual([false, true, true, true, true, true, false]);
+    expect(isWorkday("global", 0)).toBe(false);
+  });
+
+  it("a picked market can go back to following the currency", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    w.db.sqlite.prepare("UPDATE settings SET currency = 'EGP' WHERE account_id = ?").run(a.accountId);
+    expect((await a.b.req("PATCH", "/api/settings", { market: "sa" })).status).toBe(200);
+    expect((await a.b.req("GET", "/api/settings")).json).toMatchObject({ market: "sa", market_effective: "sa" });
+    expect((await a.b.req("PATCH", "/api/settings", { market: "" })).status).toBe(200);
+    expect((await a.b.req("GET", "/api/settings")).json).toMatchObject({ market: null, market_effective: "eg" });
+    expect((await a.b.req("PATCH", "/api/settings", { market: "mars" })).status).toBe(400);
   });
 });

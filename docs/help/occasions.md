@@ -11,14 +11,15 @@ mrkd shows the dates your market plans around, so you can prepare early, not on 
 
 ## Which occasions you see
 
-mrkd shows the occasions of your **Market**. Admins and owners set it in **Settings**, under **Account**, then **Market**. Until someone picks one, mrkd guesses it from your **Reporting currency**: EGP is Egypt, SAR is Saudi Arabia, AED is the UAE, QAR is Other Gulf, and any other currency is Global. A business in Cairo that reports in US dollars should pick Egypt.
+mrkd shows the occasions of your **Market**. Admins and owners set it in **Settings**, under **Account**, then **Market**. Until someone picks one, mrkd guesses it from your **Reporting currency**: EGP is Egypt, SAR is Saudi Arabia, AED is the UAE, QAR is Qatar, and any other currency is Global. A business in Cairo that reports in US dollars should pick Egypt. To go back to guessing from the currency, pick **Follow my currency**.
 
 | Market | Occasions |
 |--------|-----------|
 | Egypt | Ramadan, Eid al-Fitr, Eid al-Adha, Islamic New Year, White Friday, Coptic Christmas, Sham el-Nessim, Mother's Day |
 | Saudi Arabia | Ramadan, the Eids, Islamic New Year, White Friday, Founding Day, Saudi National Day |
 | UAE | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day, UAE National Day |
-| Other Gulf | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day, Qatar National Day |
+| Qatar | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day, Qatar National Day |
+| Kuwait, Bahrain or Oman | Ramadan, the Eids, Islamic New Year, White Friday, Mother's Day |
 | Global | Black Friday, Christmas |
 
 Every market also gets New Year's Day, Valentine's Day and New Year's Eve.

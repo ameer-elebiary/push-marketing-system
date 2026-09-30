@@ -77,7 +77,7 @@ until someone removes it from the code. Remove it only after the lawyer says yes
 ## 5. Before the deploy
 
 1. **[DONE]** All 25 pending migrations (0002 to 0026) were rehearsed on local copies: all pass, data correct, and running them a second time changes nothing. See the runbook table.
-2. **[OWNER]** Check the cron schedule in the dashboard matches `wrangler.jsonc` (`*/5 * * * *`, `0 8 * * 1`, `0 9 * * 1-5`, all UTC). The 5-minute one is a guess.
+2. **[OWNER]** Check the cron schedule in the dashboard matches `wrangler.jsonc` (`*/5 * * * *`, `0 8 * * 1`, `0 9 * * 0-5`, all UTC). The 5-minute one is a guess.
 3. **[OWNER]** Pick a quiet hour. Logins are down for about a minute.
 4. **[OWNER]** Backup: runbook step 5. Write down the time-travel bookmark. Export to `~/pms-backups` (not git, not OneDrive). Restore it into a local test copy. **Stop** if the restore fails.
 5. **[OWNER]** Runbook steps 6, 6b and 7: read the live history, run the 0010 checks, mark 0001 applied.

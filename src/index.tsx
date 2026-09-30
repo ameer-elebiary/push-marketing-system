@@ -477,7 +477,7 @@ function jobsForCron(cron, env: Env) {
     { name: JOB.weeklyDigest, run: () => runWeeklyDigest(env, env.APP_ORIGIN) },
     { name: JOB.mediaSweep, run: () => runMediaSweep(env) }
   ];
-  if (cron === "0 9 * * 1-5") return [
+  if (cron === "0 9 * * 0-5") return [
     { name: JOB.approvalDigest, run: () => runApprovalDigest(env, env.APP_ORIGIN) },
     { name: JOB.linkedinExpiry, run: () => runLinkedinExpiryCheck(env, Date.now()) }
   ];

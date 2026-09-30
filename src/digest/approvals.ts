@@ -1,3 +1,4 @@
+import { accountMarket, isWorkday } from "../brain/occasions";
 import { atLeast } from "../auth/roles";
 import { listMembers } from "../db/accounts";
 import { listApprovalDigestOptOuts } from "../db/notifications";
@@ -58,7 +59,7 @@ function approvalDigestEmail(d, queueUrl, unsubUrl = null) {
     ${more}
     ${emailButton(queueUrl, "Open Review")}`, {
     context: d.accountName,
-    footerNote: unsubUrl ? `This is your review summary, sent on weekdays while posts wait. Don't want it? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : "This is your review summary. Turn it off in Settings, under Notifications."
+    footerNote: unsubUrl ? `This is your review summary, sent on working days while posts wait. Don't want it? <a href="${unsubUrl}" style="color:#636B7A">Unsubscribe</a>. One click, no login.` : "This is your review summary. Turn it off in Settings, under Notifications."
   });
   const text = `${d.pending} ${noun} waiting for your review in ${d.accountName}. The oldest has waited ${oldest}. Open Review: ${queueUrl}`;
   return { subject, html, text };
@@ -89,6 +90,8 @@ async function approvalTick(env, appOrigin, nowMs2, open) {
       emailed: run.emailed
     }),
     handle: async (a) => {
+      // The cron fires Sunday to Friday; each account gets it on its own workweek.
+      if (!isWorkday(await accountMarket(env.DB, a.accountId), new Date(nowMs2).getUTCDay())) return;
       const digest = await buildApprovalDigest(env.DB, a.accountId, a.name, nowMs2);
       if (!digest) return;
       run.accountsWithQueue++;

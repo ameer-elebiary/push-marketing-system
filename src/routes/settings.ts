@@ -54,7 +54,9 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
   }
   if (body.currency !== void 0 && !isCurrency(body.currency))
     return c.json({ error: `currency must be one of ${CURRENCIES.join(", ")}` }, 400);
-  if (body.market !== void 0 && !isMarket(body.market))
+  // "" or null: follow the reporting currency again.
+  if (body.market === "") body.market = null;
+  if (body.market !== void 0 && body.market !== null && !isMarket(body.market))
     return c.json({ error: `market must be one of ${Object.keys(MARKETS).join(", ")}` }, 400);
   const before = await getSettings(c.env.DB, accountId).catch(() => null);
   // Relabels every figure; it does not convert them. Recorded so the audit trail
@@ -67,13 +69,13 @@ settingsRoutes.patch("/", requireRole("admin"), async (c) => {
       meta: { from: before?.currency ?? null, to: body.currency }
     });
   }
-  // Which holidays and occasions the account sees. Picked once, it no longer
-  // follows the currency.
-  if (body.market !== void 0 && before?.market !== body.market) {
+  // Which holidays and occasions the account sees. Picked, it no longer
+  // follows the currency; null makes it follow again.
+  if (body.market !== void 0 && (before?.market ?? null) !== body.market) {
     await setMarket(c.env.DB, accountId, body.market);
     await auditAsUser(c.env.DB, accountId, c.get("userId"), {
       action: "settings.market_changed", entity_type: "account", entity_id: accountId,
-      summary: `Market for occasions set to ${MARKETS[body.market]}`,
+      summary: body.market ? `Market for occasions set to ${MARKETS[body.market]}` : "Market for occasions follows the reporting currency again",
       meta: { from: before?.market ?? null, to: body.market }
     });
   }

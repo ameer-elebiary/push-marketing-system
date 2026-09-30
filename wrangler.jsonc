@@ -47,7 +47,7 @@
     "crons": [
       "*/5 * * * *",   // auto-publish, recurring generations, notification prune, digest drains
       "0 8 * * 1",     // weekly digest open + media sweep
-      "0 9 * * 1-5"    // approval digest open
+      "0 9 * * 0-5"    // approval digest open
     ]
   },
 

@@ -9,13 +9,22 @@
  * are labelled "expected": the sighting can move them a day.
  */
 
-export type Market = "eg" | "sa" | "ae" | "gulf" | "global";
+export type Market = "eg" | "sa" | "ae" | "qa" | "gulf" | "global";
 export type Occasion = { date: string; name: string; idea: string; expected?: boolean };
 
 /** Markets a person can pick in Settings, with the name they see. */
-export const MARKETS: Record<Market, string> = { eg: "Egypt", sa: "Saudi Arabia", ae: "UAE", gulf: "Other Gulf", global: "Global" };
+export const MARKETS: Record<Market, string> = { eg: "Egypt", sa: "Saudi Arabia", ae: "UAE", qa: "Qatar", gulf: "Kuwait, Bahrain or Oman", global: "Global" };
 export function isMarket(m: unknown): m is Market {
   return typeof m === "string" && Object.prototype.hasOwnProperty.call(MARKETS, m);
+}
+
+/**
+ * Working days (0 = Sunday, UTC) for a market, so a weekday email lands on the
+ * workweek people actually have: Sunday to Thursday in Egypt, Saudi Arabia,
+ * Qatar, Kuwait, Bahrain and Oman; Monday to Friday in the UAE and elsewhere.
+ */
+export function isWorkday(market: Market, utcDay: number) {
+  return market === "ae" || market === "global" ? utcDay >= 1 && utcDay <= 5 : utcDay >= 0 && utcDay <= 4;
 }
 
 /** How far ahead Studio and the weekly digest look for the next occasion. */
@@ -23,7 +32,7 @@ export const OCCASION_LOOKAHEAD_DAYS = 30;
 
 /** The market an account plans for, read off its reporting currency. */
 export function marketForCurrency(currency: string): Market {
-  return ({ EGP: "eg", SAR: "sa", AED: "ae", QAR: "gulf" } as Record<string, Market>)[currency] ?? "global";
+  return ({ EGP: "eg", SAR: "sa", AED: "ae", QAR: "qa" } as Record<string, Market>)[currency] ?? "global";
 }
 
 /**
@@ -35,7 +44,7 @@ export async function accountMarket(db, accountId: string): Promise<Market> {
   return isMarket(r?.market) ? r.market : marketForCurrency(r?.currency ?? "USD");
 }
 
-const MENA: Market[] = ["eg", "sa", "ae", "gulf"];
+const MENA: Market[] = ["eg", "sa", "ae", "qa", "gulf"];
 const ALL: Market[] = [...MENA, "global"];
 
 // Islamic calendar: [month, day, name, idea]
@@ -52,10 +61,10 @@ const FIXED: [number, number, string, string, Market[]][] = [
   [1, 7, "Coptic Christmas", "A warm Christmas greeting to your Coptic customers", ["eg"]],
   [2, 14, "Valentine's Day", "Gift ideas or a treat for two", ALL],
   [2, 22, "Founding Day", "A Founding Day post celebrating Saudi heritage", ["sa"]],
-  [3, 21, "Mother's Day", "Mother's Day gift ideas or a thank-you to mothers", ["eg", "ae", "gulf"]],
+  [3, 21, "Mother's Day", "Mother's Day gift ideas or a thank-you to mothers", ["eg", "ae", "qa", "gulf"]],
   [9, 23, "Saudi National Day", "A National Day post in green, with an offer if you run one", ["sa"]],
   [12, 2, "UAE National Day", "A National Day (Eid Al Etihad) post, with an offer if you run one", ["ae"]],
-  [12, 18, "Qatar National Day", "A National Day post, with an offer if you run one", ["gulf"]],
+  [12, 18, "Qatar National Day", "A National Day post, with an offer if you run one", ["qa"]],
   [12, 25, "Christmas", "Holiday greeting and gift ideas", ["global"]],
   [12, 31, "New Year's Eve", "Thank customers for the year; tease what's next", ALL],
 ];
