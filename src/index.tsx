@@ -278,6 +278,10 @@ app.post("/verify", verifyLimit, async (c) => {
   return verifyFallback(c);
 });
 app.get("/login", (c) => c.html(<Login />));
+// Addresses people type by habit: sign-up lives on the landing, ROI is /dashboard.
+app.get("/signup", (c) => c.redirect("/#start", 302));
+app.get("/register", (c) => c.redirect("/#start", 302));
+app.get("/roi", (c) => c.redirect("/dashboard", 302));
 app.get("/forgot", (c) => c.html(<Forgot />));
 app.get("/reset", (c) => c.html(<Reset />));
 app.get("/r/:token", async (c) => {
