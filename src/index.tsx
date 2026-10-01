@@ -16,7 +16,7 @@ import { handoffEmails } from "./notify/handoff";
 import { runLinkedinExpiryCheck } from "./notify/linkedin-expiry";
 import { sendEmailBatch } from "./email/send";
 import { SYNC_PLATFORMS } from "./measure/sync";
-import { listCalendarPosts, listDuePosts, listResultsDue, markHandoffNotified, markPublishedById, markResultsNudged, recordPublishFailure } from "./db/posts";
+import { claimDuePost, releaseDuePost, listCalendarPosts, listDuePosts, listResultsDue, markHandoffNotified, markPublishedById, markResultsNudged, recordPublishFailure } from "./db/posts";
 import { getReportByToken } from "./db/research";
 import { getAccountByCalendarToken, getAccountByDashboardToken, getBranding, getWhiteLabelLogoKey } from "./db/settings";
 import { buildCalendar } from "./calendar/ics";
@@ -430,6 +430,8 @@ async function runScheduledPublish(env: Env) {
         reminderMail.push(...(await handoffEmails(env, post, snippet, ready.body).catch(() => [])));
         continue;
       }
+      // Only one overlapping sweep may send it.
+      if (!(await claimDuePost(env.DB, post.id, Date.now()))) continue;
       const media = await loadPostMedia(env, post, post.platform);
       // Campaign tagging is applied here, not on save: the stored body stays
       // exactly what the writer typed.
@@ -450,7 +452,10 @@ async function runScheduledPublish(env: Env) {
         // Meta refused the token: the connection lapses (admins told) and the
         // post stays scheduled, so the next sweep hands it to a person instead
         // of abandoning it.
-        if (res.reconnect && (await lapseMetaConnection(env, post.account_id).catch(() => false))) continue;
+        if (res.reconnect && (await lapseMetaConnection(env, post.account_id).catch(() => false))) {
+          await releaseDuePost(env.DB, post.id);
+          continue;
+        }
         await handlePublishFailure(env, post, res.error, res.permanent);
       }
     } catch (e) {

@@ -243,6 +243,24 @@ export async function markPublishedById(db, postId, whenMs, externalId = null) {
   const r = await db.prepare(`UPDATE posts SET published_at = ?, status = 'published', external_id = ?, ${CLEAR_PUBLISH_FAILURE} WHERE id = ? AND status <> 'published'`).bind(whenMs, externalId, postId).run();
   return (r?.meta?.changes ?? 1) > 0;
 }
+/**
+ * Two cron sweeps can overlap (a slow publish, a retried invocation) and both
+ * read the same due post. Only the sweep whose UPDATE moves the post's next
+ * attempt forward may publish it; the other skips it. The lease also stops a
+ * sweep that dies mid-publish from blocking the post forever: it is due again
+ * once the lease runs out. A failure overwrites it with the real backoff.
+ */
+export const PUBLISH_LEASE_MS = 10 * 60_000;
+export async function claimDuePost(db, postId, nowMs2) {
+  const r = await db.prepare(
+    "UPDATE posts SET publish_next_attempt_at = ? WHERE id = ? AND status = 'scheduled' AND handoff_notified_at IS NULL AND (publish_next_attempt_at IS NULL OR publish_next_attempt_at <= ?)"
+  ).bind(nowMs2 + PUBLISH_LEASE_MS, postId, nowMs2).run();
+  return (r.meta?.changes ?? 0) > 0;
+}
+/** Give a claimed post back, due now (it is being handed to a person instead). */
+export async function releaseDuePost(db, postId) {
+  await db.prepare("UPDATE posts SET publish_next_attempt_at = NULL WHERE id = ? AND status = 'scheduled'").bind(postId).run();
+}
 export async function recordPublishFailure(db, post, rawError, nowMs2, permanent = false) {
   const attempts = (post.publish_attempts ?? 0) + 1;
   const error = sanitizeError(rawError);
