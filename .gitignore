@@ -14,3 +14,6 @@ graphify-out/
 # Brag videos (rendered output, not source)
 brag-output*/
 investor-videos/
+
+# Investor video screenshots (regenerable, large PNGs)
+docs/investor-video/assets/
