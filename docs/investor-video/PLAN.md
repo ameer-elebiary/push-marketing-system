@@ -64,7 +64,8 @@ Phase 1 builds run in parallel (3 at a time); Linux renders run one at a time (t
 ## Progress
 
 - [x] Phase 0 (claims.md, script.md, 39 screenshots in assets/)
-- [ ] Phase 1 (0/6)
-- [ ] Phase 2
-- [ ] Phase 3 (0/3)
-- [ ] Phase 4
+- [x] Phase 0b: real AI output captured on Linux (Workers AI, Llama 3.3); two product bugs found and fixed (retired model, multi-line JSON)
+- [x] Phase 1 (6/6): brag, brag-v2, product-launch-video, product-launch-video-v2, hyperframes, hyperframes-v2
+- [x] Phase 2: OpenMontage, Remotion and Playwright set up on Linux
+- [x] Phase 3 (3/3): openmontage, remotion, ui-demo
+- [x] Phase 4: all 9 checked frame by frame and sent; see COMPARISON.md
