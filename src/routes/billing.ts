@@ -10,7 +10,7 @@ import { currentPeriod, getUsage } from "../billing/usage";
 import { findAccountByCustomer, findAccountByPaddleSubscription, findUserById, getAccountBilling, listMembers, setPaddleIds, setStripeIds } from "../db/accounts";
 import { auditAsSystem } from "../db/audit-actor";
 import { listBrands } from "../db/brands";
-import { listConnections } from "../db/connections";
+import { liveConnections } from "./connections";
 
 // src/routes/billing.ts
 export var billingRoutes = new Hono<AppEnv>();
@@ -71,7 +71,7 @@ billingRoutes.get("/status", requireAuth, requireRole("viewer"), async (c) => {
     getUsage(c.env.DB, accountId, currentPeriod(Date.now())),
     listBrands(c.env.DB, accountId),
     listMembers(c.env.DB, accountId),
-    listConnections(c.env.DB, accountId)
+    liveConnections(c.env, accountId)
   ]);
   return c.json({
     configured: !!provider,

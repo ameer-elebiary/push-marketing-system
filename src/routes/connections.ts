@@ -71,7 +71,7 @@ function validateCreds(platform, creds) {
 }
 
 /** The account's connections, without Facebook/Instagram rows while the Meta app is off: hidden, and not counted against the plan. */
-async function liveConnections(env, accountId) {
+export async function liveConnections(env, accountId) {
   const on = metaEnabled(env);
   return (await listConnections(env.DB, accountId)).filter((x) => on || !META_PLATFORMS.includes(x.platform));
 }
