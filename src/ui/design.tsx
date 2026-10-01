@@ -184,7 +184,8 @@ box-shadow:0 1px 0 var(--hairline)}
 .pm-nav-inner{flex-direction:row;align-items:center;gap:10px;padding:10px 16px;min-height:0;flex-wrap:wrap;
 flex:1 1 auto;min-width:0;max-width:100%}
 .pm-nav .pm-brand{padding:0}
-.pm-tabs{flex-direction:row;order:3;width:100%;min-width:0;overflow-x:auto;scrollbar-width:none}
+.pm-tabs{flex-direction:row;order:3;width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;
+-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
 .pm-tabs::-webkit-scrollbar{display:none}
 .pm-grp{display:none}
 .pm-tab[aria-current="page"]>.pm-sh{display:none}
@@ -1284,7 +1285,14 @@ export var TopNav = ({ current }: TopNavProps) => {
           <span class="lbl">Notifications</span>
           <span class="count" id="navNotifCount" />
         </a>
-        <button type="button" class="btn btn-sm btn-quiet" onclick="logout()">Log out</button>
+        {/* An icon on a phone, like Help and Notifications, so it does not take a full slot. */}
+        <button type="button" class="btn btn-sm btn-quiet" onclick="logout()" aria-label="Log out">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="m16 17 5-5-5-5M21 12H9" />
+          </svg>
+          <span class="lbl">Log out</span>
+        </button>
       </div>
     </div>
   </nav>;

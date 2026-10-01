@@ -424,8 +424,11 @@ var PlanCard = ({ p, locale, billing }: { p: any; locale: Locale; billing: boole
     {pop ? <span class="pop-tag">{c.rec}</span> : null}
     <p class="pname">{b(p.name)}</p>
     <div class="pprice">{b(p.monthlyCents ? fill(c.perMonth, { p: usd(p.monthlyCents) }) : usd(0))}</div>
-    {p.annualMonthlyCents ? <p class="pnote">{b(fill(c.annual, { p: usd(p.annualMonthlyCents) }))}</p> : null}
-    {p.monthlyCents ? <p class="pnote">{b(fill(c.local, { sar: String(Math.round(p.monthlyCents / 100 * PEGS.SAR)), aed: String(Math.round(p.monthlyCents / 100 * PEGS.AED)) }))}</p> : null}
+    {/* The billing lines sit in a fixed-height block, so every card's list starts on one line. */}
+    <div class="pnotes">
+      {p.annualMonthlyCents ? <p class="pnote">{b(fill(c.annual, { p: usd(p.annualMonthlyCents) }))}</p> : null}
+      {p.monthlyCents ? <p class="pnote">{b(fill(c.local, { sar: String(Math.round(p.monthlyCents / 100 * PEGS.SAR)), aed: String(Math.round(p.monthlyCents / 100 * PEGS.AED)) }))}</p> : null}
+    </div>
     {/* One span per feature: the li is a flex row, and a bare <bdi> would become its own column. */}
     <ul>{features.map((f) => <li><Check /><span>{b(f)}</span></li>)}</ul>
     {/* With billing off, paid plans cannot be bought yet: do not promise an upgrade. */}
@@ -438,9 +441,10 @@ export var Pricing = ({ locale = "en", billing = false }: { locale?: Locale; bil
   return <Layout title={t.meta.pricingTitle} description={t.meta.pricingDescription} wide chrome={<MarketingNav home={PATHS[locale].home} locale={locale} page="pricing" />} canonical={PATHS[locale].pricing} lang={HTML_LANG[locale]} alternates={alternates("pricing")}>
   <div class="lp">
     <style dangerouslySetInnerHTML={{ __html: `
-        .lp-price-hero{text-align:center}
-        .lp-price-hero h1{max-width:19ch;margin:0 auto}
-        .lp-price-hero p{margin:16px auto 0}
+        /* Left-aligned on the 1120px wrap, like every other marketing band. */
+        .lp-price-hero h1{max-width:19ch;margin:0}
+        .lp-price-hero p{margin:16px 0 0}
+        .lp-price-hero .lp-caveat{margin-top:10px;font-size:14px;font-weight:600;color:var(--ink-2)}
         .lp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:46px;align-items:stretch}
         /* The plan card. The popular one earns its emphasis from ELEVATION and a
            tinted ground, not a coloured outline — depth is the material's job. */
@@ -459,6 +463,7 @@ export var Pricing = ({ locale = "en", billing = false }: { locale?: Locale; bil
         .lp-plan .pprice{font-size:clamp(30px,3.4vw,38px);font-weight:700;letter-spacing:-.035em;
             margin:12px 0 22px;line-height:1;font-variant-numeric:tabular-nums}
         .lp-plan .pprice:lang(ar){font-size:clamp(26px,2.8vw,32px);line-height:1.25}
+        .lp-plan .pnotes{min-height:calc(3 * 1.53em + 8px);font-size:13px;margin:0 0 18px}
         .lp-plan .pnote{margin:0 0 4px;font-size:13px;color:var(--ink-3)}
         .lp-plan ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px;flex:1;align-content:start}
         .lp-plan li{display:flex;gap:10px;align-items:flex-start;color:var(--ink-2);font-size:14.5px}
@@ -473,13 +478,13 @@ export var Pricing = ({ locale = "en", billing = false }: { locale?: Locale; bil
       <div class="pm-wrap">
         <h1 class="mk-h2">{c.h1}</h1>
         <p class="mk-lede" style="max-width:52ch">{c.lede}</p>
+        {billing ? null : <p class="lp-caveat">{b(c.notOnSale)}</p>}
       </div>
     </section>
     <section class="mk-band" style="padding-top:0">
       <div class="pm-wrap">
         <div id="planGrid" class="lp-grid">
           {Object.values(PLANS).map((p) => <PlanCard p={p} locale={locale} billing={billing} />)}
-          {billing ? null : <p class="pm-empty" style="grid-column:1/-1">{b(c.notOnSale)}</p>}
         </div>
       </div>
     </section>
@@ -2846,24 +2851,28 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
   <style dangerouslySetInnerHTML={{ __html: `
       .cal-legend{display:flex;gap:16px;align-items:center;font-size:12.5px;color:var(--ink-3);flex-wrap:wrap}
       .cal-legend span{display:inline-flex;align-items:center;gap:6px}
-      .cal-dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none;background:var(--accent)}
-      .published .cal-dot,.cal-dot.published{background:var(--ink)}
-      .failed .cal-dot,.cal-dot.failed{background:var(--bad)}
-      .hand .cal-dot,.cal-dot.hand{background:var(--warn)}
+      /* One status vocabulary: the shard, coloured as pmSteps colours the current
+         step. Queued is cobalt, live is ink, a person must act is amber, failed is red. */
+      svg.cal-dot{width:8px;height:10px;flex:none;fill:currentColor;overflow:visible;color:var(--accent)}
+      .published .cal-dot,.cal-dot.published{color:var(--ink)}
+      .failed .cal-dot,.cal-dot.failed{color:var(--bad)}
+      .hand .cal-dot,.cal-dot.hand{color:var(--warn)}
       .cal-occ{display:block;font-size:11.5px;font-weight:600;line-height:1.25;color:var(--accent-ink);text-decoration:none;padding:1px 2px;overflow-wrap:anywhere}
       .cal-occ:hover{text-decoration:underline}
       .cal-plan{font:inherit;font-size:11.5px;font-weight:500;color:var(--ink-3);background:none;border:0;padding:0 2px 3px;cursor:pointer;text-align:left}
       .cal-plan:hover{color:var(--accent-ink);text-decoration:underline}
       .cal-chip.due{background:var(--warn-wash)}
       .cal-chip.due .s{color:var(--warn)}
-      .cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
+      .cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;margin-bottom:6px}
       .cal-dow div{font-size:12.5px;font-weight:600;color:var(--ink-3);padding-left:8px}
-      .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-      .cal-cell{background:var(--glass-1);border-radius:var(--r-inner);padding:7px;min-height:104px;min-width:0;
-        display:flex;flex-direction:column;gap:4px;box-shadow:inset 0 0 0 1px var(--hairline-2)}
-      .cal-cell.blank{background:transparent;box-shadow:none}
+      /* One hairline grid, not 35 cards: the 1px gap shows the grid colour between cells. */
+      .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--hairline);
+        border:1px solid var(--hairline);border-radius:var(--r-panel);overflow:hidden}
+      .cal-cell{background:var(--glass-1);padding:7px;min-height:104px;min-width:0;
+        display:flex;flex-direction:column;gap:4px}
+      .cal-cell.blank{background:var(--glass-2)}
       .cal-cell.past .cal-daynum{color:var(--ink-3);font-weight:500}
-      .cal-cell.today{background:var(--accent-wash);box-shadow:inset 0 0 0 1.5px var(--accent)}
+      .cal-cell.today{background:var(--accent-wash)}
       .cal-daynum{font-size:12.5px;font-weight:700;color:var(--ink-3);font-variant-numeric:tabular-nums;padding:1px 2px}
       .cal-daynum b{display:none;font-weight:600}
       .cal-cell.today .cal-daynum{color:var(--accent-ink)}
@@ -2881,6 +2890,10 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         padding:5px 6px;min-height:26px;text-align:left;cursor:pointer}
       .cal-cell:not(.open) .cal-x{display:none}
       .cal-month{margin:0;min-width:186px;text-align:center;font-variant-numeric:tabular-nums}
+      /* Month switcher: two arrow buttons around the month, one line at any width. */
+      .cal-nav{display:grid;grid-template-columns:40px auto 40px;align-items:center;gap:8px}
+      .cal-nav .btn{width:40px;padding:0;font-size:18px;line-height:1}
+      @media (pointer:coarse){.cal-nav{grid-template-columns:44px auto 44px}.cal-nav .btn{width:44px}}
       .cal-chip.movable{cursor:grab}
       .cal-chip.dragging{opacity:.45}
       .cal-cell.drop{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-wash)}
@@ -2888,6 +2901,9 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
          posts as a list, in date order, and drop the rest. */
       @media (max-width:640px){
         .cal-dow{display:none}
+        .cal-hd>.cal-nav{width:100%;grid-template-columns:44px minmax(0,1fr) 44px}
+        .cal-month{min-width:0}
+        .cal-grid:not(:has(.cal-cell:not(.blank):not(.none))){border:0}
         .cal-grid{grid-template-columns:1fr}
         .cal-cell.blank,.cal-cell.none{display:none}
         .cal-cell{min-height:0}
@@ -2898,18 +2914,16 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
     ` }} />
   <PageHead title={<><span id="calLine">What goes out, and when</span><span class="quiet" id="calQuiet" hidden /></>} lede="Every scheduled and published post on one month grid. A post the publisher gave up on is marked in red and opens its fix in Studio." />
   <section class="pm-panel">
-    <div class="pm-hd" style="align-items:center">
-      <div class="pm-row" style="gap:8px">
-        <button type="button" class="btn btn-sm" id="prevMonth" aria-label="Previous month">Previous</button>
+    <div class="pm-hd cal-hd" style="align-items:center">
+      <div class="cal-nav">
+        <button type="button" class="btn" id="prevMonth" aria-label="Previous month">{"\u2039"}</button>
         <h2 id="monthLabel" class="cal-month" aria-live="polite">{"\u2014"}</h2>
-        <button type="button" class="btn btn-sm" id="nextMonth" aria-label="Next month">Next</button>
+        <button type="button" class="btn" id="nextMonth" aria-label="Next month">{"\u203A"}</button>
       </div>
       <div class="cal-legend">
-        <span><i class="cal-dot" />{"Scheduled"}</span>
-        <span><i class="cal-dot published" />{"Live"}</span>
-        <span><i class="cal-dot hand" />{"You post it"}</span>
-        <span><i class="cal-dot failed" />{"Failed"}</span>
-        <span style="color:var(--accent-ink)">{"Occasion (* expected date): click to plan"}</span>
+        {raw([["", "Scheduled"], ["published", "Live"], ["hand", "You post it"], ["failed", "Failed"]].map(([c, l]) =>
+          `<span><svg class="cal-dot${c ? " " + c : ""}" aria-hidden="true"><use href="#pm-sh"/></svg>${l}</span>`).join(""))}
+        <span style="color:var(--accent-ink)">{"Occasions \u00B7 dates marked \u2248 are expected"}</span>
       </div>
     </div>
     <div class="cal-dow">
@@ -2952,7 +2966,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         var sub = st==='failed' ? 'Failed. Open to retry'
                 : due ? 'Due: post it now'
                 : (retrying ? 'Retrying, '+n+(n===1?' attempt':' attempts')+' failed' : (st==='published'?'Live \u00b7 ':hand?'You post it \u00b7 ':'')+it.snippet);
-        var inner = '<span class="top"><i class="cal-dot"></i><span class="p">'+esc(pmPlat(it.platform))+'</span><span class="t">'+esc(t)+'</span></span>'
+        var inner = '<span class="top"><svg class="cal-dot" aria-hidden="true"><use href="#pm-sh"/></svg><span class="p">'+esc(pmPlat(it.platform))+'</span><span class="t">'+esc(t)+'</span></span>'
           +'<span class="s">'+esc(sub)+'</span>';
         var cls = 'cal-chip '+st+(retrying?' retrying':'')+(hand?' hand':'')+(due?' due':'')+(i>=3?' cal-x':'');
         // A scheduled post can be dragged to another day; it keeps its time of day.
@@ -2973,7 +2987,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
       // An occasion links to Studio with a brief already written for it.
       function occHtml(o){
         var goal=o.idea+' ('+o.name+(o.expected?', expected '+o.date:', '+o.date)+')';
-        return '<a class="cal-occ" href="/app?goal='+encodeURIComponent(goal)+'#genCard" title="'+esc((o.expected?'Expected date. ':'')+'Plan a post: '+o.idea)+'">'+esc(o.name)+(o.expected?'*':'')+'</a>'
+        return '<a class="cal-occ" href="/app?goal='+encodeURIComponent(goal)+'#genCard" title="'+esc((o.expected?'Expected date. ':'')+'Plan a post: '+o.idea)+'">'+esc(o.name)+(o.expected?' \u2248':'')+'</a>'
           +'<button type="button" class="cal-plan" data-plan-date="'+esc(o.date)+'" data-plan-name="'+esc(o.name)+'" title="'+esc('Three '+pmPlat(calPlat())+' drafts, the channel you used last in Studio')+'">Draft 3 posts</button>';
       }
       // A campaign and three drafts for the occasion, then off to Studio to review them.
