@@ -66,7 +66,7 @@ Plain vars live in `wrangler.jsonc`. A deploy **replaces** dashboard vars, so a 
 
 **[OWNER + code]** In `src/brand/identity.ts`, fill `CONTACT_EMAIL`, `REGISTERED_ADDRESS`, `JURISDICTION`
 (and check `LEGAL_NAME`, now "PUSH Holding"). These fill `[CONTACT EMAIL]`, `[REGISTERED ADDRESS]`,
-`[JURISDICTION]` in the footer, Terms, Privacy and DPA.
+`[JURISDICTION]` in the footer, Terms, Privacy and DPA. Until they are filled, the footer hides those rows (so visitors see no brackets); the legal pages still show them.
 
 **[OWNER + code]** These are written straight into `src/ui/legal.tsx` and do not fill from `identity.ts`:
 `[EFFECTIVE DATE]`, `[LIABILITY CAP PERIOD]`, `[AI PROVIDER]` (Anthropic; add Google and Cloudflare if you use their models), `[DPO CONTACT]` (3 places).
@@ -76,7 +76,7 @@ until someone removes it from the code. Remove it only after the lawyer says yes
 
 ## 5. Before the deploy
 
-1. **[DONE]** All 25 pending migrations (0002 to 0026) were rehearsed on local copies: all pass, data correct, and running them a second time changes nothing. See the runbook table.
+1. **[DONE]** The pending migrations 0002 to 0026 were rehearsed on local copies: all pass, data correct, and running them a second time changes nothing. See the runbook table. 0027 and 0028 (one added column each) came later; all 28 files apply cleanly on a fresh database (2026-10-01). 27 files are pending in total.
 2. **[OWNER]** Check the cron schedule in the dashboard matches `wrangler.jsonc` (`*/5 * * * *`, `0 8 * * 1`, `0 9 * * 0-5`, all UTC). The 5-minute one is a guess.
 3. **[OWNER]** Pick a quiet hour. Logins are down for about a minute.
 4. **[OWNER]** Backup: runbook step 5. Write down the time-travel bookmark. Export to `~/pms-backups` (not git, not OneDrive). Restore it into a local test copy. **Stop** if the restore fails.
@@ -129,3 +129,9 @@ Then runbook step 11: the database checks and the **second backup**.
 - **Stripe or Paddle**: every webhook delivery is 200. Plans in the app match what people paid.
 - **Cloudflare dashboard**: Worker errors and CPU time; D1 read/write counts.
 - **End of day 2** **[OWNER]**: take one more export backup. Then turn off `workers.dev` (section 1, item 4).
+
+## 10. Keeping things in step (after launch)
+
+- After editing any file in `docs/help`, run `node tools/gen-help.mjs` and commit `src/help/content.ts` with it. The tests fail until you do.
+- Arabic marketing copy lives in `src/ui/landing-copy.tsx` (source text in `docs/landing-ar.md`). Plan prices and limits are never typed into it: they come from `src/billing/plans.ts`.
+- The local dev database has a few throwaway test accounts (`@example.test`). They never reach live.

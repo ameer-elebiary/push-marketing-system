@@ -37,11 +37,13 @@ Do not skip a **STOP** line. Run everything from the repo root.
 | 0024 | `users.email_verified_at` (existing users set verified) + `email_verifications` table | Yes for old code. New code needs it. |
 | 0025 | `client_review_links` + `client_feedback` tables, `post_comments.author_name` (client review link) | Yes for old code. New code needs it. |
 | 0026 | Paddle ids + `billing_synced_at` on `accounts`, 2 indexes, `billing_events` + `billing_checkouts` tables. **Changes data:** every `plan = 'pro'` becomes `'agency'` | Mostly. Old code does not know `agency`, so old Pro accounts look wrong until the deploy lands. |
+| 0027 | `notify_prefs.decision_emails` (approve/reject emails, on by default) | Yes, additive |
+| 0028 | `settings.market` (NULL = follow the currency) | Yes, additive |
 
 "Additive" assumes the old bundle never does `INSERT INTO t VALUES (...)`
 without a column list. We cannot read the old bundle to prove that.
 
-The new code reads the columns from 0002-0026. So all of them must be applied
+The new code reads the columns from 0002-0028. So all of them must be applied
 before the new code goes live. **Never deploy first**: code that runs before its
 migrations fails on every page that reads a missing column. Always migrations,
 then deploy, and 0010 must go live together with the new code.
@@ -161,7 +163,7 @@ npx wrangler d1 execute pms-dev --remote --command "SELECT id, name, applied_at 
 Then check which new columns already exist. This prints 0 or 1 per migration:
 
 ```sh
-npx wrangler d1 execute pms-dev --remote --command "SELECT (SELECT instr(sql,'image_alt')>0 FROM sqlite_master WHERE name='posts') AS m0002, (SELECT instr(sql,'utm_enabled')>0 FROM sqlite_master WHERE name='settings') AS m0003, (SELECT instr(sql,'weekly_digest')>0 FROM sqlite_master WHERE name='notify_prefs') AS m0004, (SELECT instr(sql,'calendar_token')>0 FROM sqlite_master WHERE name='settings') AS m0005, (SELECT instr(sql,'video_key')>0 FROM sqlite_master WHERE name='posts') AS m0006, (SELECT COUNT(*) FROM sqlite_master WHERE name='tracked_links') AS m0007, (SELECT instr(sql,'language')>0 FROM sqlite_master WHERE name='brands') AS m0008, (SELECT instr(sql,'external_id')>0 FROM sqlite_master WHERE name='posts') AS m0009, (SELECT COUNT(*) FROM sqlite_master WHERE name='memberships') AS m0010, (SELECT instr(sql,'is_sample')>0 FROM sqlite_master WHERE name='accounts') AS m0011, (SELECT instr(sql,'sample_user_id')>0 FROM sqlite_master WHERE name='accounts') AS m0012, (SELECT instr(sql,'sales_token_hash')>0 FROM sqlite_master WHERE name='settings') AS m0013, (SELECT instr(sql,'currency')>0 FROM sqlite_master WHERE name='settings') AS m0014, (SELECT instr(sql,'sales_signing_secret_enc')>0 FROM sqlite_master WHERE name='settings') AS m0015, (SELECT instr(sql,'source_updated_at')>0 FROM sqlite_master WHERE name='metrics') AS m0016, (SELECT instr(sql,'handoff_notified_at')>0 FROM sqlite_master WHERE name='posts') AS m0017, (SELECT instr(sql,'results_nudged_at')>0 FROM sqlite_master WHERE name='posts') AS m0018, (SELECT instr(sql,'post_reminders')>0 FROM sqlite_master WHERE name='notify_prefs') AS m0019, (SELECT COUNT(*) FROM sqlite_master WHERE name='idx_posts_handoff_due') AS m0020, (SELECT instr(sql,'bio_slug')>0 FROM sqlite_master WHERE name='brands') AS m0021, (SELECT instr(sql,'bio_on')>0 FROM sqlite_master WHERE name='brands') AS m0022, (SELECT instr(sql,'assignee_id')>0 FROM sqlite_master WHERE name='posts') AS m0023, (SELECT COUNT(*) FROM sqlite_master WHERE name='email_verifications') AS m0024, (SELECT COUNT(*) FROM sqlite_master WHERE name='client_review_links') AS m0025, (SELECT COUNT(*) FROM sqlite_master WHERE name='billing_events') AS m0026"
+npx wrangler d1 execute pms-dev --remote --command "SELECT (SELECT instr(sql,'image_alt')>0 FROM sqlite_master WHERE name='posts') AS m0002, (SELECT instr(sql,'utm_enabled')>0 FROM sqlite_master WHERE name='settings') AS m0003, (SELECT instr(sql,'weekly_digest')>0 FROM sqlite_master WHERE name='notify_prefs') AS m0004, (SELECT instr(sql,'calendar_token')>0 FROM sqlite_master WHERE name='settings') AS m0005, (SELECT instr(sql,'video_key')>0 FROM sqlite_master WHERE name='posts') AS m0006, (SELECT COUNT(*) FROM sqlite_master WHERE name='tracked_links') AS m0007, (SELECT instr(sql,'language')>0 FROM sqlite_master WHERE name='brands') AS m0008, (SELECT instr(sql,'external_id')>0 FROM sqlite_master WHERE name='posts') AS m0009, (SELECT COUNT(*) FROM sqlite_master WHERE name='memberships') AS m0010, (SELECT instr(sql,'is_sample')>0 FROM sqlite_master WHERE name='accounts') AS m0011, (SELECT instr(sql,'sample_user_id')>0 FROM sqlite_master WHERE name='accounts') AS m0012, (SELECT instr(sql,'sales_token_hash')>0 FROM sqlite_master WHERE name='settings') AS m0013, (SELECT instr(sql,'currency')>0 FROM sqlite_master WHERE name='settings') AS m0014, (SELECT instr(sql,'sales_signing_secret_enc')>0 FROM sqlite_master WHERE name='settings') AS m0015, (SELECT instr(sql,'source_updated_at')>0 FROM sqlite_master WHERE name='metrics') AS m0016, (SELECT instr(sql,'handoff_notified_at')>0 FROM sqlite_master WHERE name='posts') AS m0017, (SELECT instr(sql,'results_nudged_at')>0 FROM sqlite_master WHERE name='posts') AS m0018, (SELECT instr(sql,'post_reminders')>0 FROM sqlite_master WHERE name='notify_prefs') AS m0019, (SELECT COUNT(*) FROM sqlite_master WHERE name='idx_posts_handoff_due') AS m0020, (SELECT instr(sql,'bio_slug')>0 FROM sqlite_master WHERE name='brands') AS m0021, (SELECT instr(sql,'bio_on')>0 FROM sqlite_master WHERE name='brands') AS m0022, (SELECT instr(sql,'assignee_id')>0 FROM sqlite_master WHERE name='posts') AS m0023, (SELECT COUNT(*) FROM sqlite_master WHERE name='email_verifications') AS m0024, (SELECT COUNT(*) FROM sqlite_master WHERE name='client_review_links') AS m0025, (SELECT COUNT(*) FROM sqlite_master WHERE name='billing_events') AS m0026, (SELECT instr(sql,'decision_emails')>0 FROM sqlite_master WHERE name='notify_prefs') AS m0027, (SELECT instr(sql,'market TEXT')>0 FROM sqlite_master WHERE name='settings') AS m0028"
 ```
 
 Write down the orphan rows that exist **today**. Step 11 compares against this.
@@ -179,7 +181,7 @@ What you should see, and what to do:
 | Old names in `d1_migrations`, none of ours. All probe values 0. | Expected. Go on. |
 | `0001_init.sql` already in `d1_migrations`. All probe values 0. | Skip step 7. |
 | Any probe value is 1 | **STOP.** Some migrations ran outside the tracker. Do not guess. |
-| Any of `0002_*`..`0026_*` already in `d1_migrations` | **STOP.** Unknown history. |
+| Any of `0002_*`..`0028_*` already in `d1_migrations` | **STOP.** Unknown history. |
 | A plan other than `free`, `starter`, `pro` | **STOP.** 0026 only maps `pro`. Find out what the other value means first. |
 
 If you skip step 7 when it is needed, the apply fails like this (rehearsed):
@@ -191,7 +193,7 @@ and 0002 onward never run.
 Do the README section "Migration 0010 (memberships) — before applying" now:
 the copy-of-production rehearsal (`pms-rehearsal`) and the four read-only
 preflight queries. STOP unless every answer is as the README says. The only
-difference: in this deploy 0002-0026 are all pending, not only 0010.
+difference: in this deploy 0002-0028 are all pending, not only 0010.
 The role and orphan-user queries matter most: the rehearsal shows each one
 makes 0010 fail (see the table above).
 
@@ -207,10 +209,10 @@ Verify:
 
 ```sh
 npx wrangler d1 execute pms-dev --remote --command "SELECT id, name, applied_at FROM d1_migrations WHERE name = '0001_init.sql'"
-npx wrangler d1 migrations list pms-dev --remote   # must list exactly 0002..0026 (25 files)
+npx wrangler d1 migrations list pms-dev --remote   # must list exactly 0002..0028 (27 files)
 ```
 
-STOP if the list shows 0001 or is not exactly those 25. The list is not
+STOP if the list shows 0001 or is not exactly those 27. The list is not
 printed in number order (rehearsed). That is only display: `apply` sorts by
 number.
 Undo if needed: `DELETE FROM d1_migrations WHERE name = '0001_init.sql'`.
@@ -364,7 +366,7 @@ npx wrangler deployments list                   # find the version before this d
 npx wrangler rollback <that-version-id> --message "roll back first deploy"
 ```
 
-Leave 0002-0009 and 0011-0026 in place. They only add columns and tables, and
+Leave 0002-0009 and 0011-0028 in place. They only add columns and tables, and
 the old code ignores them. Pending invites to new emails must be re-sent.
 One exception: 0026 renamed the plan `pro` to `agency`, which the old code does
 not know. Put it back before the old code runs:
