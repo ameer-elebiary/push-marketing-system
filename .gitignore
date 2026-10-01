@@ -10,3 +10,6 @@ dist/
 archify-out/
 .serena/
 graphify-out/
+
+# Brag videos (rendered output, not source)
+brag-output*/
