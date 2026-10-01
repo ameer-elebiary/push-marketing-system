@@ -45,6 +45,34 @@ function firstBalancedRange(text: string, open: string, close: string): string |
 }
 
 /**
+ * Models (Llama 3.3 and newer) often put raw line breaks and tabs inside JSON
+ * string values, which JSON.parse rejects. Escape control characters that sit
+ * inside strings, leave everything else alone.
+ */
+function escapeControlInStrings(slice: string): string {
+  let out = "", inStr = false, esc = false;
+  for (const ch of slice) {
+    if (esc) { esc = false; out += ch; continue; }
+    if (ch === "\\") { esc = true; out += ch; continue; }
+    if (ch === '"') { inStr = !inStr; out += ch; continue; }
+    if (inStr && ch === "\n") { out += "\\n"; continue; }
+    if (inStr && ch === "\r") { out += "\\r"; continue; }
+    if (inStr && ch === "\t") { out += "\\t"; continue; }
+    out += ch;
+  }
+  return out;
+}
+
+/** JSON.parse, then once more with control characters inside strings escaped. */
+function parseLenient(slice: string): any {
+  try {
+    return JSON.parse(slice);
+  } catch {
+    return JSON.parse(escapeControlInStrings(slice));
+  }
+}
+
+/**
  * The first balanced `{...}` in `text`, parsed. Null if there is none or it
  * does not parse.
  */
@@ -52,7 +80,7 @@ export function extractJsonObject(text: string): any {
   const slice = firstBalancedRange(text, "{", "}");
   if (slice === null) return null;
   try {
-    return JSON.parse(slice);
+    return parseLenient(slice);
   } catch {
     return null;
   }
@@ -70,7 +98,7 @@ export function firstBalancedJsonArray(text: string): string[] | null {
   const slice = firstBalancedRange(text, "[", "]");
   if (slice === null) return null;
   try {
-    const a = JSON.parse(slice);
+    const a = parseLenient(slice);
     if (Array.isArray(a) && a.length > 0 && a.every((x) => typeof x === "string")) return a;
   } catch {
     // fall through

@@ -19,7 +19,8 @@ export async function generatePosts(input, claude) {
   const raw2 = await claude(SYSTEM, user);
   const posts = extractPosts(raw2);
   if (!posts || posts.length === 0) throw new Error("Could not parse posts from model output");
-  return posts;
+  // Some models write more than asked; a batch of 3 must not land 6 drafts (and 6 against the quota).
+  return posts.slice(0, input.count);
 }
 var VARIATION_SYSTEM = `You are an expert social media copywriter. You are given a brand context and ONE post that already works. Write NEW variations that keep what makes the original work (hook, angle, offer) but vary the wording, structure, or angle so they feel fresh \u2014 not copies. Strictly follow the brand's voice and DONT rules. The LANGUAGE rule overrides the language or dialect of the original post: keep its angle, write it in the LANGUAGE rule's dialect. Output ONLY a JSON array of strings, one per variation. No commentary.`;
 export async function generateVariations(input, claude) {
