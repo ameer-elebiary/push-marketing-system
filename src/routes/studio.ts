@@ -1074,6 +1074,8 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), rateLimit({ lim
   const stored = post.video_key ? await c.env.MEDIA.get(post.video_key) : null;
   if (stored) {
     video = new Uint8Array(await stored.arrayBuffer());
+    // A reel from a browser without H.264 is WebM; Scroll's feed is sent MP4 only.
+    if (sniffReel(video) === "video/webm") return c.json({ error: "Scroll takes MP4 video only — remake the reel in Chrome or Edge" }, 400);
   } else {
     const out = await videoFor(c, post);
     if ("error" in out) return c.json({ error: out.error, configured: out.status !== 503 }, out.status);
@@ -1219,6 +1221,24 @@ studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 
  * Free: the render happened on the person's machine, so this only stores it.
  * The bytes are trusted for nothing: an MP4 or WebM by its own header, or refused.
  */
+/** The request body, or null once it passes `cap` bytes: read as a stream, so a lying Content-Length cannot get more in. */
+export async function readCapped(req: Request, cap: number): Promise<Uint8Array | null> {
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > cap) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.byteLength; }
+  return out;
+}
 export function sniffReel(bytes: Uint8Array): "video/mp4" | "video/webm" | null {
   if (isMp4(bytes)) return "video/mp4";
   // EBML magic: every WebM (and Matroska) file starts with it.
@@ -1232,23 +1252,39 @@ studioRoutes.post("/posts/:id/reel", requireRole("editor"), rateLimit({ limit: 4
   if (Number(c.req.header("content-length") ?? 0) > MAX_VIDEO_BYTES) return c.json({ error: "the reel is over 40 MB — make it shorter" }, 413);
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
-  const bytes = new Uint8Array(await c.req.arrayBuffer());
-  if (bytes.byteLength > MAX_VIDEO_BYTES) return c.json({ error: "the reel is over 40 MB — make it shorter" }, 413);
+  // Live is what people saw: a new video would make the record disagree with it.
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to make a reel" }, 409);
+  const bytes = await readCapped(c.req.raw, MAX_VIDEO_BYTES);
+  if (!bytes) return c.json({ error: "the reel is over 40 MB — make it shorter" }, 413);
   const type = sniffReel(bytes);
   if (!type) return c.json({ error: "that is not an MP4 or WebM video" }, 415);
-  // The post's own name, so a remake replaces it. The old key is left alone:
-  // a duplicated post may still point at it, and the media sweep clears orphans.
-  const key = `${accountId}/${id}.${type === "video/mp4" ? "mp4" : "webm"}`;
+  // A new name every time: a duplicated post shares this post's video_key, and
+  // writing over it would change the copy's video too. The media sweep removes
+  // the old file once no post points at it.
+  const key = `${accountId}/${id}-${Date.now()}.${type === "video/mp4" ? "mp4" : "webm"}`;
   await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: type } });
   await setVideoKey(c.env.DB, accountId, id, key);
-  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+  const userId = c.get("userId");
+  await auditAsUser(c.env.DB, accountId, userId, {
     action: "post.reel_made",
     entity_type: "post",
     entity_id: id,
     summary: "Reel made in browser",
     meta: { bytes: bytes.byteLength, type }
   });
-  return c.json({ ok: true, video_key: key, type });
+  // An approval is of what was approved, video included -- same rule as an edit to the words.
+  const unapprove = ["approved", "ready", "scheduled"].includes(post.status);
+  if (unapprove) {
+    await revertToDraft(c.env.DB, accountId, id);
+    await auditAsUser(c.env.DB, accountId, userId, {
+      action: "post.unapproved_by_edit",
+      entity_type: "post",
+      entity_id: id,
+      summary: `Made a reel for ${/^[aeiou]/.test(post.status) ? "an" : "a"} ${post.status} post; it went back to draft for review`,
+      meta: { from: post.status, reason: "reel" }
+    });
+  }
+  return c.json({ ok: true, video_key: key, type, status: unapprove ? "draft" : post.status });
 });
 // Dates this account's market plans around, for the calendar: a year ahead.
 studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {

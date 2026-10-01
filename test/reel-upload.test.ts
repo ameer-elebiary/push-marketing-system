@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { testWorld } from "./helpers/app";
 import { createBrand } from "../src/db/brands";
-import { insertDrafts } from "../src/db/posts";
+import { duplicatePost, insertDrafts } from "../src/db/posts";
+import { encryptSecret } from "../src/crypto/secrets";
+import { upsertConnection } from "../src/db/connections";
 import { sniffReel } from "../src/routes/studio";
 import { mediaHeaders } from "../src/mw/media-response";
 
@@ -54,12 +56,14 @@ describe("sniffReel", () => {
 });
 
 describe("POST /api/studio/posts/:id/reel", () => {
-  it("stores an MP4 as the post's video, under the post's own key, and audits it", async () => {
+  it("stores an MP4 as the post's video, under a fresh key of its own, and audits it", async () => {
     const { w, a, post, media, send } = await world();
     const r = await send(a.b.sid, MP4);
     expect(r.status).toBe(200);
-    const key = `${a.accountId}/${post.id}.mp4`;
-    expect(await r.json()).toMatchObject({ ok: true, video_key: key, type: "video/mp4" });
+    const j: any = await r.json();
+    const key = j.video_key;
+    expect(key).toMatch(new RegExp(`^${a.accountId}/${post.id}-\\d+\\.mp4$`));
+    expect(j).toMatchObject({ ok: true, type: "video/mp4", status: "draft" });
     expect(media.m.get(key)!.type).toBe("video/mp4");
     expect((w.db.sqlite.prepare("SELECT video_key FROM posts WHERE id = ?").get(post.id) as any).video_key).toBe(key);
     const audit = w.db.sqlite.prepare("SELECT summary, meta FROM audit_log WHERE entity_id = ? AND action = 'post.reel_made'").get(post.id) as any;
@@ -71,7 +75,9 @@ describe("POST /api/studio/posts/:id/reel", () => {
     const { a, post, media, send } = await world();
     const r = await send(a.b.sid, WEBM, { "content-type": "video/mp4" });
     expect(r.status).toBe(200);
-    expect(media.m.get(`${a.accountId}/${post.id}.webm`)!.type).toBe("video/webm");
+    const [key] = [...media.m.keys()];
+    expect(key).toMatch(/\.webm$/);
+    expect(media.m.get(key)!.type).toBe("video/webm");
   });
 
   it("refuses bytes that are not a video, whatever they claim", async () => {
@@ -82,13 +88,60 @@ describe("POST /api/studio/posts/:id/reel", () => {
     expect((w.db.sqlite.prepare("SELECT video_key FROM posts WHERE id = ?").get(post.id) as any).video_key).toBeNull();
   });
 
-  it("refuses over 40 MB, from the header before reading and from the bytes after", async () => {
+  it("refuses over 40 MB, from the header before reading and by counting the bytes as they arrive", async () => {
     const { a, media, send } = await world();
     expect((await send(a.b.sid, MP4, { "content-length": String(41 * 1024 * 1024) })).status).toBe(413);
     const big = new Uint8Array(40 * 1024 * 1024 + 1);
     big.set(MP4);
     expect((await send(a.b.sid, big)).status).toBe(413);
+    // A Content-Length that lies low does not get the extra bytes in: the stream is counted.
+    expect((await send(a.b.sid, big, { "content-length": "16" })).status).toBe(413);
     expect(media.m.size).toBe(0);
+  });
+
+  it("refuses a live post: what went out stays the record", async () => {
+    const { w, a, post, media, send } = await world();
+    w.db.sqlite.prepare("UPDATE posts SET status = 'published' WHERE id = ?").run(post.id);
+    expect((await send(a.b.sid, MP4)).status).toBe(409);
+    expect(media.m.size).toBe(0);
+  });
+
+  it("sends an approved or scheduled post back to draft, like an edit to its words", async () => {
+    for (const status of ["approved", "ready", "scheduled"]) {
+      const { w, a, post, send } = await world();
+      w.db.sqlite.prepare("UPDATE posts SET status = ?, scheduled_at = ? WHERE id = ?").run(status, status === "scheduled" ? Date.now() + 1e6 : null, post.id);
+      w.db.sqlite.prepare("INSERT INTO post_approvals (id, account_id, post_id, user_id, decision, created_at) VALUES ('ap1', ?, ?, ?, 'approved', 1)").run(a.accountId, post.id, a.userId);
+      const r = await send(a.b.sid, MP4);
+      expect(r.status).toBe(200);
+      expect(((await r.json()) as any).status).toBe("draft");
+      const row = w.db.sqlite.prepare("SELECT status, scheduled_at FROM posts WHERE id = ?").get(post.id) as any;
+      expect([row.status, row.scheduled_at]).toEqual(["draft", null]);
+      expect(w.db.sqlite.prepare("SELECT COUNT(*) n FROM post_approvals WHERE post_id = ?").get(post.id)).toEqual({ n: 0 });
+      const audit = w.db.sqlite.prepare("SELECT summary FROM audit_log WHERE entity_id = ? AND action = 'post.unapproved_by_edit'").get(post.id) as any;
+      expect(audit.summary).toContain("went back to draft");
+    }
+  });
+
+  it("leaves a duplicate's video alone when the original gets a new reel", async () => {
+    const { w, a, post, send } = await world();
+    const first: any = await (await send(a.b.sid, MP4)).json();
+    const copyId = await duplicatePost(w.db, a.accountId, post.id);
+    await new Promise((r) => setTimeout(r, 2));
+    const second: any = await (await send(a.b.sid, MP4)).json();
+    expect(second.video_key).not.toBe(first.video_key);
+    expect((w.db.sqlite.prepare("SELECT video_key FROM posts WHERE id = ?").get(copyId) as any).video_key).toBe(first.video_key);
+  });
+
+  it("Scroll is not sent a WebM reel as if it were MP4", async () => {
+    const { w, a, post, send } = await world();
+    await send(a.b.sid, WEBM);
+    const creds = { ingestUrl: "https://scroll.workers.dev/api/ingest", ingestKey: "k" };
+    await upsertConnection(w.db, a.accountId, "scroll", await encryptSecret(JSON.stringify(creds), w.env.CREDENTIALS_KEY));
+    let sent = false;
+    w.env.SCROLL = { fetch: async () => { sent = true; return Response.json({ id: 1 }); } };
+    const r = await a.b.req("POST", `/api/studio/posts/${post.id}/to-scroll`);
+    expect([r.status, sent]).toEqual([400, false]);
+    expect(r.json.error).toMatch(/MP4/);
   });
 
   it("is for editors and up: a viewer, a stranger and another account are refused", async () => {
@@ -100,6 +153,6 @@ describe("POST /api/studio/posts/:id/reel", () => {
     expect((await send(other.b.sid, MP4)).status).toBe(404);
     const editor = await w.member("eddie", a.accountId, "editor");
     expect((await send(editor.b.sid, MP4)).status).toBe(200);
-    expect([...media.m.keys()]).toEqual([`${a.accountId}/${post.id}.mp4`]);
+    expect([...media.m.keys()]).toHaveLength(1);
   });
 });

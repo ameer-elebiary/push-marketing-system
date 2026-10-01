@@ -140,6 +140,7 @@ describe("the Studio", () => {
     expect(html).toContain("function reelOpenFor(");
     const page = (await import("node:fs")).readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
     expect(page).toContain('data-act="reel"');
+    expect(page).toContain("(p.status==='published'?'':'<button type=\"button\" data-act=\"reel\"");
     expect(page).toContain("reel:function(id)");
   });
 });
