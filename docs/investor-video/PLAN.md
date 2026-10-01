@@ -63,7 +63,7 @@ Phase 1 builds run in parallel (3 at a time); Linux renders run one at a time (t
 
 ## Progress
 
-- [ ] Phase 0
+- [x] Phase 0 (claims.md, script.md, 39 screenshots in assets/)
 - [ ] Phase 1 (0/6)
 - [ ] Phase 2
 - [ ] Phase 3 (0/3)
