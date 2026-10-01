@@ -1,6 +1,6 @@
 import type { Env } from "../types";
 import { resolveConnection } from "../publish/resolve";
-import { fetchFacebookStats, fetchInstagramStats } from "../publish/channels/meta";
+import { META_PLATFORMS, fetchFacebookStats, fetchInstagramStats, metaEnabled } from "../publish/channels/meta";
 import { lapseMetaConnection } from "../notify/meta-expiry";
 
 /**
@@ -80,12 +80,14 @@ async function writeEngagement(db, accountId: string, postId: string, e: Engagem
 
 /** One tick: the posts most overdue for a sync, oldest first. */
 export async function runMetricsSync(env: Env, now = Date.now(), fetchImpl: typeof fetch = fetch) {
+  // Facebook and Instagram only while the Meta app is on.
+  const platforms = metaEnabled(env) ? ["bluesky", "mastodon", ...META_PLATFORMS] : ["bluesky", "mastodon"];
   const { results } = await env.DB.prepare(
     `SELECT id, account_id, platform, external_id FROM posts
-     WHERE status = 'published' AND platform IN ('bluesky', 'mastodon', 'facebook', 'instagram') AND external_id IS NOT NULL
+     WHERE status = 'published' AND platform IN (${platforms.map(() => "?").join(",")}) AND external_id IS NOT NULL
        AND published_at > ? AND (metrics_synced_at IS NULL OR metrics_synced_at < ?)
      ORDER BY metrics_synced_at IS NOT NULL, metrics_synced_at LIMIT ?`
-  ).bind(now - WINDOW_MS, now - HOUR, BATCH).all();
+  ).bind(...platforms, now - WINDOW_MS, now - HOUR, BATCH).all();
   const due = results as any[];
   let synced = 0;
 

@@ -527,3 +527,33 @@ describe("stats errors", () => {
     expect(new URL(metaAuthUrl("app", "https://app.test/cb", "st")).searchParams.get("scope")).toContain("pages_read_user_content");
   });
 });
+
+describe("switched off: sync and plan limits", () => {
+  it("does not sync Facebook/Instagram posts, and hidden rows do not use up the plan", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "facebook", "g", ["fb post"]);
+    w.db.sqlite.prepare("UPDATE posts SET status='published', published_at=?, external_id='111_5'").run(Date.now() - 3_600_000);
+    expect(await runMetricsSync(w.env, Date.now(), never)).toEqual({ due: 0, synced: 0 });
+    const enc = await encryptSecret(JSON.stringify(creds), w.env.CREDENTIALS_KEY);
+    // Fill the plan with real channels, then add hidden Meta rows on top.
+    let n = 0;
+    for (const p of ["telegram", "discord", "slack", "bluesky", "mastodon"]) {
+      const body = p === "telegram" ? { botToken: "t", chatId: "c" } : p === "discord" ? { webhookUrl: "https://discord.com/api/webhooks/1/x" }
+        : p === "slack" ? { webhookUrl: "https://hooks.slack.com/services/x" } : p === "bluesky" ? { identifier: "a", appPassword: "p" } : { instanceUrl: "https://m.example", accessToken: "t" };
+      if ((await a.b.req("POST", `/api/connections/${p}`, body)).status !== 200) break;
+      n++;
+    }
+    w.db.sqlite.prepare("DELETE FROM connections WHERE account_id = ?").run(a.accountId);
+    await upsertConnection(w.db, a.accountId, "facebook", enc);
+    await upsertConnection(w.db, a.accountId, "instagram", enc);
+    // The same number of real channels still fits.
+    const ok = ["telegram", "discord", "slack", "bluesky", "mastodon"].slice(0, n);
+    for (const p of ok) {
+      const body = p === "telegram" ? { botToken: "t", chatId: "c" } : p === "discord" ? { webhookUrl: "https://discord.com/api/webhooks/1/x" }
+        : p === "slack" ? { webhookUrl: "https://hooks.slack.com/services/x" } : p === "bluesky" ? { identifier: "a", appPassword: "p" } : { instanceUrl: "https://m.example", accessToken: "t" };
+      expect((await a.b.req("POST", `/api/connections/${p}`, body)).status, p).toBe(200);
+    }
+  });
+});

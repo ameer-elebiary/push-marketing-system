@@ -70,10 +70,15 @@ function validateCreds(platform, creds) {
   return null;
 }
 
+/** The account's connections, without Facebook/Instagram rows while the Meta app is off: hidden, and not counted against the plan. */
+async function liveConnections(env, accountId) {
+  const on = metaEnabled(env);
+  return (await listConnections(env.DB, accountId)).filter((x) => on || !META_PLATFORMS.includes(x.platform));
+}
 connectionRoutes.get("/", requireRole("viewer"), async (c) => {
   const meta = metaEnabled(c.env);
   // With the Meta app switched off, a Facebook/Instagram row is not a connection.
-  const conns = (await listConnections(c.env.DB, c.get("accountId"))).filter((x) => meta || !META_PLATFORMS.includes(x.platform));
+  const conns = await liveConnections(c.env, c.get("accountId"));
   // LinkedIn sign-ins expire (about 60 days) and a Meta one can be refused;
   // say whose profile or Page, and until when.
   const named = new Map<string, any>();
@@ -138,7 +143,7 @@ connectionRoutes.get("/linkedin/callback", requireRole("admin"), async (c) => {
   const who = await readLinkedinState(key, c.req.query("state") ?? "");
   const accountId = c.get("accountId");
   if (!who || who.accountId !== accountId || who.userId !== c.get("userId")) return back("expired");
-  const existing = await listConnections(c.env.DB, accountId);
+  const existing = await liveConnections(c.env, accountId);
   if (!existing.some((x) => x.platform === "linkedin")) {
     const { plan } = await planLimits(c.env, accountId);
     if (!withinLimit(existing.length, plan.limits.connections)) return back("limit");
@@ -165,7 +170,7 @@ const META_PICK_TTL_SEC = 15 * 60;
 /** Store the chosen Page as the account's Facebook (and Instagram) connection. */
 async function saveMetaPage(c, page: MetaPage): Promise<"connected" | "limit"> {
   const accountId = c.get("accountId");
-  const existing = await listConnections(c.env.DB, accountId);
+  const existing = await liveConnections(c.env, accountId);
   const wanted = page.igUserId ? META_PLATFORMS : ["facebook"];
   const added = wanted.filter((p) => !existing.some((x) => x.platform === p)).length;
   if (added) {
@@ -252,7 +257,7 @@ connectionRoutes.post("/:platform", requireRole("admin"), async (c) => {
     if (creds?.productUrl != null && !isHttpUrl(creds.productUrl)) return c.json({ error: "productUrl must be http/https" }, 400);
   }
   const accountId = c.get("accountId");
-  const existing = await listConnections(c.env.DB, accountId);
+  const existing = await liveConnections(c.env, accountId);
   const alreadyConnected = existing.some((x) => x.platform === platform);
   if (!alreadyConnected) {
     const { plan } = await planLimits(c.env, accountId);
