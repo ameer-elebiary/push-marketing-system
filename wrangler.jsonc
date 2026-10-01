@@ -54,7 +54,7 @@
   "vars": {
     "APP_ORIGIN": "https://mrkd.pushholding.com",
     "ANTHROPIC_MODEL": "claude-sonnet-4-5",
-    "WORKERS_AI_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-1-schnell",
 
     // Image generation uses Workers AI unless GEMINI_API_KEY is set, in which

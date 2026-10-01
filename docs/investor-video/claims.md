@@ -11,7 +11,7 @@ Things deliberately left out, because they are not built: free/local slideshow o
 
 ## Key answers (the precise ones you asked for)
 
-**Text generation model.** `makeModelFn` (src/ai/model.ts:6-11): if `ANTHROPIC_API_KEY` is set, it calls Claude (`ANTHROPIC_MODEL`, set to `claude-sonnet-4-5` in wrangler.jsonc vars); otherwise `callWorkersAI(env.AI, env.WORKERS_AI_MODEL, ...)` (src/ai/workersai.ts:2), with `WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"` (wrangler.jsonc vars). So generation is **live with no paid key** (Workers AI). Claude is an optional upgrade. Exception: reading results from a screenshot needs Claude: it returns 503 without `ANTHROPIC_API_KEY` (src/routes/metrics.ts:139).
+**Text generation model.** `makeModelFn` (src/ai/model.ts:6-11): if `ANTHROPIC_API_KEY` is set, it calls Claude (`ANTHROPIC_MODEL`, set to `claude-sonnet-4-5` in wrangler.jsonc vars); otherwise `callWorkersAI(env.AI, env.WORKERS_AI_MODEL, ...)` (src/ai/workersai.ts:2), with `WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"` (wrangler.jsonc vars; the old Llama 3.1 8B default was retired by Cloudflare on 2026-05-30 and is fixed as of 2026-10-01). So generation is **live with no paid key** (Workers AI). Claude is an optional upgrade. Exception: reading results from a screenshot needs Claude: it returns 503 without `ANTHROPIC_API_KEY` (src/routes/metrics.ts:139).
 
 **Image generation.** `makeImageFn` (src/ai/image.ts:26-52):
 - Default: Workers AI, `WORKERS_AI_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"` (wrangler.jsonc). Comment: "On Cloudflare's free daily allocation, so this is the default" (src/ai/image.ts:7). **live**.
