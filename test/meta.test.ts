@@ -383,16 +383,20 @@ describe("connecting", () => {
 });
 
 describe("scheduling to a connected Instagram", () => {
-  it("refuses video, no image, or a non-JPEG at schedule time", async () => {
+  it("hands a video (reel), no image, or a non-JPEG to a person at schedule time, as the Studio shows it", async () => {
     const w = testWorld(); metaEnv(w);
     const a = await w.signup("acme");
     await upsertConnection(w.db, a.accountId, "instagram", await encryptSecret(JSON.stringify(creds), w.env.CREDENTIALS_KEY));
     const types: Record<string, string> = { "k/a.jpg": "image/jpeg", "k/a.png": "image/png" };
     w.env.MEDIA.head = async (k: string) => (types[k] ? { size: 1000, httpMetadata: { contentType: types[k] } } : null);
     const post = (over = {}) => ({ id: "p1", account_id: a.accountId, platform: "instagram", body: "Hi", ...over });
-    expect((await checkSchedulable(w.env, post(), never)).error).toMatch(/needs an image/);
-    expect((await checkSchedulable(w.env, post({ image_key: "k/a.png" }), never)).error).toMatch(/JPEG/);
-    expect((await checkSchedulable(w.env, post({ image_key: "k/a.jpg", video_key: "k/v.mp4" }), never)).error).toMatch(/video/);
+    // needsHand(platform, conn, now, post) says a person posts these; scheduling agrees
+    // rather than refusing a reel the Studio offers to hand-post.
+    for (const over of [{}, { image_key: "k/a.png" }, { image_key: "k/a.jpg", video_key: "k/v.mp4" }]) {
+      expect(needsHand("instagram", { creds }, Date.now(), post(over))).toBe(true);
+      expect((await checkSchedulable(w.env, post(over), never)).ok, JSON.stringify(over)).toBe(true);
+    }
+    expect(needsHand("instagram", { creds }, Date.now(), post({ image_key: "k/a.jpg" }))).toBe(false);
     expect((await checkSchedulable(w.env, post({ image_key: "k/a.jpg" }), never)).ok).toBe(true);
     // Hand-posted (switched off): no such refusal.
     delete w.env.META_APP_ID;

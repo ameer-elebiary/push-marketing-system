@@ -76,11 +76,14 @@ export async function checkSchedulable(
 ): Promise<PublishCheck> {
   // A hand-posted channel needs no connection: a person posts it when it is due.
   const conn = await resolveConnection(env, post.account_id, post.platform);
-  const blocked = needsHand(post.platform, conn) ? null : publishBlocker(post, conn);
+  // With the post, as the Studio and the calendar judge it: a Meta post mrkd cannot
+  // carry (a video or reel, no JPEG) goes to a person rather than being refused.
+  const byHand = needsHand(post.platform, conn, Date.now(), post);
+  const blocked = byHand ? null : publishBlocker(post, conn);
   if (blocked) return { ok: false, error: blocked, blocked: true };
   // mrkd posts it to Facebook/Instagram itself: say now what it cannot carry
   // (video, Reels, a non-JPEG for Instagram), not when the cron gives up.
-  if (conn && META_PLATFORMS.includes(post.platform) && !needsHand(post.platform, conn)) {
+  if (conn && META_PLATFORMS.includes(post.platform) && !byHand) {
     const info = post.image_key ? await describePostMedia(env, { image_key: post.image_key }, post.platform) : null;
     const why = metaMediaBlocker(post.platform, post, info);
     if (why) return { ok: false, error: why };
@@ -103,7 +106,7 @@ export async function checkSchedulable(
   }
   // Instagram refuses a caption with more than 30 hashtags outright.
   const tags = (ready.body.match(/(^|\s)#[\p{L}\p{N}_]+/gu) ?? []).length;
-  if (post.platform === "instagram" && tags > INSTAGRAM_MAX_HASHTAGS && conn && !needsHand(post.platform, conn)) {
+  if (post.platform === "instagram" && tags > INSTAGRAM_MAX_HASHTAGS && conn && !byHand) {
     // mrkd posts it: Instagram would refuse it at publish time, so refuse it now.
     return { ok: false, error: `Instagram allows ${INSTAGRAM_MAX_HASHTAGS} hashtags and this has ${tags} — remove some to schedule it` };
   }

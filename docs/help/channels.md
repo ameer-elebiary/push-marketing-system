@@ -44,8 +44,7 @@ What mrkd sends:
 
 - **Facebook**: the text (with a link preview for the first link), or the image with the text as its caption.
 - **Instagram**: one image with the text as its caption. The image must be a JPEG of 8 MB or less. Captions are up to 2,200 characters. mrkd will not schedule an Instagram post with more than 30 hashtags; remove some first.
-- Video, Reels and carousels are not sent yet. mrkd will not schedule a new Facebook or Instagram post that has a video, or an Instagram post with no image or a non-JPEG image. It says why, so you can fix the post.
-- A post like that which was already scheduled before Facebook was connected is not dropped. It stays a post you post yourself: mrkd reminds you when it is due, as above.
+- Video, Reels and carousels are not sent yet. A Facebook or Instagram post that has a video (a reel, for example), or an Instagram post with no image or a non-JPEG image, is one you post yourself: mrkd reminds you when it is due, as above, and the post shows **Post it yourself**.
 - If Facebook does not answer clearly while posting, mrkd does not try again, so the post is never sent twice. It tells you to check the Page first.
 
 mrkd also reads views, likes, comments and shares for the posts it sent, about once an hour for 30 days. Each count replaces the last one, so nothing is counted twice.
