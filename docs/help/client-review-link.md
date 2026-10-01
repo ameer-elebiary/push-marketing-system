@@ -52,4 +52,6 @@ The post stays where it was. An approver still decides.
 
 Your links are listed under the form. Press **Revoke** next to a link. The client loses access at once.
 
+A link belongs to the account, not to the person who made it. If that person leaves your team, the link keeps working. Revoke it if you no longer want the client to use it.
+
 The sample workspace cannot share review links.
