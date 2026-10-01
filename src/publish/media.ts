@@ -124,7 +124,7 @@ function limitsFor(media: PostMedia) {
 
 /** The upload filename a platform sees, matching what the bytes actually are. */
 export function mediaFileName(media: PostMedia) {
-  if (media.kind === "video") return "video.mp4";
+  if (media.kind === "video") return String(media.contentType).includes("webm") ? "video.webm" : "video.mp4";
   const t = String(media.contentType);
   return t.includes("png") ? "image.png" : t.includes("webp") ? "image.webp" : "image.jpg";
 }

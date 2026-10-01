@@ -3,7 +3,7 @@
  * sandboxed and never sniffed: whatever a stored object claims to be, it can
  * never run as a page on this origin.
  */
-const SAFE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4"];
+const SAFE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm"];
 export function mediaHeaders(stored: string | undefined): Record<string, string> {
   const t = String(stored ?? "").toLowerCase().split(";")[0].trim();
   return {

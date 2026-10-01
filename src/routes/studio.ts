@@ -49,7 +49,7 @@ import { preparePost } from "../publish/prepare";
 import { checkSchedulable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { lapseMetaConnection } from "../notify/meta-expiry";
-import { makeVideoFn, MOTION_PROMPT } from "../ai/video";
+import { isMp4, makeVideoFn, MOTION_PROMPT } from "../ai/video";
 
 /**
  * resolveConnection now throws when a row exists but will not decrypt, so that
@@ -1207,6 +1207,42 @@ studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 
   await c.env.MEDIA.put(key, out.video, { httpMetadata: { contentType: "video/mp4" } });
   await setVideoKey(c.env.DB, accountId, id, key);
   return c.json({ ok: true, video_key: key });
+});
+/**
+ * A reel the browser made from the post's image and words (see src/ui/reel.ts).
+ * Free: the render happened on the person's machine, so this only stores it.
+ * The bytes are trusted for nothing: an MP4 or WebM by its own header, or refused.
+ */
+export function sniffReel(bytes: Uint8Array): "video/mp4" | "video/webm" | null {
+  if (isMp4(bytes)) return "video/mp4";
+  // EBML magic: every WebM (and Matroska) file starts with it.
+  if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return "video/webm";
+  return null;
+}
+studioRoutes.post("/posts/:id/reel", requireRole("editor"), rateLimit({ limit: 40, windowSec: 86400, keyFn: (c) => `reel:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  // Refused before the body is read, like an import: an unbounded upload is memory taken from everyone.
+  if (Number(c.req.header("content-length") ?? 0) > MAX_VIDEO_BYTES) return c.json({ error: "the reel is over 40 MB — make it shorter" }, 413);
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (bytes.byteLength > MAX_VIDEO_BYTES) return c.json({ error: "the reel is over 40 MB — make it shorter" }, 413);
+  const type = sniffReel(bytes);
+  if (!type) return c.json({ error: "that is not an MP4 or WebM video" }, 415);
+  // The post's own name, so a remake replaces it. The old key is left alone:
+  // a duplicated post may still point at it, and the media sweep clears orphans.
+  const key = `${accountId}/${id}.${type === "video/mp4" ? "mp4" : "webm"}`;
+  await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: type } });
+  await setVideoKey(c.env.DB, accountId, id, key);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "post.reel_made",
+    entity_type: "post",
+    entity_id: id,
+    summary: "Reel made in browser",
+    meta: { bytes: bytes.byteLength, type }
+  });
+  return c.json({ ok: true, video_key: key, type });
 });
 // Dates this account's market plans around, for the calendar: a year ahead.
 studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {
