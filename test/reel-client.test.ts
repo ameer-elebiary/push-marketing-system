@@ -47,8 +47,8 @@ describe("RTL detection", () => {
 });
 
 describe("safe zones", () => {
-  it("keep text out of the top 14% and bottom 20% of a 1080x1920 frame", () => {
-    expect(R.reelSafeZone(1080, 1920)).toEqual({ x0: 76, x1: 1004, y0: 269, y1: 1536 });
+  it("keep text out of the top 14%, the bottom 20% and the right-hand button column of a 1080x1920 frame", () => {
+    expect(R.reelSafeZone(1080, 1920)).toEqual({ x0: 76, x1: 940, y0: 269, y1: 1536 });
   });
   const LONG_EN = ["Fresh beans, roasted this morning", "Small batches for people who care about the cup and everything in it", "Order today", "Free delivery in Dubai and Cairo this whole week only"];
   const LONG_AR = ["قهوة طازجة محمصة هذا الصباح", "دفعات صغيرة لمن يهتم بكل فنجان وبكل تفصيلة فيه", "اطلب اليوم", "توصيل مجاني في دبي والقاهرة طوال هذا الأسبوع فقط"];
@@ -75,10 +75,15 @@ describe("safe zones", () => {
       });
     }
   }
-  it("Arabic captions anchor right, Latin left", () => {
-    const sc = R.reelLayout({ preset: "clean", dur: 10, lines: ["Hello", "مرحبا"], brand: "" }, measure);
-    // Inset by the caption chip's padding, so the chip itself stays in the zone.
-    expect(sc.blocks.map((b: any) => b.x)).toEqual([98, 982]);
+  it("Brand: Arabic captions anchor right, Latin left; Clean and Bold centre in the zone", () => {
+    const lines = ["Hello", "مرحبا"];
+    expect(R.reelLayout({ preset: "brand", dur: 10, lines, brand: "" }, measure).blocks.map((b: any) => [b.x, b.align])).toEqual([[120, "start"], [896, "start"]]);
+    for (const preset of ["clean", "bold"]) {
+      expect(R.reelLayout({ preset, dur: 10, lines, brand: "" }, measure).blocks.map((b: any) => [b.x, b.align])).toEqual([[508, "center"], [508, "center"]]);
+    }
+  });
+  it("the script has no regex lookbehind (Safari before 16.4 cannot parse it)", () => {
+    expect(REEL_JS).not.toMatch(/\(\?<[=!]/);
   });
   it("captions all arrive by ~65% of the clip, in order", () => {
     const tl = R.reelTimeline(4, 10);

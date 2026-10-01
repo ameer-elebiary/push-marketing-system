@@ -16,14 +16,16 @@ var REEL_W=1080, REEL_H=1920, REEL_FPS=30, REEL_BITRATE=5000000, REEL_COBALT='#0
 
 // ---- pure helpers (tested) ----
 function reelIsRtl(s){ return /[֐-ࣿיִ-﷿ﹰ-﻿]/.test(String(s||'')); }
-// Reels and TikTok cover the top ~14% (tabs) and bottom ~20% (caption, buttons) with their UI.
-function reelSafeZone(W,H){ var mx=Math.round(W*0.07); return {x0:mx, x1:W-mx, y0:Math.round(H*0.14), y1:Math.round(H*0.80)}; }
+// Reels and TikTok cover the top ~14% (tabs), the bottom ~20% (caption) and a column on the
+// right (like, comment, share: ~140px at 1080 wide) with their UI, whatever the text direction.
+function reelSafeZone(W,H){ return {x0:Math.round(W*0.07), x1:W-Math.round(W*0.13), y0:Math.round(H*0.14), y1:Math.round(H*0.80)}; }
 function reelFont(size,weight,rtl){ return weight+' '+size+'px '+(rtl?'Alexandria, Onest':'Onest, Alexandria')+', system-ui, sans-serif'; }
 // The hook: the post's first short lines, no links or hashtags, long sentences cut at word breaks.
 function reelCaptionLines(body,max){
   max=max||4; var out=[];
   String(body||'').replace(/https?:\/\/\S+/g,' ').split(/\n+/).forEach(function(para){
-    para.split(/(?<=[.!?؟。…])\s+/).forEach(function(s){
+    // Sentence ends, without a regex lookbehind (Safari before 16.4 has none).
+    para.replace(/([.!?؟。…])\s+/g,'$1\n').split('\n').forEach(function(s){
       s=s.replace(/(^|\s)#\S+/g,' ').replace(/\s+/g,' ').trim();
       if(!/[\p{L}\p{N}]/u.test(s)) return;
       // Long sentences become even pieces (~32 characters, ~26 for the wider Arabic face): one line each on screen.
@@ -59,7 +61,7 @@ function reelLayout(o,measure){
       var rtl=reelIsRtl(text), size=128, wrapped;
       for(;;){ wrapped=reelWrap(text,maxW,function(t){ return measure(t,reelFont(size,800,rtl)); }); if(wrapped.length<=4||size<=56) break; size-=8; }
       var lh=Math.round(size*1.18), h=wrapped.length*lh+28, top=Math.round((z.y0+z.y1)/2-h/2);
-      blocks.push({text:text, lines:wrapped, rtl:rtl, size:size, weight:800, lh:lh, top:top, bottom:top+h, x:Math.round(W/2), align:'center', start:tl[i].start, end:i<n-1?tl[i+1].start:o.dur, solo:true});
+      blocks.push({text:text, lines:wrapped, rtl:rtl, size:size, weight:800, lh:lh, top:top, bottom:top+h, x:Math.round((z.x0+z.x1)/2), align:'center', start:tl[i].start, end:i<n-1?tl[i+1].start:o.dur, solo:true});
     });
   } else {
     // Clean puts each line on a dark chip (legible on any image); pad keeps the chip inside the zone.
@@ -74,7 +76,8 @@ function reelLayout(o,measure){
     } else y=z.y1-28-textH;
     caps.forEach(function(c,i){
       var h=c.lines.length*lh;
-      blocks.push({text:c.text, lines:c.lines, rtl:c.rtl, size:size, weight:600, lh:lh, top:y, bottom:y+h, x:c.rtl?z.x1-pad:z.x0+pad, align:'start', start:c.start+(isBrand?0.4:0), end:o.dur, slide:!isBrand});
+      // Clean: centred chips in the safe zone. Brand: from the panel's start edge (right for RTL).
+      blocks.push({text:c.text, lines:c.lines, rtl:c.rtl, size:size, weight:600, lh:lh, top:y, bottom:y+h, x:isBrand?(c.rtl?z.x1-pad:z.x0+pad):Math.round((z.x0+z.x1)/2), align:isBrand?'start':'center', start:c.start+(isBrand?0.4:0), end:o.dur, slide:!isBrand});
       y+=h+gap;
     });
   }
@@ -168,7 +171,7 @@ function reelDrawBlock(ctx,sc,b,t){
   if(b.slide){
     ctx.save(); ctx.fillStyle='rgba(10,12,18,0.62)';
     b.lines.forEach(function(l,i){
-      var w=ctx.measureText(l).width, x=b.rtl?b.x-w-22:b.x-22;
+      var w=ctx.measureText(l).width, x=b.align==='center'?b.x-w/2-22:b.rtl?b.x-w-22:b.x-22;
       reelRound(ctx,x,b.top+i*b.lh+dy-Math.round(b.size*0.16),w+44,Math.round(b.size*1.32),14); ctx.fill();
     });
     ctx.restore();
@@ -176,8 +179,9 @@ function reelDrawBlock(ctx,sc,b,t){
   if(b.solo){ var s=0.88+0.12*a; ctx.translate(b.x,cy); ctx.scale(s,s); ctx.translate(-b.x,-cy); }
   (b.caps?b.lines.map(function(l){ return l.toUpperCase(); }):b.lines).forEach(function(l,i){ ctx.fillText(l,b.x,b.top+i*b.lh+dy); });
   if(b.solo){
-    var w=0; b.lines.forEach(function(l){ w=Math.max(w,ctx.measureText(l).width); });
-    var u=w*0.5*reelEase((t-b.start-0.15)/0.5); ctx.shadowBlur=0; ctx.fillStyle=REEL_COBALT;
+    // Under the last line, sized to that line as drawn (measured in the loaded face).
+    var w=ctx.measureText(b.lines[b.lines.length-1]).width;
+    var u=w*0.6*reelEase((t-b.start-0.15)/0.5); ctx.shadowBlur=0; ctx.fillStyle=REEL_COBALT;
     ctx.fillRect(b.x-u/2,b.top+b.lines.length*b.lh+8,u,12);
   }
   ctx.restore();
@@ -294,7 +298,9 @@ async function reelOpenFor(post,brand,onSaved){
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
   try{
     st.img=await reelLoadImage('/media/'+encodeURIComponent(post.image_key));
-    await Promise.all([document.fonts.load(reelFont(64,600,false)),document.fonts.load(reelFont(64,800,false)),document.fonts.load(reelFont(64,600,true),'ع')]).catch(function(){});
+    await Promise.all([document.fonts.load(reelFont(64,600,false)),document.fonts.load(reelFont(64,800,false)),document.fonts.load(reelFont(64,600,true),'ع'),document.fonts.load(reelFont(64,800,true),'ع')]).catch(function(){});
+    // Layout measures text: measuring before the face is in gives the fallback's widths.
+    if(document.fonts.ready) await document.fonts.ready;
   }catch(e){ reelEl('reelErr').textContent='Could not load this post’s image. Make the image again, then try.'; return; }
   if(__reel!==st||!st.open) return;
   st.bg=reelBlur(st.img);
@@ -315,21 +321,26 @@ async function reelMake(){
   var prog=function(x){ bar.value=x; status.textContent='Making the reel… '+Math.round(x*100)+'%'; };
   var blob=null;
   try{
-    if(st.cfg){ try{ blob=await reelEncodeMp4(canvas,ctx,sc,st.cfg,prog,isCancelled); }catch(e){ if(e&&e.name==='AbortError') throw e; blob=null; } }
+    if(st.cfg){ try{ blob=await reelEncodeMp4(canvas,ctx,sc,st.cfg,prog,isCancelled); }catch(e){ if(e&&e.name==='AbortError') throw e; if(window.console) console.warn('reel: H.264 encoding failed, recording the canvas instead',e); blob=null; } }
     if(!blob){ status.textContent='Recording the reel as it plays…'; blob=await reelRecord(canvas,ctx,sc,prog,isCancelled); }
     bar.value=1; status.textContent='Saving to the post…';
-    var r=await fetch('/api/studio/posts/'+encodeURIComponent(st.post.id)+'/reel',{method:'POST',headers:{'content-type':blob.type},body:blob});
+    if(isCancelled()) throw reelCancelled();
+    st.abort=typeof AbortController!=='undefined'?new AbortController():null;
+    var r=await fetch('/api/studio/posts/'+encodeURIComponent(st.post.id)+'/reel',{method:'POST',headers:{'content-type':blob.type},body:blob,signal:st.abort?st.abort.signal:undefined});
     var j=await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(j.error||('Could not save the reel ('+r.status+')'));
     var mb=(blob.size/1048576).toFixed(1)+' MB';
-    pmToast(j.type==='video/webm'?'Reel saved ('+mb+', WebM). Instagram and TikTok may not take WebM: remake it in Chrome or Edge for MP4.':'Reel saved to the post ('+mb+' MP4). Add sound in the app when you post.',j.type==='video/webm'?'info':'ok');
+    pmToast(j.type==='video/webm'?'Reel saved ('+mb+', WebM). Instagram and TikTok may not take WebM: remake it in Chrome or Edge for MP4.':'Reel saved to the post ('+mb+' MP4). Add sound in the app when you post.'+(j.status==='draft'&&st.post.status!=='draft'?' The post went back to draft for review.':''),j.type==='video/webm'?'info':'ok');
     st.open=false; reelEl('reelDlg').close?reelEl('reelDlg').close():reelEl('reelDlg').removeAttribute('open');
     if(st.onSaved) await st.onSaved();
   }catch(e){
-    if(e&&e.name==='AbortError'){ status.textContent='Cancelled.'; }
+    if(e&&e.name==='AbortError'){ st.note='Cancelled. Nothing was saved.'; }
     else reelEl('reelErr').textContent=(e&&e.message)||'Could not make the reel';
   }finally{
-    if(__reel===st&&st.open){ reelBusy(st,false); reelPreview(st); }
+    if(__reel===st&&st.open){
+      reelBusy(st,false); reelPreview(st);
+      if(st.note){ reelEl('reelProg').hidden=false; bar.value=0; status.textContent=st.note; st.note=''; }
+    }
   }
 }
 (function(){
@@ -341,10 +352,10 @@ async function reelMake(){
   reelEl('reelGo').addEventListener('click',reelMake);
   reelEl('reelCancel').addEventListener('click',function(){
     var st=__reel;
-    if(st&&st.busy){ st.cancel=true; reelEl('reelStatus').textContent='Cancelling…'; return; }
+    if(st&&st.busy){ st.cancel=true; if(st.abort) st.abort.abort(); reelEl('reelStatus').textContent='Cancelling…'; return; }
     dlg.close?dlg.close():dlg.removeAttribute('open');
   });
   // Esc or Close: stop the preview, and stop a render that is under way.
-  dlg.addEventListener('close',function(){ var st=__reel; if(st){ st.open=false; st.cancel=true; cancelAnimationFrame(st.raf); } });
+  dlg.addEventListener('close',function(){ var st=__reel; if(st){ var saving=st.busy; st.open=false; st.cancel=true; if(saving&&st.abort) st.abort.abort(); cancelAnimationFrame(st.raf); } });
 })();
 `;
