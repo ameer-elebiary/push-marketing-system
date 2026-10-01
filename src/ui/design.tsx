@@ -152,10 +152,14 @@ transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ea
 .pm-tab>svg:not(.pm-sh){width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;
 stroke-linecap:round;stroke-linejoin:round;color:var(--ink-3);flex:none}
 .pm-tab:hover{background:var(--glass-2);color:var(--ink)}
-.pm-tab[aria-current="page"]{background:var(--glass-2);color:var(--ink);font-weight:650}
 .pm-tab[aria-current="page"]>svg:not(.pm-sh){color:var(--ink)}
-.pm-tab>.pm-sh{display:none}
-.pm-tab[aria-current="page"]>.pm-sh{display:block;position:absolute;left:-10px;color:var(--accent)}
+/* Current place. One treatment for the rail, the help sidebar and the Settings contents:
+   ink label at 650, a quiet fill, and the cobalt shard at inline-start. In a sideways
+   strip (phone tab bar, narrow Settings) the shard becomes a 2px cobalt underline. */
+.pm-place{position:relative}
+.pm-place>.pm-sh{display:none}
+.pm-place[aria-current]{background:var(--glass-2);color:var(--ink);font-weight:650;box-shadow:none}
+.pm-place[aria-current]>.pm-sh{display:block;position:absolute;inset-inline-start:-10px;top:50%;translate:0 -50%;color:var(--accent)}
 .pm-tab .count{margin-left:auto;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;
 color:#fff;background:var(--accent);border-radius:5px;padding:1px 6px;min-width:20px;text-align:center}
 .pm-tab .count:empty{display:none}
@@ -188,7 +192,8 @@ flex:1 1 auto;min-width:0;max-width:100%}
 -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
 .pm-tabs::-webkit-scrollbar{display:none}
 .pm-grp{display:none}
-.pm-tab[aria-current="page"]>.pm-sh{display:none}
+.pm-tabs .pm-place[aria-current]{background:none;border-radius:0;box-shadow:inset 0 -2px 0 var(--accent)}
+.pm-tabs .pm-place[aria-current]>.pm-sh{display:none}
 .pm-nav-end{flex-direction:row;margin:0 0 0 auto;padding:0;border:0}
 .pm-nav-end .lbl{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pm-nav-end select{max-width:128px}
@@ -638,8 +643,6 @@ box-shadow:var(--spec),inset 0 0 0 1px var(--hairline),var(--shadow-1);transitio
 .hp-side ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .hp-side li a{display:block;padding:6px 10px;border-radius:var(--r-inner);color:var(--ink-2);text-decoration:none;line-height:1.35}
 .hp-side li a:hover{background:var(--hover-bg);color:var(--ink)}
-/* The current article reads like the current page in the rail: ink, weight, a quiet fill. */
-.hp-side li a[aria-current=page]{background:var(--glass-2);color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 1px var(--hairline-2)}
 .hp-doc{margin-top:0;min-width:0}
 .hp-doc .pm-title{margin:0 0 18px}
 .hp-doc p,.hp-doc li{max-width:68ch}
@@ -800,6 +803,10 @@ async function logout(){ await fetch('/auth/logout',{method:'POST'}); location.h
 function pmToast(msg,kind){
   var text=String(msg==null?'':msg); if(!text||!document.body) return;
   var bad=kind!=='ok'&&kind!=='info';
+  // A failure always says what to do next. Bare fallbacks ('error', 'Could not save')
+  // get a plain next step; a server reason (a full sentence) is shown as it is.
+  if(bad&&/^error$/i.test(text)) text='Something went wrong. Try again in a moment.';
+  else if(bad&&/^could not [^.!?]*$/i.test(text)) text=text.charAt(0).toUpperCase()+text.slice(1)+'. Try again in a moment.';
   var box=document.getElementById('pmToasts');
   if(!box){ box=document.createElement('div'); box.id='pmToasts'; box.className='pm-toasts'; box.setAttribute('aria-live','polite'); document.body.appendChild(box); }
   while(box.children.length>=3) box.removeChild(box.firstChild);
@@ -1233,7 +1240,7 @@ var NAV_ICON: Record<string, string> = {
 var navIcon = (href: string) => <svg viewBox="0 0 24 24" aria-hidden="true">{raw(NAV_ICON[href] || "")}</svg>;
 
 export var TopNav = ({ current }: TopNavProps) => {
-  const tab = (href, label, id?) => <a class="pm-tab" href={href} aria-current={current === href ? "page" : void 0}>
+  const tab = (href, label, id?) => <a class="pm-tab pm-place" href={href} aria-current={current === href ? "page" : void 0}>
     <Shard />
     {navIcon(href)}
     {label}
@@ -1256,7 +1263,7 @@ export var TopNav = ({ current }: TopNavProps) => {
         {tab("/campaigns", "Campaigns")}
         <p class="pm-grp">Account</p>
         {tab("/team", "Team")}
-        <a class="pm-tab" id="navAudit" href="/audit" style="display:none" aria-current={current === "/audit" ? "page" : void 0}><Shard />{navIcon("/audit")}Audit trail</a>
+        <a class="pm-tab pm-place" id="navAudit" href="/audit" style="display:none" aria-current={current === "/audit" ? "page" : void 0}><Shard />{navIcon("/audit")}Audit trail</a>
         {tab("/settings", "Settings")}
       </div>
       <div class="pm-nav-end">
@@ -1325,7 +1332,7 @@ export var Section = ({ id, title, sub, danger, children }: SectionProps) => <se
   </div>
   {children}
 </section>;
-export var SecNav = ({ items }: SecNavProps) => <nav class="pm-secnav" aria-label="Sections">{items.map((i) => <a href={i.href} class={i.danger ? "danger" : void 0}>{i.label}</a>)}</nav>;
+export var SecNav = ({ items }: SecNavProps) => <nav class="pm-secnav" aria-label="Sections">{items.map((i) => <a href={i.href} class={"pm-place" + (i.danger ? " danger" : "")}><Shard />{i.label}</a>)}</nav>;
 export var Skeleton = ({ rows = 3 }) => <>
   <div class="pm-skel" aria-hidden="true">
     {Array.from({ length: rows }, () => <div class="pm-skel-row">

@@ -2914,7 +2914,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         .cal-more{display:none}
       }
     ` }} />
-  <PageHead title={<><span id="calLine">What goes out, and when</span><span class="quiet" id="calQuiet" hidden /></>} lede="Every scheduled and published post on one month grid. A post the publisher gave up on is marked in red and opens its fix in Studio." />
+  <PageHead title={<><span id="calLine">What goes out, and when</span><span class="quiet" id="calQuiet" hidden /></>} lede="Every scheduled and published post for the month. Failed posts show in red. Click one to fix it in Studio." />
   <section class="pm-panel">
     <div class="pm-hd cal-hd" style="align-items:center">
       <div class="cal-nav">
@@ -3101,7 +3101,7 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
         if(next.toDateString()===old.toDateString()) return false;
         if(when<Date.now()){ pmToast('That day has passed. Pick today or later.'); return false; }
         var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({when:when})});
-        if(!r.ok){ var j=await r.json().catch(function(){return {};}); pmToast(r.status===403?'Only approvers can reschedule posts.':(j.error||'Could not reschedule.')); return false; }
+        if(!r.ok){ var j=await r.json().catch(function(){return {};}); pmToast(r.status===403?'Only approvers can reschedule posts.':(j.error||'Could not move this post. Try again in a moment.')); return false; }
         if(next.getMonth()!==view.getMonth()){ view=new Date(next.getFullYear(),next.getMonth(),1); }
         await loadItems();
         return true;
@@ -3118,10 +3118,10 @@ export var Calendar = () => <Layout title={`Content Calendar \u2014 ${PRODUCT_NA
     ` }} />
 </Layout>;
 export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/team" />}>
-  <PageHead eyebrow="Team" title="Who can do what" lede="Everyone with access to this account, and the role that decides what the API will let them do." />
+  <PageHead eyebrow="Team" title="Who can do what" lede="Everyone with access to this account, and what each person can do." />
   <div class="pm-stack">
-    <Panel title="Members" sub={"viewer = read only \xB7 editor = create & edit \xB7 approver = approve & publish \xB7 admin = manage team"}><div id="members"><Skeleton rows={3} /></div></Panel>
-    <Panel title="Invite a teammate" sub="Create an invite link and send it to your teammate.">
+    <Panel title="Members" sub="Viewers can look. Editors write and edit posts. Approvers also approve and publish. Admins also manage the team."><div id="members"><Skeleton rows={3} /></div></Panel>
+    <Panel title="Invite a teammate" sub="We make a link for them. It works once.">
       <form onsubmit="return invite(this)">
         <div class="pm-row" style="align-items:flex-end;gap:10px">
           <div style="flex:2;min-width:200px">
@@ -3131,10 +3131,10 @@ export var Team = () => <Layout title={`Team \u2014 ${PRODUCT_NAME}`} chrome={<T
           <div style="min-width:140px">
             <label>Role</label>
             <select name="role" style="margin:2px 0">
-              <option value="viewer">viewer</option>
-              <option value="editor">editor</option>
-              <option value="approver">approver</option>
-              <option value="admin">admin</option>
+              <option value="viewer">Viewer: can look</option>
+              <option value="editor">Editor: writes posts</option>
+              <option value="approver">Approver: approves posts</option>
+              <option value="admin">Admin: manages the team</option>
             </select>
           </div>
           <button type="submit" class="btn btn-accent" id="inviteBtn">Create invite</button>
@@ -3230,8 +3230,13 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       /* A long page gets a table of contents that stays put, in page order. */
       .set-wrap{display:grid;grid-template-columns:176px minmax(0,1fr);gap:clamp(24px,3vw,40px);align-items:start}
       .set-wrap>.pm-secnav{position:sticky;top:24px;flex-direction:column;gap:2px;margin:4px 0 0}
-      .set-wrap>.pm-secnav a{background:none;box-shadow:none;border-radius:8px;padding:7px 10px;font-size:13.5px}
-      .set-wrap>.pm-secnav a[aria-current="true"]{background:var(--glass-1);color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 1px var(--hairline)}
+      .set-wrap>.pm-secnav a{border-radius:8px;padding:7px 10px;font-size:13.5px}
+      .set-wrap>.pm-secnav a:not([aria-current]){background:none;box-shadow:none}
+      /* Account facts as a plain list: label left, value right; a long email ends in an ellipsis. */
+      .pm-kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px 16px;margin:0;font-size:15px;line-height:1.4}
+      .pm-kv dt{color:var(--ink-3);font-size:13.5px;font-weight:500}
+      .pm-kv dd{margin:0;color:var(--ink);font-weight:600;min-width:0}
+      .pm-kv dd.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .set-body .pm-sec-hd h2{font-size:clamp(18px,1.8vw,20px);letter-spacing:-.02em}
       .set-body .card>h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em}
       /* Admin-only controls stay hidden until the role is known to be admin or owner. */
@@ -3242,9 +3247,11 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         .set-wrap{grid-template-columns:minmax(0,1fr)}
         .set-wrap>.pm-secnav{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 4px}
         .set-wrap>.pm-secnav a{white-space:nowrap}
+        .set-wrap>.pm-secnav .pm-place[aria-current]{background:none;border-radius:0;box-shadow:inset 0 -2px 0 var(--accent)}
+        .set-wrap>.pm-secnav .pm-place[aria-current]>.pm-sh{display:none}
       }
     ` }} />
-  <PageHead title={<><span id="setLine">Settings</span><span class="quiet" id="setQuiet" hidden /></>} lede="Sign-in, approvals, channels, brands and billing. Controls your role cannot use stay hidden." />
+  <PageHead title={<><span id="setLine">Settings</span><span class="quiet" id="setQuiet" hidden /></>} lede="Your account, approvals, channels, brands and billing. You only see what your role can change." />
   <div class="set-wrap">
     <SecNav items={[
         { href: "#s-account", label: "Account" },
@@ -3260,20 +3267,11 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
     <div class="set-body">
   <Section id="s-account" title="Account" sub="Who you are on this account, and the password you get in with.">
     <div class="card">
-      <div id="acctInfo" class="pm-stats" style="margin-top:14px">
-        <div class="pm-stat">
-          <span class="k">Account</span>
-          <strong class="v" id="a_name" style="font-size:17px">{"\u2014"}</strong>
-        </div>
-        <div class="pm-stat">
-          <span class="k">Email</span>
-          <strong class="v" id="a_email" style="font-size:17px;overflow-wrap:anywhere">{"\u2014"}</strong>
-        </div>
-        <div class="pm-stat">
-          <span class="k">Your role</span>
-          <strong class="v" id="a_role" style="font-size:17px">{"\u2014"}</strong>
-        </div>
-      </div>
+      <dl id="acctInfo" class="pm-kv">
+        <dt>Account</dt><dd id="a_name">{"\u2014"}</dd>
+        <dt>Email</dt><dd id="a_email" class="trunc">{"\u2014"}</dd>
+        <dt>Your role</dt><dd id="a_role">{"\u2014"}</dd>
+      </dl>
     </div>
     <div id="curCard" class="card" style="display:none">
       <h3>Reporting currency</h3>
@@ -3350,14 +3348,13 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
       <p style="font-size:12px;color:var(--ink-3);margin:6px 0 0">
         {"Leave at "}
         <strong>0</strong>
-        {" to let anyone with edit access set any budget \u2014 this is the default and matches how the product has always behaved. Decreases never need approval."}
+        {" to let anyone who can edit set any budget. Lowering a budget never needs approval."}
       </p>
       <p id="s_budgetMsg" style="font-size:12px;color:var(--accent-ink);margin:8px 0 0" />
     </div>
   </Section>
   <Section id="s-notifications" title="Notifications" sub="Yours alone. Nobody else on the account can change these for you.">
     <div class="card">
-      <p style="margin-top:0;color:var(--ink-3)">{"These settings are yours alone \u2014 nobody else can change them for you."}</p>
       {/* Each email goes to certain roles only; loadAccount shows the ones this person gets. */}
       <label id="n_approvalRow" style="display:none;align-items:center;gap:10px;font-weight:600;margin:0 0 10px">
         <input type="checkbox" id="n_approvalDigest" onchange="saveNotifyPrefs()" style="width:auto;margin:0" />
@@ -3476,7 +3473,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
     <div id="utmCard" class="card adm">
       <h3>Campaign tags (UTM)</h3>
       <p style="margin-top:0;color:var(--ink-3)">
-        {"When this is on, links in a published post are tagged with the channel they went out on and the campaign they belong to. Your own links are never overwritten \u2014 if you already wrote a utm_source, it stays. Tagging happens at publish; the draft you write is left exactly as typed."}
+        {"When this is on, each link in a post is tagged with its channel and campaign when the post goes out, so you can see where sales came from. Tags you wrote yourself are kept. Your draft is not changed."}
       </p>
       <label class="pm-row" style="gap:8px;margin-top:12px">
         <input type="checkbox" id="utmEnabled" onchange="saveUtm()" />
@@ -3564,7 +3561,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   <Section id="s-channels" title="Channels" sub="Where mrkd can publish for you. Channels it cannot post to yet, you post by hand, with mrkd reminding you and handing over the words.">
     <div class="card">
       <p style="margin-top:0;color:var(--ink-3)">
-        {"Telegram, Discord, Slack, Bluesky, Mastodon and your LinkedIn profile publish straight from mrkd. Instagram, TikTok, Facebook, X, Threads, WhatsApp and LinkedIn company pages need each platform's approval (or a paid API) first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
+        {"Telegram, Discord, Slack, Bluesky, Mastodon and your LinkedIn profile publish straight from mrkd. Instagram, TikTok, Facebook, X, Threads, WhatsApp and LinkedIn company pages need each platform's approval first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
       </p>
       <p id="liMsg" class="pm-note" role="status" hidden />
       <div id="connList"><Skeleton rows={2} /></div>
@@ -3577,7 +3574,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
           {" "}<a href="/help/connect-linkedin" target="_blank" rel="noopener">How this works</a>
         </p>
         <a class="btn" id="liConnect" href="/api/connections/linkedin/start">Connect LinkedIn</a>
-        <p id="liOff" class="pm-note" hidden>{"LinkedIn sign-in is not set up on this server yet. LinkedIn posts can still be posted by hand."}</p>
+        <p id="liOff" class="pm-note" hidden>{"LinkedIn sign-in is not set up yet. You can still post to LinkedIn by hand."}</p>
       </div>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
         <h3 style="margin:0 0 4px">Connect Telegram</h3>
@@ -3725,7 +3722,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         if(!('IntersectionObserver' in window)||!links.length) return;
         var io=new IntersectionObserver(function(es){
           es.forEach(function(en){ if(!en.isIntersecting) return;
-            links.forEach(function(a){ a.setAttribute('aria-current', String(a.getAttribute('href')==='#'+en.target.id)); }); });
+            links.forEach(function(a){ if(a.getAttribute('href')==='#'+en.target.id) a.setAttribute('aria-current','location'); else a.removeAttribute('aria-current'); }); });
         },{rootMargin:'-20% 0px -70% 0px'});
         links.forEach(function(a){ var t=document.querySelector(a.getAttribute('href')); if(t) io.observe(t); });
       })();
@@ -3748,7 +3745,7 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         accountName=(a.account&&a.account.name)||'';
         accountId=a.accountId||'';
         document.getElementById('a_name').textContent=accountName||'\u2014';
-        document.getElementById('a_email').textContent=a.email||'\u2014';
+        var __em=document.getElementById('a_email'); __em.textContent=a.email||'\u2014'; __em.title=a.email||'';
         document.getElementById('a_role').textContent=a.role||'\u2014';
         __head.name=accountName; __head.role=a.role; setHead();
         document.body.classList.add('pm-role');

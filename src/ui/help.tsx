@@ -2,6 +2,7 @@ import { raw } from "hono/html";
 import { PRODUCT_NAME } from "../brand/identity";
 import { HELP_DOCS } from "../help/content";
 import { firstParagraph, renderMarkdown } from "../help/markdown";
+import { Shard } from "./design";
 import { Layout } from "./layout";
 import { Footer } from "./legal";
 import { MarketingNav } from "./pages";
@@ -77,7 +78,7 @@ export const HelpArticle = ({ slug }: { slug: string }) => {
         <nav class="hp-side" aria-label="Help articles">
           <a class="hp-side-h" href="/help">All help</a>
           <ol>
-            {ARTICLES.map((d) => <li><a href={`/help/${d.slug}`} aria-current={d.slug === slug ? "page" : void 0}>{d.title}</a></li>)}
+            {ARTICLES.map((d) => <li><a class="pm-place" href={`/help/${d.slug}`} aria-current={d.slug === slug ? "page" : void 0}><Shard />{d.title}</a></li>)}
           </ol>
         </nav>
         <article class="hp-doc lg-doc">

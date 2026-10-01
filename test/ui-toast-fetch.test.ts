@@ -67,6 +67,8 @@ describe("pmToast", () => {
     expect(t.children[0].textContent).toBe('<img src=x onerror="boom()">');
     pmToast("Saved", "ok");
     expect(box.children[1].attrs.role).toBe("status");
+    pmToast("error");
+    expect(box.children[2].children[0].textContent).toBe("Something went wrong. Try again in a moment.");
   });
 
   it("hides itself after about 5 seconds, and the x closes it", () => {
@@ -74,9 +76,10 @@ describe("pmToast", () => {
     const { pmToast, document } = boot();
     pmToast("Could not save");
     const box = document.getElementById("pmToasts");
+    expect(box.children[0].children[0].textContent).toBe("Could not save. Try again in a moment.");
     vi.advanceTimersByTime(4000);
     expect(box.children.length).toBe(1);
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(2500);
     expect(box.children.length).toBe(0);
     pmToast("Again");
     const x = box.children[0].children[1];
