@@ -83,6 +83,7 @@ mrkd asks for these and nothing more:
 | `business_management` | Finds Pages that sit in a business portfolio | Signing in as someone whose Page is in a business portfolio, and that Page in the list |
 | `pages_manage_posts` | Posts the approved post to the Page, text or photo | Schedule a post for Facebook, then the post on the Page (open the Page and show it) |
 | `pages_read_engagement` | Reads the post's reactions, comments and shares; needed for the Page token | The post's numbers appearing on mrkd's ROI page |
+| `pages_read_user_content` | Counts the comments people leave on the post (also required by `instagram_basic`) | The comment count for the Facebook post on the ROI page |
 | `read_insights` | Reads the post's views (`post_media_view`) | The views number for that post on the ROI page |
 | `instagram_basic` | Reads the linked Instagram account's id and @handle | The handle shown next to Instagram in Settings > Channels |
 | `instagram_content_publish` | Publishes one image + caption to Instagram | Schedule an Instagram post with a JPEG, then the post on the Instagram profile |

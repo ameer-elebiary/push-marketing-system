@@ -32,11 +32,13 @@ export const META_PLATFORMS = ["facebook", "instagram"];
 /**
  * pages_show_list + business_management to find the Page (business_management
  * is needed when the Page sits in a business portfolio); pages_manage_posts +
- * pages_read_engagement to post and read counts; read_insights for views;
+ * pages_read_engagement to post and read counts; pages_read_user_content to
+ * count comments (people's comments are user content, and instagram_basic
+ * depends on it too); read_insights for views;
  * instagram_basic + instagram_content_publish + instagram_manage_insights for IG.
  */
 export const META_SCOPES = [
-  "pages_show_list", "pages_manage_posts", "pages_read_engagement", "read_insights",
+  "pages_show_list", "pages_manage_posts", "pages_read_engagement", "pages_read_user_content", "read_insights",
   "instagram_basic", "instagram_content_publish", "instagram_manage_insights", "business_management",
 ];
 
@@ -299,6 +301,16 @@ export async function verifyMeta(platform: string, creds, fetchImpl: typeof fetc
   return { ok: true, detail: `posting to the Page "${j?.name ?? creds.pageName}"` };
 }
 
+/**
+ * Only a dead token lapses the connection from the stats path. A permission
+ * error on one post (an old post, a missing read permission) just means no
+ * numbers for that post; the connection still posts fine.
+ */
+const tokenDead = (status: number, body: any) => {
+  const code = Number(body?.error?.code);
+  return code === 190 || code === 102 || (!body?.error?.code && status === 401);
+};
+
 export interface MetaStats { impressions: number; likes: number; comments: number; shares: number }
 const n = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.trunc(Number(v)) : 0);
 
@@ -312,7 +324,7 @@ export async function fetchFacebookStats(token: string, postId: string, fetchImp
   const id = encodeURIComponent(postId);
   const res = await fetchImpl(`${GRAPH}/${id}?fields=shares,comments.limit(0).summary(true),reactions.limit(0).summary(true)`, { headers: auth(token) });
   const j = (await res.json().catch(() => null)) as any;
-  if (!res.ok || j?.error) return metaFailure(res.status, j, "Facebook").reconnect ? { reconnect: true } : null;
+  if (!res.ok || j?.error) return tokenDead(res.status, j) ? { reconnect: true } : null;
   let impressions = 0;
   const ins = await fetchImpl(`${GRAPH}/${id}/insights?metric=post_media_view`, { headers: auth(token) }).catch(() => null);
   if (ins?.ok) {
@@ -326,7 +338,7 @@ export async function fetchFacebookStats(token: string, postId: string, fetchImp
 export async function fetchInstagramStats(token: string, mediaId: string, fetchImpl: typeof fetch = fetch): Promise<MetaStats | { reconnect: true } | null> {
   const res = await fetchImpl(`${GRAPH}/${encodeURIComponent(mediaId)}/insights?metric=views,likes,comments,shares`, { headers: auth(token) });
   const j = (await res.json().catch(() => null)) as any;
-  if (!res.ok || j?.error) return metaFailure(res.status, j, "Instagram").reconnect ? { reconnect: true } : null;
+  if (!res.ok || j?.error) return tokenDead(res.status, j) ? { reconnect: true } : null;
   const v = (name: string) => {
     const m = (j?.data ?? []).find((x) => x?.name === name);
     return n(m?.total_value?.value ?? m?.values?.[0]?.value);

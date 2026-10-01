@@ -507,3 +507,23 @@ describe("posts mrkd cannot carry, on a connected channel", () => {
     }
   });
 });
+
+describe("stats errors", () => {
+  it("only a dead token lapses; a permission error on one post just means no numbers", async () => {
+    expect(await fetchFacebookStats("PT", "111_5", fake([err(400, 10)]).f)).toBeNull();
+    expect(await fetchFacebookStats("PT", "111_5", fake([err(403, 200)]).f)).toBeNull();
+    expect(await fetchInstagramStats("PT", "M1", fake([err(400, 100)]).f)).toBeNull();
+    expect(await fetchFacebookStats("PT", "111_5", fake([err(400, 102)]).f)).toEqual({ reconnect: true });
+    const w = testWorld(); metaEnv(w);
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "facebook", "g", ["old post"]);
+    w.db.sqlite.prepare("UPDATE posts SET status='published', published_at=?, external_id='111_1'").run(Date.now() - 3_600_000);
+    await upsertConnection(w.db, a.accountId, "facebook", await encryptSecret(JSON.stringify(creds), w.env.CREDENTIALS_KEY));
+    await runMetricsSync(w.env, Date.now(), fake([err(400, 10)]).f);
+    expect(needsHand("facebook", await resolveConnection(w.env, a.accountId, "facebook"))).toBe(false);
+  });
+  it("asks for pages_read_user_content, which comment counts need", () => {
+    expect(new URL(metaAuthUrl("app", "https://app.test/cb", "st")).searchParams.get("scope")).toContain("pages_read_user_content");
+  });
+});
