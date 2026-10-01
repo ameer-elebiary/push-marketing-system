@@ -55,7 +55,12 @@
     "APP_ORIGIN": "https://mrkd.pushholding.com",
     "ANTHROPIC_MODEL": "claude-sonnet-4-5",
     "WORKERS_AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-1-schnell",
+    // FLUX.2 klein 9B: tested 2026-10-01 against schnell, klein-4b, flux-2-dev,
+    // Phoenix, Lucid Origin and SDXL Lightning -- most realistic, no stray
+    // lettering, ~2.5 s. About 1,360 neurons an image (~7 a day on the free
+    // allocation, then ~$0.015). Cheaper: flux-2-klein-4b, ~13x less, nearly as
+    // good, but 25-45 s an image. Notes: docs/investor-video/progress-images.md.
+    "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-2-klein-9b",
 
     // Image generation uses Workers AI unless GEMINI_API_KEY is set, in which
     // case it goes to Gemini ("nano banana"). Keep this on a Flash model --

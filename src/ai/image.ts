@@ -4,14 +4,33 @@ import { generateImageSelfHosted } from "./selfhosted";
 
 // src/ai/image.ts
 
-/** Workers AI. On Cloudflare's free daily allocation, so this is the default. */
+/**
+ * Workers AI. On Cloudflare's free daily allocation, so this is the default.
+ *
+ * Models differ in both directions. FLUX.2 takes multipart form data, the rest
+ * take JSON. Some answer `{ image: base64 }`, others (Phoenix, SDXL) the bytes
+ * as a stream -- reading only `image` made those look like failures.
+ */
 export async function generateImage(ai, model, prompt) {
-  const res = await ai.run(model, { prompt });
-  const b64 = res?.image;
-  if (!b64) throw new Error("no image returned");
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  let input: any = { prompt };
+  if (/flux-2/.test(model)) {
+    const form = new FormData();
+    form.set("prompt", prompt);
+    form.set("width", "1024");
+    form.set("height", "1024");
+    const r = new Response(form);
+    input = { multipart: { body: r.body, contentType: r.headers.get("content-type") } };
+  }
+  const res = await ai.run(model, input);
+  let bytes: Uint8Array | null = null;
+  if (typeof res?.image === "string") {
+    const binary = atob(res.image);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  } else if (res instanceof ReadableStream || res instanceof ArrayBuffer || ArrayBuffer.isView(res)) {
+    bytes = new Uint8Array(await new Response(res as BodyInit).arrayBuffer());
+  }
+  if (!bytes?.length) throw new Error("no image returned");
   return bytes;
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { makeImageFn } from "../src/ai/image";
+import { generateImage, makeImageFn } from "../src/ai/image";
 import { extractImageBase64, generateImageGemini } from "../src/ai/image-gemini";
 
 const PNG_B64 = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
@@ -142,5 +142,36 @@ describe("makeImageFn", () => {
     };
     await makeImageFn(env)("a cat");
     expect(ran).toBe(true);
+  });
+});
+
+describe("generateImage response shapes", () => {
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
+  it("sends FLUX.2 a multipart form and reads its base64 image", async () => {
+    let args: any;
+    const ai = { async run(_m: string, a: any) { args = a; return { image: PNG_B64 }; } };
+    const bytes = await generateImage(ai, "@cf/black-forest-labs/flux-2-klein-4b", "a cat");
+    expect(args.multipart.contentType).toMatch(/^multipart\/form-data; boundary=/);
+    const form = await new Response(args.multipart.body, { headers: { "content-type": args.multipart.contentType } }).formData();
+    expect(form.get("prompt")).toBe("a cat");
+    expect(form.get("width")).toBe("1024");
+    expect(Array.from(bytes)).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  });
+
+  it("reads models that answer with the image as a stream", async () => {
+    // Phoenix and SDXL Lightning. Reading only `image` called these failures.
+    const ai = { async run() { return new Response(JPEG).body; } };
+    expect(Array.from(await generateImage(ai, "@cf/leonardo/phoenix-1.0", "a cat"))).toEqual(Array.from(JPEG));
+  });
+
+  it("reads raw bytes too", async () => {
+    const ai = { async run() { return JPEG; } };
+    expect(Array.from(await generateImage(ai, "@cf/x/y", "a cat"))).toEqual(Array.from(JPEG));
+  });
+
+  it("raises on an empty answer rather than storing nothing", async () => {
+    await expect(generateImage({ async run() { return {}; } }, "m", "p")).rejects.toThrow(/no image/);
+    await expect(generateImage({ async run() { return new Uint8Array(0); } }, "m", "p")).rejects.toThrow(/no image/);
   });
 });

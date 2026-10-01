@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { generatePosts, generateVariations } from "../ai/generate";
 import { altTextFromPrompt } from "../ai/alt-text";
 import { makeImageFn } from "../ai/image";
+import { imagePrompt } from "../ai/image-prompt";
 import { makeModelFn } from "../ai/model";
 import { repurpose } from "../ai/repurpose";
 import { approvalProgress, evaluateCast } from "../approval/policy";
@@ -1139,7 +1140,8 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   const id = c.req.param("id");
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
-  const prompt = `Social media photo for an ${post.platform} post. On-brand, vibrant, no text overlay. Post copy: ${post.body}`.slice(0, 900);
+  const facts = await listFacts(c.env.DB, accountId, post.brand_id);
+  const { prompt, scene } = await imagePrompt(post, facts, makeModelFn(c.env));
   let bytes;
   try {
     bytes = await makeImageFn(c.env)(prompt);
@@ -1153,9 +1155,9 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
   const key = `${accountId}/${id}.${ext}`;
   await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
-  // The prompt is the only description of this image the system has, and it is
+  // The scene is the one description of this image the system has, and it is
   // already in hand -- no extra model call to make the image accessible.
-  const alt = altTextFromPrompt(prompt, post.body);
+  const alt = altTextFromPrompt(scene, post.body);
   await setImageKey(c.env.DB, accountId, id, key, alt);
   return c.json({ ok: true, image_key: key, image_alt: alt });
 });
