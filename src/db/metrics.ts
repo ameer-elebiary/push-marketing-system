@@ -1,5 +1,5 @@
 // src/db/metrics.ts
-export async function recordMetric(db, accountId, postId, m) {
+export async function recordMetric(db, accountId, postId, m, at = Date.now()) {
   await db.prepare(
     "INSERT INTO metrics (id,account_id,post_id,impressions,clicks,spend_cents,revenue_cents,likes,comments,shares,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
   ).bind(
@@ -13,7 +13,7 @@ export async function recordMetric(db, accountId, postId, m) {
     Math.max(0, Math.trunc(m.likes ?? 0)),
     Math.max(0, Math.trunc(m.comments ?? 0)),
     Math.max(0, Math.trunc(m.shares ?? 0)),
-    Date.now()
+    at
   ).run();
 }
 /**

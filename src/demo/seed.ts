@@ -45,16 +45,26 @@ export async function seedDemo(env: Env, accountId, userId) {
     if (p) { await setStatus(env.DB, accountId, p.id, "approved"); approvedCount++; }
     return p;
   };
-  const publishWith = async (body, impressions, clicks, spendC, revC, likes, comments, shares) => {
+  // Out on different days, results arriving over the days after (most on the
+  // first), so the ROI chart shows a month, not one spike on seeding day.
+  const SHARE = [0.55, 0.3, 0.15];
+  const publishWith = async (body, daysAgo, impressions, clicks, spendC, revC, likes, comments, shares) => {
     const p = await approve(body);
     if (!p) return;
-    await markPublished(env.DB, accountId, p.id, now);
+    const out = now - daysAgo * 86400000;
+    await markPublished(env.DB, accountId, p.id, out);
     publishedCount++;
-    await recordMetric(env.DB, accountId, p.id, { impressions, clicks, spend_cents: spendC, revenue_cents: revC, likes, comments, shares });
+    const part = (v, i) => i < SHARE.length - 1 ? Math.round(v * SHARE[i]) : v - SHARE.slice(0, -1).reduce((a, f) => a + Math.round(v * f), 0);
+    for (let i = 0; i < SHARE.length; i++) {
+      await recordMetric(env.DB, accountId, p.id, {
+        impressions: part(impressions, i), clicks: part(clicks, i), spend_cents: i === 0 ? spendC : 0, revenue_cents: part(revC, i),
+        likes: part(likes, i), comments: part(comments, i), shares: part(shares, i),
+      }, Math.min(now, out + (i * 2 + 1) * 3600000 * 12));
+    }
   };
-  await publishWith(tgBodies[0], 8200, 410, 4e3, 26e3, 540, 96, 120);
-  await publishWith(tgBodies[1], 5400, 190, 3e3, 9e3, 210, 34, 41);
-  await publishWith(bsBodies[0], 12e3, 250, 8e3, 6e3, 180, 22, 15);
+  await publishWith(tgBodies[0], 21, 8200, 410, 4e3, 26e3, 540, 96, 120);
+  await publishWith(tgBodies[1], 12, 5400, 190, 3e3, 9e3, 210, 34, 41);
+  await publishWith(bsBodies[0], 5, 12e3, 250, 8e3, 6e3, 180, 22, 15);
   // Approved, not yet out: no numbers until it runs.
   await approve(mdBodies[0]);
   const igDone = await approve(igBodies[0]);

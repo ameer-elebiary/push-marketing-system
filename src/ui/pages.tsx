@@ -2587,8 +2587,8 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
         if(rev>0){
           document.getElementById('dbLine').textContent='Your posts made '+money(rev)+'.';
           var q=document.getElementById('dbQuiet');
-          // A ratio, so it holds in any currency: "3.27 came back for every 1 spent".
-          q.textContent=spd>0?('On '+money(spd)+' of spend, '+(rev/spd).toFixed(2)+' came back for every 1 spent.'):'With no spend recorded.';
+          // Said in the account's currency: "every $1 brought back $3.27".
+          q.textContent=spd>0?('On '+money(spd)+' of spend, every '+money(100)+' brought back '+money(Math.round(rev/spd*100))+'.'):'With no spend recorded.';
           q.hidden=false;
         } else {
           document.getElementById('dbLine').textContent='What the marketing made';
@@ -2798,9 +2798,11 @@ export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome
           +'<text class="tick" x="0" y="'+(H-8)+'">'+esc(dayShort(series[0].day))+'</text>'
           +'<text class="tick" x="'+W+'" y="'+(H-8)+'" text-anchor="end">'+esc(dayShort(last.day))+'</text>'
           +'</svg>';
+        // Totals for the window drawn, not the last day's (usually zero) values.
+        var sum=function(k){ return series.reduce(function(a,d){ return a+numOr0(d[k]); },0); };
         var key='<div class="pm-spark-key">'
-          +'<span class="k-rev"><span class="dot rev"></span>Revenue <b>'+money(numOr0(last.revenue_cents))+'</b></span>'
-          +'<span class="k-spend"><span class="dot spend"></span>Spend <b>'+money(numOr0(last.spend_cents))+'</b></span>'
+          +'<span class="k-rev"><span class="dot rev"></span>Revenue <b>'+money(sum('revenue_cents'))+'</b></span>'
+          +'<span class="k-spend"><span class="dot spend"></span>Spend <b>'+money(sum('spend_cents'))+'</b></span>'
           +'<span class="pm-spacer"></span>'
           +'<span>'+esc(series[0].day)+' \u2192 '+esc(last.day)+'</span></div>';
         box.innerHTML=svg+key;
