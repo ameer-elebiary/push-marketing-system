@@ -472,3 +472,38 @@ describe("never posting twice", () => {
     expect(t.permanent).toBeUndefined();
   });
 });
+
+describe("posts mrkd cannot carry, on a connected channel", () => {
+  it("go to a person (reminder, Post it yourself), never to an abandoned publish", async () => {
+    const { runScheduledPublish } = await import("../src/index");
+    const w = testWorld(); metaEnv(w);
+    const a = await w.signup("acme");
+    const brand = await createBrand(w.db, a.accountId, "Acme");
+    await insertDrafts(w.db, a.accountId, brand.id, "instagram", "g", ["png one", "jpeg one"]);
+    await insertDrafts(w.db, a.accountId, brand.id, "facebook", "g", ["video one"]);
+    const id = (b: string) => (w.db.sqlite.prepare("SELECT id FROM posts WHERE body = ?").get(b) as any).id;
+    const set = w.db.sqlite.prepare("UPDATE posts SET image_key = ?, video_key = ? WHERE id = ?");
+    set.run(`${a.accountId}/x.png`, null, id("png one"));
+    set.run(`${a.accountId}/y.jpg`, null, id("jpeg one"));
+    set.run(null, `${a.accountId}/v.mp4`, id("video one"));
+    const enc = await encryptSecret(JSON.stringify(creds), w.env.CREDENTIALS_KEY);
+    await upsertConnection(w.db, a.accountId, "facebook", enc);
+    await upsertConnection(w.db, a.accountId, "instagram", enc);
+    expect(needsHand("instagram", { creds }, Date.now(), { image_key: "a/x.png" })).toBe(true);
+    expect(needsHand("instagram", { creds }, Date.now(), { image_key: "a/y.jpg" })).toBe(false);
+    expect(needsHand("facebook", { creds }, Date.now(), { video_key: "a/v.mp4" })).toBe(true);
+    const list = await a.b.req("GET", "/api/studio/posts");
+    const hand = Object.fromEntries(list.json.posts.map((p) => [p.body, p.needs_hand]));
+    expect(hand).toEqual({ "png one": true, "jpeg one": false, "video one": true });
+
+    w.db.sqlite.prepare("UPDATE posts SET status = 'scheduled', scheduled_at = ? WHERE body IN ('png one', 'video one')").run(Date.now() - 60_000);
+    vi.stubGlobal("fetch", never);
+    await runScheduledPublish(w.env);
+    const rows = w.db.sqlite.prepare("SELECT status, publish_attempts, handoff_notified_at FROM posts WHERE body IN ('png one', 'video one')").all() as any[];
+    for (const r of rows) {
+      expect(r.status).toBe("scheduled");
+      expect(r.publish_attempts).toBe(0);
+      expect(r.handoff_notified_at).not.toBeNull();
+    }
+  });
+});

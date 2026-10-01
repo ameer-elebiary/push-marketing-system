@@ -418,7 +418,7 @@ async function runScheduledPublish(env: Env) {
     try {
       const conn = await resolveConnection(env, post.account_id, post.platform);
       // Nobody can post this one but a person: remind them, once.
-      if (needsHand(post.platform, conn)) {
+      if (needsHand(post.platform, conn, Date.now(), post)) {
         const lead = String(post.body ?? "").replace(/\s+/g, " ").trim();
         const snippet = lead.length > 90 ? lead.slice(0, 89) + "\u2026" : lead;
         // Claim first: only the sweep that claims it reminds, and a failed

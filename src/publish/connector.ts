@@ -2,7 +2,7 @@ import type { TelegramSendResult } from "../types";
 import { blueskyPublish } from "./channels/bluesky";
 import { mastodonPublish } from "./channels/mastodon";
 import { linkedinPublish } from "./channels/linkedin";
-import { facebookPublish, instagramPublish } from "./channels/meta";
+import { facebookPublish, instagramPublish, metaPostNeedsHand } from "./channels/meta";
 import { discordPublish, slackPublish } from "./channels/webhook";
 import { imageWarning, mediaFileName, mediaFitsPlatform } from "./media";
 import { limitFor } from "./limits";
@@ -99,12 +99,15 @@ export function isHandoff(platform) {
 /**
  * A due post goes to a person when mrkd cannot post it: no connector, none
  * connected, or a sign-in that has expired (LinkedIn's lasts about 60 days; a
- * Meta connection gets expiresAt set the moment Meta refuses it).
+ * Meta connection gets expiresAt set the moment Meta refuses it). Given the
+ * post, a Facebook/Instagram post mrkd cannot carry (video, no JPEG) goes to a
+ * person too, so every caller agrees on who posts it.
  * A reminder beats a post that fails and is abandoned.
  */
-export function needsHand(platform, conn, now = Date.now()) {
+export function needsHand(platform, conn, now = Date.now(), post = null) {
   if (!isHandoff(platform)) return false;
   if (!hasConnector(platform) || !conn) return true;
+  if (metaPostNeedsHand(platform, post)) return true;
   const exp = Number(conn.creds?.expiresAt);
   return Number.isFinite(exp) && exp > 0 && exp <= now;
 }

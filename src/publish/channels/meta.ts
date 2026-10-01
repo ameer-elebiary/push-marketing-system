@@ -126,6 +126,18 @@ export function metaMediaBlocker(platform: string, post, media: { contentType?: 
 
 const FB_MAYBE = { ok: false as const, error: "Facebook did not answer clearly, so the post may be on the Page — check the Page before posting it again", permanent: true };
 
+/**
+ * A post mrkd cannot send to a connected Page or Instagram account (video,
+ * no image, not a JPEG), read from the post alone so needsHand() can use it:
+ * one scheduled while the channel was hand-posted goes to a person, never to
+ * an abandoned publish. Stored image keys end in the type sniffed at save.
+ */
+export function metaPostNeedsHand(platform: string, post): boolean {
+  if (!post || !META_PLATFORMS.includes(platform)) return false;
+  if (post.video_key) return true;
+  return platform === "instagram" && !/\.jpe?g$/i.test(String(post.image_key ?? ""));
+}
+
 export async function facebookPublish(creds, post, fetchImpl: typeof fetch = fetch, media = null, now = Date.now()) {
   if (!creds?.pageId || !creds?.pageToken) return { ok: false, error: "Facebook is not connected — connect it in Settings", permanent: true };
   if (lapsed(creds, now)) return LAPSED("Facebook");

@@ -409,11 +409,12 @@ studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
   // Posted by a person or by mrkd: the same rule the handoff and the scheduler
   // use, so the buttons match what will really happen (LinkedIn depends on the
   // sign-in).
-  const hand = new Map<string, boolean>();
+  const conns = new Map<string, any>();
   for (const pl of new Set<string>(posts.map((p) => String(p.platform)).filter(isHandoff))) {
-    hand.set(pl, needsHand(pl, await resolveConnection(c.env, accountId, pl).catch(() => null)));
+    conns.set(pl, await resolveConnection(c.env, accountId, pl).catch(() => null));
   }
-  return c.json({ posts: posts.map((p) => ({ ...p, needs_hand: hand.get(p.platform) ?? false, ...(latest.has(p.id) ? { client_feedback: latest.get(p.id) } : {}) })) });
+  const now = Date.now();
+  return c.json({ posts: posts.map((p) => ({ ...p, needs_hand: isHandoff(p.platform) && needsHand(p.platform, conns.get(p.platform) ?? null, now, p), ...(latest.has(p.id) ? { client_feedback: latest.get(p.id) } : {}) })) });
 });
 studioRoutes.get("/activation", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");
@@ -935,7 +936,7 @@ async function handoffPost(c) {
   // LinkedIn with a live sign-in: mrkd posts it at its time. Handing it over
   // too is how the same post goes out twice.
   const conn = await resolveConnection(c.env, accountId, post.platform).catch(() => null);
-  if (!needsHand(post.platform, conn)) return { error: c.json({ error: `${platformName(post.platform)} is connected, so mrkd posts this itself \u2014 use Publish now or leave it scheduled` }, 409) };
+  if (!needsHand(post.platform, conn, Date.now(), post)) return { error: c.json({ error: `${platformName(post.platform)} is connected, so mrkd posts this itself \u2014 use Publish now or leave it scheduled` }, 409) };
   if (post.status === "published") return { error: c.json({ error: ALREADY_PUBLISHED }, 409) };
   const refusal = terminalRefusal(post.status, "published");
   if (refusal) return { error: c.json({ error: refusal }, 409) };
@@ -1219,7 +1220,7 @@ studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
   // Facebook and Instagram only when not connected, the rest always.
   const conns = new Map<string, any>();
   for (const p of ["linkedin", "facebook", "instagram"]) conns.set(p, await resolveConnection(c.env, c.get("accountId"), p).catch(() => null));
-  const byHand = (p) => needsHand(p, conns.get(p) ?? null);
+  const byHand = (post) => needsHand(post.platform, conns.get(post.platform) ?? null, Date.now(), post);
   const items = posts.filter((p) => p.scheduled_at != null || p.published_at != null).map((p) => ({
     id: p.id,
     when: p.published_at ?? p.scheduled_at,
@@ -1233,7 +1234,7 @@ studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
     // this payload to carry them would put a third-party error string on a surface
     // that has no room to show it.
     publish_attempts: p.publish_attempts ?? 0,
-    hand: byHand(p.platform)
+    hand: byHand(p)
   }));
   return c.json({ items });
 });
