@@ -249,6 +249,8 @@ Do not change a secret that is already set unless you mean to.
 | `ERROR_WEBHOOK_URL` | secret | Optional. Gets raw JSON (`source`, `message`, `stack`, `severity`...), no `text` field: a Slack or Discord webhook URL rejects it, and the failure is silent. Use a receiver that takes any JSON (ntfy topic, Zapier/Make/n8n catch hook) | Errors are only logged |
 | `TYPESAFE_API_KEY` | secret | Optional | `/api/jev/content-check` answers 503 |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | secret | Optional (both or neither). A LinkedIn app with the "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn" products; redirect URL `<APP_ORIGIN>/api/connections/linkedin/callback` | LinkedIn posts are posted by hand; Settings says sign-in is not set up |
+| `META_APP_ID`, `META_APP_SECRET` | secret | Optional (both or neither). A Meta Business app that passed App Review for the permissions in `docs/meta-setup.md`; redirect URL `<APP_ORIGIN>/api/connections/meta/callback`. Needs `CREDENTIALS_KEY` | Facebook and Instagram are posted by hand; no Facebook card in Settings |
+| `META_CONFIG_ID` | secret | Optional. A Facebook Login for Business configuration id | The login asks with the plain scope list |
 | `SELF_HOSTED_TOKEN` | secret | Only with `IMAGE_ENDPOINT` / `VIDEO_ENDPOINT` | Self-hosted model calls are unauthenticated |
 | `SECURITY_CONTACT` | var (in `wrangler.jsonc`) | Optional | `/.well-known/security.txt` 404s |
 | `IMAGE_ENDPOINT`, `VIDEO_ENDPOINT` | var (commented out) | Optional | Hosted models are used |

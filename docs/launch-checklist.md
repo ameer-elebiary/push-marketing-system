@@ -51,6 +51,8 @@ Set with `npx wrangler secret put NAME`. Run `npx wrangler secret list` first. *
 | `GEMINI_API_KEY` | Optional | aistudio.google.com. Unset: images use Workers AI |
 | `SEARCH_API_KEY` | Optional | tavily.com. Unset: research has no web search |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Optional | linkedin.com/developers app. Redirect `https://mrkd.pushholding.com/api/connections/linkedin/callback` |
+| `META_APP_ID`, `META_APP_SECRET` | Optional, after Meta App Review | developers.facebook.com app (see `docs/meta-setup.md`). Redirect `https://mrkd.pushholding.com/api/connections/meta/callback`. Unset: Facebook and Instagram stay hand-posted |
+| `META_CONFIG_ID` | Optional | Facebook Login for Business, Configurations |
 | `HF_API_KEY`, `HF_API_SECRET` | Optional | Higgsfield dashboard (both or neither) |
 | `SCROLL_ADMIN_KEY` | Optional | The admin key of your `scroll-feed` Worker |
 | `TYPESAFE_API_KEY` | Optional | Your TypeSafe AI (Jev) key |

@@ -32,6 +32,24 @@ An admin connects these in **Settings**, under **Channels**. After that, a sched
 
 In the **Channel** list these show "you post it".
 
+## Facebook and Instagram, when an admin connects them
+
+Where the people who run your mrkd server have set it up, **Settings** shows a **Connect Facebook & Instagram** card under **Channels**. If you do not see the card, Facebook and Instagram are posted by hand, as above.
+
+1. An admin presses **Connect Facebook & Instagram** and signs in with Facebook.
+2. If the admin runs more than one Page, they pick the Page mrkd should post to.
+3. mrkd then posts to that Page, and to the Instagram professional account linked to it. Both show in the channel list with the Page name and the Instagram handle.
+
+What mrkd sends:
+
+- **Facebook**: the text (with a link preview for the first link), or the image with the text as its caption.
+- **Instagram**: one image with the text as its caption. The image must be a JPEG of 8 MB or less. Captions are up to 2,200 characters and 30 hashtags.
+- Video, Reels and carousels are not sent yet. mrkd will not schedule a Facebook or Instagram post that has a video, or an Instagram post with no image or a PNG image. It says why, so you can fix the post.
+
+mrkd also reads views, likes, comments and shares for the posts it sent, about once an hour for 30 days. Each count replaces the last one, so nothing is counted twice.
+
+If Facebook stops accepting mrkd (for example, the Page admin removed mrkd, or changed their password), admins get a notification. Facebook and Instagram posts go back to being posted by hand until an admin presses **Reconnect**. Each connected channel counts as one of the channels in your plan, so a Page with Instagram uses two.
+
 ## How "Post it yourself" works
 
 1. Get the post approved, then pick a time and press **Schedule**, as usual.
