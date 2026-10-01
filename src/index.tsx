@@ -436,7 +436,7 @@ async function runScheduledPublish(env: Env) {
       // Campaign tagging is applied here, not on save: the stored body stays
       // exactly what the writer typed.
       const ready = await preparePost(env, post);
-      const res = await publishToChannel(ready, conn, fetch, media);
+      const res = await publishToChannel(ready, conn, fetch, media, { store: env.RL });
       if (res.ok) {
         await markPublishedById(env.DB, post.id, Date.now(), res.externalId ?? null);
         if (env.APP_ORIGIN) await pruneCodes(env.DB, post.account_id, post.id, ready.body, env.APP_ORIGIN).catch(() => {});

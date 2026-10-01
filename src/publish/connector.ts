@@ -73,7 +73,7 @@ const CONNECTORS = {
   linkedin: (post, creds, fetchImpl, media) => linkedinPublish(creds, post.body, fetchImpl, media),
   // A Facebook Page and its linked Instagram account (src/publish/channels/meta.ts).
   facebook: (post, creds, fetchImpl, media) => facebookPublish(creds, post, fetchImpl, media),
-  instagram: (post, creds, fetchImpl, media) => instagramPublish(creds, post, fetchImpl, media),
+  instagram: (post, creds, fetchImpl, media, ctx) => instagramPublish(creds, post, fetchImpl, media, { store: ctx?.store }),
 };
 
 /** Platform names with a working connector. */
@@ -163,8 +163,8 @@ export function publishBlocker(post, decryptedCreds) {
  * a missing connection, so the scheduler abandons it on the first attempt
  * instead of failing five times over two days.
  */
-export async function publishToChannel(post, decryptedCreds, fetchImpl = fetch, media = null) {
+export async function publishToChannel(post, decryptedCreds, fetchImpl = fetch, media = null, ctx: { store?: any } = {}) {
   const blocked = publishBlocker(post, decryptedCreds);
   if (blocked) return { ok: false, error: blocked, permanent: true };
-  return CONNECTORS[post.platform](post, decryptedCreds.creds, fetchImpl, media);
+  return CONNECTORS[post.platform](post, decryptedCreds.creds, fetchImpl, media, ctx);
 }

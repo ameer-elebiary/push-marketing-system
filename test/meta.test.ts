@@ -421,3 +421,54 @@ describe("switched off (no META_APP_ID / META_APP_SECRET)", () => {
     expect(page).toContain("if(d.meta_ready){ document.getElementById('metaCard').hidden=false;");
   });
 });
+
+describe("never posting twice", () => {
+  const media = { kind: "image", bytes: JPEG, contentType: "image/jpeg", alt: null, url: "https://app.test/ml/1/s/a/p.jpg" } as any;
+  const post = { id: "p9", body: "Fresh #coffee", image_key: "a/p.jpg" };
+  const memStore = () => { const m = new Map<string, string>(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); } }; };
+
+  it("Instagram: a lost publish answer is found live on retry, not posted again", async () => {
+    const store = memStore();
+    const first = fake([() => Response.json({ id: "C1" }), () => Response.json({ status_code: "FINISHED" }), () => { throw new Error("connection reset"); }]);
+    const r1 = await instagramPublish(creds, post, first.f, media, { store, sleep: async () => {} });
+    expect(r1).toMatchObject({ ok: false });
+    expect(r1.permanent).toBeUndefined();
+    expect(store.m.get("igc:p9")).toBe("C1");
+    const second = fake([
+      () => Response.json({ status_code: "PUBLISHED" }),
+      () => Response.json({ data: [{ id: "M7", caption: "Fresh #coffee" }, { id: "M6", caption: "older" }] }),
+    ]);
+    expect(await instagramPublish(creds, post, second.f, media, { store, sleep: async () => {} })).toEqual({ ok: true, externalId: "M7" });
+    expect(second.calls.some((c) => c.url.endsWith("/media") || c.url.includes("media_publish"))).toBe(false);
+    expect(store.m.has("igc:p9")).toBe(false);
+  });
+  it("Instagram: a FINISHED container is published again, an EXPIRED one is replaced", async () => {
+    const store = memStore();
+    store.m.set("igc:p9", "C1");
+    const again = fake([() => Response.json({ status_code: "FINISHED" }), () => Response.json({ id: "M8" })]);
+    expect(await instagramPublish(creds, post, again.f, media, { store })).toEqual({ ok: true, externalId: "M8" });
+    expect(JSON.parse(again.calls[1].init.body)).toEqual({ creation_id: "C1" });
+    store.m.set("igc:p9", "C1");
+    const fresh = fake([() => Response.json({ status_code: "EXPIRED" }), () => Response.json({ id: "C2" }), () => Response.json({ status_code: "FINISHED" }), () => Response.json({ id: "M9" })]);
+    expect(await instagramPublish(creds, post, fresh.f, media, { store })).toEqual({ ok: true, externalId: "M9" });
+    expect(fresh.calls[1].url).toBe(`${G}/999/media`);
+  });
+  it("Instagram without a store: an unclear publish answer stops, it does not retry", async () => {
+    const { f } = fake([() => Response.json({ id: "C1" }), () => Response.json({ status_code: "FINISHED" }), () => Response.json({ error: { code: 2 } }, { status: 500 })]);
+    const r = await instagramPublish(creds, post, f, media, { sleep: async () => {} });
+    expect(r).toMatchObject({ ok: false, permanent: true });
+    expect(r.error).toMatch(/may be live/);
+  });
+  it("Facebook: an unclear answer is permanent ('check the Page'); a duplicate counts as live", async () => {
+    for (const resp of [() => { throw new Error("reset"); }, () => Response.json({ error: { code: 1 } }, { status: 500 }), () => Response.json({ error: { code: 2 } }, { status: 400 }), () => new Response("bad gateway", { status: 502 })]) {
+      const r = await facebookPublish(creds, { body: "x" }, fake([resp as any]).f);
+      expect(r).toMatchObject({ ok: false, permanent: true });
+      expect(r.error).toMatch(/check the Page/);
+    }
+    expect(await facebookPublish(creds, { body: "x" }, fake([err(400, 506)]).f)).toEqual({ ok: true });
+    // Throttling was refused before posting: safe to retry.
+    const t = await facebookPublish(creds, { body: "x" }, fake([err(400, 4)]).f);
+    expect(t.ok).toBe(false);
+    expect(t.permanent).toBeUndefined();
+  });
+});

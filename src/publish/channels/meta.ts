@@ -124,6 +124,8 @@ export function metaMediaBlocker(platform: string, post, media: { contentType?: 
   return null;
 }
 
+const FB_MAYBE = { ok: false as const, error: "Facebook did not answer clearly, so the post may be on the Page — check the Page before posting it again", permanent: true };
+
 export async function facebookPublish(creds, post, fetchImpl: typeof fetch = fetch, media = null, now = Date.now()) {
   if (!creds?.pageId || !creds?.pageToken) return { ok: false, error: "Facebook is not connected — connect it in Settings", permanent: true };
   if (lapsed(creds, now)) return LAPSED("Facebook");
@@ -146,18 +148,39 @@ export async function facebookPublish(creds, post, fetchImpl: typeof fetch = fet
       res = await fetchImpl(`${GRAPH}/${encodeURIComponent(creds.pageId)}/feed`, { method: "POST", headers: { ...auth(creds.pageToken), "content-type": "application/json" }, body: JSON.stringify(body) });
     }
     const j = (await res.json().catch(() => null)) as any;
-    if (!res.ok || j?.error) return metaFailure(res.status, j, "Facebook");
+    if (!res.ok || j?.error) {
+      const code = Number(j?.error?.code);
+      // 506 "duplicate post": this exact post is already on the Page. It is live; never show it as failed.
+      if (code === 506) return { ok: true };
+      // The request reached Meta and the answer is unclear: it may have posted.
+      // A retry could post it twice, so stop and say so.
+      if (res.status >= 500 || code === 1 || code === 2) return FB_MAYBE;
+      return metaFailure(res.status, j, "Facebook");
+    }
     // /photos answers { id: photo, post_id }; /feed answers { id: post }.
     const id = String(j?.post_id ?? j?.id ?? "");
-    if (!id) return { ok: false, error: "Facebook did not return the post id" };
+    if (!id) return { ok: true };
     const note = media && !photo ? imageWarning(media, "facebook") ?? "Facebook takes JPEG, PNG or GIF photos — sent as text only" : null;
     return { ok: true, externalId: id, ...(note ? { mediaNote: note } : {}) };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "facebook error" };
+  } catch {
+    // Lost connection mid-request: as unclear as a 5xx.
+    return FB_MAYBE;
   }
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Somewhere to remember an Instagram container between attempts (the RL KV namespace). */
+export interface PublishStore { get(k: string): Promise<string | null>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void>; delete(k: string): Promise<void> }
+const igcKey = (postId: string) => `igc:${postId}`;
+
+/** After a publish whose answer was lost, the post Instagram now shows with this caption, if any. */
+async function findPublished(ig: string, token: string, caption: string, fetchImpl: typeof fetch): Promise<string | null> {
+  const r = await fetchImpl(`${GRAPH}/${ig}/media?fields=id,caption,timestamp&limit=10`, { headers: auth(token) }).catch(() => null);
+  const j = r?.ok ? ((await r.json().catch(() => null)) as any) : null;
+  const hit = (j?.data ?? []).find((m) => String(m?.caption ?? "") === caption);
+  return hit?.id ? String(hit.id) : null;
+}
 
 /**
  * Instagram: create a container from a public image URL, wait for it to be
@@ -166,40 +189,81 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
  *
  * Meta suggests polling once a minute for up to five; a JPEG is usually ready
  * at once, so this polls briefly and otherwise lets the scheduler retry.
+ *
+ * Never twice: the container id is kept (store, 24 h, as long as a container
+ * lives) before media_publish. A retry asks that container first: PUBLISHED
+ * means the last answer was lost and the post is live; FINISHED means publish
+ * that same container; ERROR or EXPIRED means start again. Without a store, a
+ * lost publish answer is permanent ("check Instagram") instead of a retry.
  */
-export async function instagramPublish(creds, post, fetchImpl: typeof fetch = fetch, media = null, opts: { now?: number; sleep?: (ms: number) => Promise<unknown>; polls?: number } = {}) {
-  const now = opts.now ?? Date.now(), sleep = opts.sleep ?? wait, polls = opts.polls ?? 4;
+export async function instagramPublish(creds, post, fetchImpl: typeof fetch = fetch, media = null, opts: { now?: number; sleep?: (ms: number) => Promise<unknown>; polls?: number; store?: PublishStore } = {}) {
+  const now = opts.now ?? Date.now(), sleep = opts.sleep ?? wait, polls = opts.polls ?? 4, store = opts.store;
   if (!creds?.igUserId || !creds?.pageToken) return { ok: false, error: "Instagram is not connected — connect Facebook & Instagram in Settings", permanent: true };
   if (lapsed(creds, now)) return LAPSED("Instagram");
   const blocked = metaMediaBlocker("instagram", post, media ? { contentType: media.contentType, size: media.bytes?.byteLength } : null);
   if (blocked) return { ok: false, error: blocked, permanent: true };
   if (!media?.url) return { ok: false, error: "mrkd could not make a link Instagram can fetch the image from (APP_ORIGIN or CREDENTIALS_KEY missing)", permanent: true };
   const ig = encodeURIComponent(creds.igUserId);
+  const caption = String(post.body ?? "");
   const json = { ...auth(creds.pageToken), "content-type": "application/json" };
+  const statusOf = async (id: string) => {
+    const s = await fetchImpl(`${GRAPH}/${encodeURIComponent(id)}?fields=status_code`, { headers: auth(creds.pageToken) });
+    const sj = (await s.json().catch(() => null)) as any;
+    return !s.ok || sj?.error ? { fail: metaFailure(s.status, sj, "Instagram") } : { status: String(sj?.status_code ?? "") };
+  };
+  const live = async () => {
+    await store?.delete(igcKey(post.id)).catch(() => {});
+    const id = await findPublished(ig, creds.pageToken, caption, fetchImpl);
+    return { ok: true, ...(id ? { externalId: id } : {}) };
+  };
   try {
-    const body: Record<string, string> = { image_url: media.url, caption: String(post.body ?? "") };
-    if (media.alt) body.alt_text = String(media.alt).slice(0, 1000);
-    const c = await fetchImpl(`${GRAPH}/${ig}/media`, { method: "POST", headers: json, body: JSON.stringify(body) });
-    const cj = (await c.json().catch(() => null)) as any;
-    if (!c.ok || cj?.error) return metaFailure(c.status, cj, "Instagram");
-    if (!cj?.id) return { ok: false, error: "Instagram did not return a container id" };
-    const container = encodeURIComponent(String(cj.id));
+    let container = post?.id && store ? await store.get(igcKey(post.id)).catch(() => null) : null;
     let status = "";
-    for (let i = 0; i < polls; i++) {
-      const s = await fetchImpl(`${GRAPH}/${container}?fields=status_code`, { headers: auth(creds.pageToken) });
-      const sj = (await s.json().catch(() => null)) as any;
-      if (!s.ok || sj?.error) return metaFailure(s.status, sj, "Instagram");
-      status = String(sj?.status_code ?? "");
-      if (status === "FINISHED" || status === "ERROR" || status === "EXPIRED" || status === "PUBLISHED") break;
-      if (i < polls - 1) await sleep(2000);
+    if (container) {
+      const prev = await statusOf(container);
+      if (prev.fail) return prev.fail;
+      status = prev.status!;
+      if (status === "PUBLISHED") return await live();
+      if (status !== "FINISHED" && status !== "IN_PROGRESS") { container = null; status = ""; }
     }
-    if (status === "ERROR") return { ok: false, error: "Instagram could not process the image (check it is a JPEG between 4:5 and 1.91:1)", permanent: true };
+    if (!container) {
+      const body: Record<string, string> = { image_url: media.url, caption };
+      if (media.alt) body.alt_text = String(media.alt).slice(0, 1000);
+      const c = await fetchImpl(`${GRAPH}/${ig}/media`, { method: "POST", headers: json, body: JSON.stringify(body) });
+      const cj = (await c.json().catch(() => null)) as any;
+      if (!c.ok || cj?.error) return metaFailure(c.status, cj, "Instagram");
+      if (!cj?.id) return { ok: false, error: "Instagram did not return a container id" };
+      container = String(cj.id);
+      if (post?.id && store) await store.put(igcKey(post.id), container, { expirationTtl: 86400 });
+    }
+    for (let i = 0; status !== "FINISHED" && i < polls; i++) {
+      if (i > 0) await sleep(2000);
+      const s = await statusOf(container);
+      if (s.fail) return s.fail;
+      status = s.status!;
+      if (status === "ERROR" || status === "EXPIRED" || status === "PUBLISHED") break;
+    }
+    if (status === "PUBLISHED") return await live();
+    if (status === "ERROR") {
+      await store?.delete(igcKey(post.id)).catch(() => {});
+      return { ok: false, error: "Instagram could not process the image (check it is a JPEG between 4:5 and 1.91:1)", permanent: true };
+    }
     if (status !== "FINISHED") return { ok: false, error: `Instagram is still processing the image (${status || "no status"}) — will try again` };
-    const p = await fetchImpl(`${GRAPH}/${ig}/media_publish`, { method: "POST", headers: json, body: JSON.stringify({ creation_id: String(cj.id) }) });
+    const MAYBE = { ok: false, error: "Instagram did not answer clearly, so the post may be live — check Instagram before posting it again", permanent: true };
+    let p: Response;
+    try {
+      p = await fetchImpl(`${GRAPH}/${ig}/media_publish`, { method: "POST", headers: json, body: JSON.stringify({ creation_id: container }) });
+    } catch (e) {
+      return store ? { ok: false, error: e instanceof Error ? e.message : "instagram error" } : MAYBE;
+    }
     const pj = (await p.json().catch(() => null)) as any;
-    if (!p.ok || pj?.error) return metaFailure(p.status, pj, "Instagram");
-    if (!pj?.id) return { ok: false, error: "Instagram did not return the post id" };
-    return { ok: true, externalId: String(pj.id) };
+    if (!p.ok || pj?.error) {
+      const f = metaFailure(p.status, pj, "Instagram");
+      // A 5xx or "unknown" may have published: retry only if the container can tell us.
+      return !store && (p.status >= 500 || [1, 2].includes(Number(pj?.error?.code))) ? MAYBE : f;
+    }
+    await store?.delete(igcKey(post.id)).catch(() => {});
+    return pj?.id ? { ok: true, externalId: String(pj.id) } : await live();
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "instagram error" };
   }

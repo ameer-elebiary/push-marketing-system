@@ -899,7 +899,7 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   if (resolved.response) return resolved.response;
   const media = await loadPostMedia(c.env, post, post.platform);
   const ready = await preparePost(c.env, post);
-  const result = await publishToChannel(ready, resolved.conn, fetch, media);
+  const result = await publishToChannel(ready, resolved.conn, fetch, media, { store: c.env.RL });
   if (!result.ok && result.reconnect) await lapseMetaConnection(c.env, accountId).catch(() => false);
   // A permanent block is the caller's problem to fix (connect the channel), not
   // an upstream failure, so it answers 409 rather than 502.
