@@ -93,6 +93,16 @@ html :lang(ar) :is(h1,h2,h3){line-height:1.3}
 .pm-dlg h2{margin:0 0 4px;font-size:20px}
 .pm-dlg textarea{min-height:160px}
 .pm-dlg img,.pm-dlg video{max-width:100%;max-height:240px;border-radius:var(--r-inner);display:block;margin:8px 0}
+.pm-reel{max-width:720px}
+.pm-reel-grid{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:start}
+.pm-reel canvas{width:200px;height:356px;border-radius:var(--r-inner);background:#000;display:block}
+.pm-reel-styles{border:0;padding:0;margin:0 0 8px}
+.pm-reel-styles legend{font-weight:600;margin-bottom:4px}
+.pm-reel-styles label{display:flex;gap:8px;align-items:baseline;margin:2px 0;font-weight:500}
+.pm-reel-styles input{width:auto;margin:0}
+.pm-reel input[type=range]{width:100%}
+.pm-reel textarea{min-height:96px}
+@media (max-width:560px){.pm-reel-grid{grid-template-columns:1fr}.pm-reel canvas{width:150px;height:267px;margin:0 auto}}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
 @media (max-width:900px){html{scroll-padding-top:120px}}
 html:has(#pm-consent:not([hidden])){scroll-padding-bottom:96px}

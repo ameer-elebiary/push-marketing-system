@@ -1,4 +1,5 @@
 import { raw } from "hono/html";
+import { REEL_JS } from "./reel";
 import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark, statusLabel } from "./design";
 import { MARK_INNER, MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
 import { CONTENT_LANGUAGES } from "../brain/assembler";
@@ -1084,6 +1085,35 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       <button type="button" class="btn btn-sm btn-accent" id="hoDone">I posted it</button>
     </div>
   </dialog>
+  {/* The free reel maker (src/ui/reel.ts): drawn and encoded on this device. */}
+  <dialog id="reelDlg" class="pm-dlg pm-reel" aria-labelledby="reelTitle">
+    <h2 id="reelTitle">Make a reel</h2>
+    <p class="pm-meta" style="margin:0 0 12px">A 9:16 video from this post&#39;s image and words, made on this device. Free.</p>
+    <div class="pm-reel-grid">
+      <canvas id="reelCanvas" width="1080" height="1920" role="img" aria-label="Reel preview" />
+      <div>
+        <fieldset class="pm-reel-styles">
+          <legend>Style</legend>
+          <label><input type="radio" name="reelStyle" value="clean" checked /> Clean <span class="pm-meta">slow zoom, captions rise in</span></label>
+          <label><input type="radio" name="reelStyle" value="bold" /> Bold <span class="pm-meta">big words, one at a time</span></label>
+          <label><input type="radio" name="reelStyle" value="brand" /> Brand <span class="pm-meta">whole image, cobalt lower third</span></label>
+        </fieldset>
+        <label for="reelDur">Length <output id="reelDurOut" for="reelDur">10 s</output></label>
+        <input type="range" id="reelDur" min="8" max="15" step="1" value="10" />
+        <label for="reelLines">Captions, one per line (up to 4)</label>
+        <textarea id="reelLines" dir="auto" rows={4} />
+        <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelBrand" checked style="width:auto;margin:0" /> Show the brand name</label>
+        <p class="pm-meta" style="margin:6px 0 0">No sound. Add music in Instagram or TikTok when you post. Text stays clear of the app&#39;s buttons.</p>
+        <p class="pm-meta" id="reelFormat" style="margin:6px 0 0" />
+      </div>
+    </div>
+    <div id="reelProg" hidden style="margin-top:10px"><progress id="reelBar" max="1" value="0" style="width:100%" /><span class="pm-meta" id="reelStatus" role="status" /></div>
+    <p class="pm-meta" id="reelErr" role="alert" style="color:var(--bad)" />
+    <div class="pm-row" style="gap:8px;justify-content:flex-end;margin-top:8px">
+      <button type="button" class="btn btn-sm btn-quiet" id="reelCancel">Close</button>
+      <button type="button" class="btn btn-sm btn-accent" id="reelGo">Make reel</button>
+    </div>
+  </dialog>
   <Footer compact />
   <script dangerouslySetInnerHTML={{ __html: `
       // esc(): the shared FULL escaper (& < > " ') from src/ui/design.tsx, injected
@@ -1720,7 +1750,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Use the generated description when there is one. "Generated image
           // for this post" tells a screen-reader user nothing about the image.
           +(p.image_key?'<img onerror="this.hidden=true" src="/media/'+encodeURIComponent(p.image_key)+'" alt="'+esc(p.image_alt||'Generated image for this post')+'" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
-          +(p.video_key?'<video src="/media/'+encodeURIComponent(p.video_key)+'" controls muted playsinline preload="metadata" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0"></video>':'')
+          +(p.video_key?'<video src="/media/'+encodeURIComponent(p.video_key)+'" controls muted playsinline preload="metadata" style="max-width:100%;max-height:520px;border-radius:var(--r-inner);margin:8px 0;display:block"></video>':'')
           +'<div class="st-acts">'
           // Approve AND Reject are both review decisions the API gates at approver+.
           // Showing either to an editor would only hand them a 403.
@@ -1762,6 +1792,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           +(p.status==='published'||p.needs_hand||__autoPost.indexOf(p.platform)<0?'':'<button type="button" data-act="publish" data-id="'+esc(p.id)+'">Publish now</button>')
           +'<button type="button" data-act="image" data-id="'+esc(p.id)+'">Make image</button>'
           +(p.image_key?'<button type="button" data-act="video" data-id="'+esc(p.id)+'" title="Animate this post&#39;s image into a short clip">'+(p.video_key?'Remake video':'Make video')+'</button>':'')
+          // Free: drawn and encoded in this browser. Without an image it says so instead of hiding.
+          +'<button type="button" data-act="reel" data-id="'+esc(p.id)+'" title="A 9:16 video from this post&#39;s image and words, made in your browser">Make reel</button>'
           +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'" title="Turns this post into a short video and sends it to your Scroll shopping feed, where it waits for review. Connect Scroll in Settings first.">Send to Scroll</button>'
           +'<button type="button" data-act="syncscroll" data-id="'+esc(p.id)+'" title="Brings the views, taps and sales this post got on Scroll into ROI.">Sync Scroll sales</button>'
           +'<button type="button" data-act="duplicate" data-id="'+esc(p.id)+'" title="Copy this post, with its image and video, as a new draft">Duplicate</button>'
@@ -1802,6 +1834,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         image:makeImage,
         duplicate:dupPost,
         video:makeVideo,
+        reel:function(id){ var n=document.getElementById('activeBrandName'); reelOpenFor(__posts.filter(function(x){ return x.id===id; })[0],n&&activeBrandId?n.textContent:'',load); },
         scroll:toScroll,
         syncscroll:syncScroll,
         schedule:scheduleAt,
@@ -2491,6 +2524,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       loadNeeds(); loadEarned(); loadWeek(); loadIdeas(); loadLang(); loadNextOccasion();
     })();
   ` }} />
+  <script dangerouslySetInnerHTML={{ __html: REEL_JS }} />
 </Layout>;
 export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
   <style dangerouslySetInnerHTML={{ __html: `

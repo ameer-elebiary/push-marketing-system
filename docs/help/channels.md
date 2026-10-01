@@ -63,6 +63,27 @@ If Facebook stops accepting mrkd (for example, the Page admin removed mrkd, or c
 
 The post is now Live, and its results can count. Press **Not yet** to close without marking it.
 
+## Make a reel from a post
+
+A reel is a short upright video for Instagram Reels, TikTok, Facebook and YouTube Shorts. mrkd makes one from the post's image and words. It is free: your browser makes it, not a paid service.
+
+1. The post needs an image first. Press **Make image** under **More** if it has none.
+2. Under **More**, press **Make reel**.
+3. Pick a style:
+   - **Clean**: a slow zoom on the image, with the caption lines rising in one by one.
+   - **Bold**: big words over a darker image, one line at a time.
+   - **Brand**: the whole image, with your brand name and captions in a blue band below it.
+4. Set the length (8 to 15 seconds). Check the caption lines: mrkd starts with the first lines of the post, and you can change them (one per line, up to 4). Arabic captions read right to left.
+5. Press **Make reel**. A 10-second reel takes a few seconds. **Cancel** stops it.
+
+The reel is saved with the post, like any other video. **Post it yourself** then offers **Download video**, and **Share to the app** on a phone. Text is kept away from the top and bottom of the screen, where the apps put their own buttons.
+
+Good to know:
+
+- The reel has no sound. Add music in Instagram or TikTok when you post it.
+- In Chrome and Edge the reel is an MP4 file, which every app takes. Some other browsers can only make a WebM file, and Instagram and TikTok may not take that. The window tells you which one you will get.
+- Making a new reel replaces the post's video.
+
 ## Who posts it
 
 On a hand-posted post, an approver can pick a person under **Who posts it**. Only editors and above can be picked.
