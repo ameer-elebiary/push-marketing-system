@@ -150,6 +150,9 @@ Facebook account added as an app **Admin** or **Tester** (App roles).
    - Instagram post with no image: "Instagram needs an image".
    - Instagram post with a PNG: "Instagram takes JPEG images only".
    - Facebook or Instagram post with a video: "mrkd does not post video ...".
+   - Instagram post with 31 hashtags: "Instagram allows 30 hashtags ...".
+   - A PNG or video post scheduled for Instagram *before* connecting: when due,
+     it comes as a hand-post reminder, not a failure.
 9. Insights: after an hour, the Facebook and Instagram posts show views, likes,
    comments and shares on the ROI page. Run it again later; numbers replace, never add.
 10. Revoke: in Facebook, Settings > Business integrations, remove the app. Press
