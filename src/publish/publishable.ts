@@ -103,6 +103,10 @@ export async function checkSchedulable(
   }
   // Instagram refuses a caption with more than 30 hashtags outright.
   const tags = (ready.body.match(/(^|\s)#[\p{L}\p{N}_]+/gu) ?? []).length;
+  if (post.platform === "instagram" && tags > INSTAGRAM_MAX_HASHTAGS && conn && !needsHand(post.platform, conn)) {
+    // mrkd posts it: Instagram would refuse it at publish time, so refuse it now.
+    return { ok: false, error: `Instagram allows ${INSTAGRAM_MAX_HASHTAGS} hashtags and this has ${tags} — remove some to schedule it` };
+  }
   if (post.platform === "instagram" && tags > INSTAGRAM_MAX_HASHTAGS) {
     warnings.push(`Instagram allows ${INSTAGRAM_MAX_HASHTAGS} hashtags and this has ${tags}; Instagram will not post it until some go`);
   }

@@ -557,3 +557,20 @@ describe("switched off: sync and plan limits", () => {
     }
   });
 });
+
+describe("hashtags on a connected Instagram", () => {
+  it("more than 30 is refused at schedule time, not just warned", async () => {
+    const w = testWorld(); metaEnv(w);
+    const a = await w.signup("acme");
+    w.env.MEDIA.head = async () => ({ size: 1000, httpMetadata: { contentType: "image/jpeg" } });
+    const body = Array.from({ length: 31 }, (_, i) => `#tag${i}`).join(" ");
+    const post = { id: "p1", account_id: a.accountId, platform: "instagram", body, image_key: "k/a.jpg" };
+    const hand = await checkSchedulable(w.env, post, never);
+    expect(hand.ok).toBe(true);
+    expect(hand.warnings?.join(" ")).toMatch(/30 hashtags/);
+    await upsertConnection(w.db, a.accountId, "instagram", await encryptSecret(JSON.stringify(creds), w.env.CREDENTIALS_KEY));
+    const auto = await checkSchedulable(w.env, post, never);
+    expect(auto.ok).toBe(false);
+    expect(auto.error).toMatch(/30 hashtags and this has 31/);
+  });
+});
