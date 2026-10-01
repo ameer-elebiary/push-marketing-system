@@ -2,6 +2,7 @@ import type { TelegramSendResult } from "../types";
 import { blueskyPublish } from "./channels/bluesky";
 import { mastodonPublish } from "./channels/mastodon";
 import { linkedinPublish } from "./channels/linkedin";
+import { facebookPublish, instagramPublish } from "./channels/meta";
 import { discordPublish, slackPublish } from "./channels/webhook";
 import { imageWarning, mediaFileName, mediaFitsPlatform } from "./media";
 import { limitFor } from "./limits";
@@ -49,8 +50,11 @@ async function telegramPublish(creds, text, fetchImpl = fetch, media = null) {
  * Everything here is free to connect and needs no app review: a Telegram bot
  * token, a Discord or Slack incoming webhook URL, a Bluesky app password, a
  * Mastodon access token from the customer's own instance. The
- * platforms that DO need review -- Instagram, TikTok, LinkedIn, X, Facebook --
- * are deliberately absent, and a post to one of them is refused.
+ * platforms that DO need review -- TikTok, X, Threads, LinkedIn Pages -- are
+ * deliberately absent, and a post to one of them is refused. Facebook and
+ * Instagram are here but stay hand-posted unless the operator has a reviewed
+ * Meta app (META_APP_ID/SECRET) and the account connected a Page: without that
+ * resolveConnection answers null and needsHand stays true.
  */
 const CONNECTORS = {
   telegram: (post, creds, fetchImpl, media) => telegramPublish(creds, post.body, fetchImpl, media),
@@ -67,6 +71,9 @@ const CONNECTORS = {
   // A member's own profile, over OAuth ("Share on LinkedIn" needs no review).
   // Company Pages do; until then a Page post is posted by hand.
   linkedin: (post, creds, fetchImpl, media) => linkedinPublish(creds, post.body, fetchImpl, media),
+  // A Facebook Page and its linked Instagram account (src/publish/channels/meta.ts).
+  facebook: (post, creds, fetchImpl, media) => facebookPublish(creds, post, fetchImpl, media),
+  instagram: (post, creds, fetchImpl, media) => instagramPublish(creds, post, fetchImpl, media),
 };
 
 /** Platform names with a working connector. */
@@ -91,7 +98,8 @@ export function isHandoff(platform) {
 
 /**
  * A due post goes to a person when mrkd cannot post it: no connector, none
- * connected, or a sign-in that has expired (LinkedIn's lasts about 60 days).
+ * connected, or a sign-in that has expired (LinkedIn's lasts about 60 days; a
+ * Meta connection gets expiresAt set the moment Meta refuses it).
  * A reminder beats a post that fails and is abandoned.
  */
 export function needsHand(platform, conn, now = Date.now()) {

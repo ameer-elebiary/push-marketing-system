@@ -1,5 +1,7 @@
 import type { Env } from "../types";
 import { resolveConnection } from "../publish/resolve";
+import { fetchFacebookStats, fetchInstagramStats } from "../publish/channels/meta";
+import { lapseMetaConnection } from "../notify/meta-expiry";
 
 /**
  * Pull likes, replies and reposts from the platforms that give them away.
@@ -12,6 +14,11 @@ import { resolveConnection } from "../publish/resolve";
  * row ("sync:<post id>") that is replaced on every sync -- never a new row,
  * which the ROI fold would add up into a number that grows every hour.
  * Impressions are not offered by either API and stay 0.
+ *
+ * Facebook and Instagram posts that mrkd published itself (a Graph id in
+ * external_id) are read the same way through the connected Page token, views
+ * included (Meta's replacement for impressions). Hand-posted ones are not:
+ * they have no id mrkd can read, so their results are still typed in.
  */
 
 export const SYNC_PLATFORMS = ["bluesky", "mastodon"];
@@ -20,7 +27,7 @@ const WINDOW_MS = 30 * 24 * HOUR;
 const BATCH = 25;
 const BSKY_APPVIEW = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts";
 
-export interface Engagement { likes: number; comments: number; shares: number }
+export interface Engagement { likes: number; comments: number; shares: number; impressions?: number }
 
 const n = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.trunc(Number(v)) : 0);
 
@@ -66,16 +73,16 @@ export async function fetchMastodonStats(instanceUrl: string, token: string, sta
 async function writeEngagement(db, accountId: string, postId: string, e: Engagement, now: number) {
   await db.prepare(
     `INSERT INTO metrics (id, account_id, post_id, impressions, clicks, spend_cents, revenue_cents, likes, comments, shares, recorded_at)
-     VALUES (?, ?, ?, 0, 0, 0, 0, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET likes = excluded.likes, comments = excluded.comments, shares = excluded.shares, recorded_at = excluded.recorded_at`
-  ).bind(`sync:${postId}`, accountId, postId, e.likes, e.comments, e.shares, now).run();
+     VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET likes = excluded.likes, comments = excluded.comments, shares = excluded.shares, impressions = excluded.impressions, recorded_at = excluded.recorded_at`
+  ).bind(`sync:${postId}`, accountId, postId, e.impressions ?? 0, e.likes, e.comments, e.shares, now).run();
 }
 
 /** One tick: the posts most overdue for a sync, oldest first. */
 export async function runMetricsSync(env: Env, now = Date.now(), fetchImpl: typeof fetch = fetch) {
   const { results } = await env.DB.prepare(
     `SELECT id, account_id, platform, external_id FROM posts
-     WHERE status = 'published' AND platform IN ('bluesky', 'mastodon') AND external_id IS NOT NULL
+     WHERE status = 'published' AND platform IN ('bluesky', 'mastodon', 'facebook', 'instagram') AND external_id IS NOT NULL
        AND published_at > ? AND (metrics_synced_at IS NULL OR metrics_synced_at < ?)
      ORDER BY metrics_synced_at IS NOT NULL, metrics_synced_at LIMIT ?`
   ).bind(now - WINDOW_MS, now - HOUR, BATCH).all();
@@ -101,6 +108,25 @@ export async function runMetricsSync(env: Env, now = Date.now(), fetchImpl: type
     if (!conn?.creds?.instanceUrl || !conn?.creds?.accessToken) continue;
     const e = await fetchMastodonStats(conn.creds.instanceUrl, conn.creds.accessToken, sid, fetchImpl).catch(() => null);
     if (e) { await writeEngagement(env.DB, p.account_id, p.id, e, now); synced++; }
+  }
+
+  // Facebook "<page>_<post>" ids and Instagram numeric media ids: only what mrkd
+  // published (a pasted link from a hand-posted one is skipped).
+  const metaConns = new Map<string, any>();
+  for (const p of due.filter((x) => (x.platform === "facebook" && /^\d+_\d+$/.test(x.external_id)) || (x.platform === "instagram" && /^\d+$/.test(x.external_id)))) {
+    const k = `${p.account_id}:${p.platform}`;
+    if (!metaConns.has(k)) metaConns.set(k, await resolveConnection(env, p.account_id, p.platform).catch(() => null));
+    const conn = metaConns.get(k);
+    const exp = Number(conn?.creds?.expiresAt);
+    if (!conn?.creds?.pageToken || (exp > 0 && exp <= now)) continue;
+    const got = await (p.platform === "facebook" ? fetchFacebookStats : fetchInstagramStats)(conn.creds.pageToken, p.external_id, fetchImpl).catch(() => null);
+    if (got && "reconnect" in got) {
+      await lapseMetaConnection(env, p.account_id, now).catch(() => false);
+      metaConns.set(`${p.account_id}:facebook`, null);
+      metaConns.set(`${p.account_id}:instagram`, null);
+      continue;
+    }
+    if (got) { await writeEngagement(env.DB, p.account_id, p.id, got, now); synced++; }
   }
 
   // Stamped whether or not the platform answered, so a deleted post or a

@@ -1,6 +1,7 @@
 import { isDiscordWebhook, isSlackWebhook } from "./channels/webhook";
 import { isMastodonInstance } from "./channels/mastodon";
 import { scrubSecrets } from "./failure";
+import { verifyMeta } from "./channels/meta";
 
 /**
  * Checking that a stored credential still works, without publishing anything.
@@ -112,9 +113,9 @@ function verifySlack(creds): VerifyResult {
 }
 
 /** Platforms with a check (Telegram, Discord, Slack, Bluesky, Mastodon,
- * LinkedIn and Scroll). Scroll is verified by reading its ingest root, not by
+ * LinkedIn, Facebook, Instagram and Scroll). Scroll is verified by reading its ingest root, not by
  * posting anything. */
-export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky", "mastodon", "linkedin", "scroll"];
+export const VERIFIABLE = ["telegram", "discord", "slack", "bluesky", "mastodon", "linkedin", "scroll", "facebook", "instagram"];
 
 export async function verifyConnection(platform, creds, fetchImpl = fetch): Promise<VerifyResult> {
   try {
@@ -125,6 +126,10 @@ export async function verifyConnection(platform, creds, fetchImpl = fetch): Prom
     if (platform === "slack") return verifySlack(creds);
     if (platform === "linkedin") return await verifyLinkedin(creds, fetchImpl);
     if (platform === "scroll") return await verifyScroll(creds, fetchImpl);
+    if (platform === "facebook" || platform === "instagram") {
+      const r = await verifyMeta(platform, creds, fetchImpl);
+      return r.ok ? ok(r.detail) : fail(r.error);
+    }
     return { ok: false, error: `no check available for ${platform}` };
   } catch (e) {
     return fail(e instanceof Error ? e.message : "check failed");

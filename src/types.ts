@@ -46,6 +46,11 @@ export interface Env {
   /** A LinkedIn app with "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn". */
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
+  /** A reviewed Meta app (docs/meta-setup.md). Both set = Facebook & Instagram can be connected. */
+  META_APP_ID?: string;
+  META_APP_SECRET?: string;
+  /** Optional Facebook Login for Business configuration id; replaces the scope list. */
+  META_CONFIG_ID?: string;
   /** "stripe" | "paddle". Unset (or that provider's keys missing) = billing off. docs/billing-setup.md */
   BILLING_PROVIDER?: string;
   STRIPE_SECRET_KEY?: string;

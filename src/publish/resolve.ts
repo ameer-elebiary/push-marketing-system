@@ -1,6 +1,7 @@
 import type { Env } from "../types";
 import { decryptSecret } from "../crypto/secrets";
 import { getConnection } from "../db/connections";
+import { META_PLATFORMS, metaEnabled } from "./channels/meta";
 
 // src/publish/resolve.ts
 /**
@@ -26,6 +27,9 @@ export class ConnectionUnreadableError extends Error {
  * decrypt or parse, so the caller fails loudly instead of silently stubbing.
  */
 export async function resolveConnection(env: Env, accountId, platform) {
+  // The Meta connector is off unless the operator configured the app: a row
+  // left from before then reads as "not connected", so posts stay hand-posted.
+  if (META_PLATFORMS.includes(platform) && !metaEnabled(env)) return null;
   const conn = await getConnection(env.DB, accountId, platform);
   if (!conn) return null;
   try {

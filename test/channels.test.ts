@@ -12,14 +12,17 @@ const failJson = (status: number, text = "") =>
 
 describe("the connector registry", () => {
   it("implements the platforms that are free and need no review", () => {
-    expect(IMPLEMENTED_PLATFORMS.sort()).toEqual(["bluesky", "discord", "linkedin", "mastodon", "slack", "telegram"]);
+    // Facebook and Instagram have a connector, but it only runs for an account
+    // that connected a Page through the operator's reviewed Meta app.
+    expect(IMPLEMENTED_PLATFORMS.sort()).toEqual(["bluesky", "discord", "facebook", "instagram", "linkedin", "mastodon", "slack", "telegram"]);
   });
 
   it("still stubs the platforms that need app review", () => {
-    // Instagram, TikTok, X and Facebook all need platform approval. LinkedIn
-    // landed for a member's own profile ("Share on LinkedIn" needs no review).
+    // TikTok, X and Threads all need platform approval. LinkedIn landed for a
+    // member's own profile ("Share on LinkedIn" needs no review); Facebook and
+    // Instagram behind META_APP_ID/SECRET (src/publish/channels/meta.ts).
     // When another lands, this test must be updated deliberately.
-    for (const p of ["instagram", "tiktok", "x", "facebook"]) {
+    for (const p of ["tiktok", "x", "threads"]) {
       expect(hasConnector(p), p).toBe(false);
     }
   });

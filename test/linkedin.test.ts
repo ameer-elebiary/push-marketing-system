@@ -80,7 +80,7 @@ describe("LinkedIn in the product", () => {
   it("LinkedIn posts go to a person only when no profile is connected", () => {
     expect(needsHand("linkedin", null)).toBe(true);
     expect(needsHand("linkedin", { platform: "linkedin", creds })).toBe(false);
-    expect(needsHand("instagram", { platform: "instagram", creds: {} })).toBe(true);
+    expect(needsHand("tiktok", { platform: "tiktok", creds: {} })).toBe(true);
     expect(needsHand("telegram", null)).toBe(false);
     const page = readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
     const auto = /var __autoPost=\[([^\]]*)\]/.exec(page)![1].split(",").map((s) => s.trim().replace(/'/g, ""));

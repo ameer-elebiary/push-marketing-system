@@ -6,6 +6,7 @@ import { resolveConnection } from "./resolve";
 import { describePostMedia, imageWarning } from "./media";
 import { findLinks } from "./utm";
 import { checkLinks } from "./links";
+import { META_PLATFORMS, metaMediaBlocker } from "./channels/meta";
 
 /**
  * Would this post survive being published, as written?
@@ -77,6 +78,13 @@ export async function checkSchedulable(
   const conn = await resolveConnection(env, post.account_id, post.platform);
   const blocked = needsHand(post.platform, conn) ? null : publishBlocker(post, conn);
   if (blocked) return { ok: false, error: blocked, blocked: true };
+  // mrkd posts it to Facebook/Instagram itself: say now what it cannot carry
+  // (video, Reels, a non-JPEG for Instagram), not when the cron gives up.
+  if (conn && META_PLATFORMS.includes(post.platform) && !needsHand(post.platform, conn)) {
+    const info = post.image_key ? await describePostMedia(env, { image_key: post.image_key }, post.platform) : null;
+    const why = metaMediaBlocker(post.platform, post, info);
+    if (why) return { ok: false, error: why };
+  }
   const check = await checkPublishable(env, post);
   if (!check.ok) return check;
 

@@ -135,7 +135,7 @@ export async function todayFor(db, accountId: string, opts: { autoSynced: string
     `SELECT COUNT(*) AS n FROM posts p WHERE p.account_id = ? AND p.status = 'published'
        AND p.published_at <= ? AND p.published_at > ?
        AND p.platform NOT IN (${opts.autoSynced.map(() => "?").join(",") || "''"})
-       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND ${enteredRowSql("m.")})`
+       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND (${enteredRowSql("m.")} OR m.id LIKE 'sync:%'))`
   ).bind(accountId, now - RESULTS_NUDGE_AFTER_MS, now - 30 * 86400000, ...opts.autoSynced).first();
   const handN = await db.prepare(
     "SELECT COUNT(*) AS n FROM posts WHERE account_id = ? AND status = 'scheduled' AND handoff_notified_at IS NOT NULL"
@@ -160,7 +160,8 @@ export async function schedulePost(db, accountId, postId, whenMs) {
 }
 /**
  * Posts out for three days whose results nobody has entered, on channels mrkd
- * cannot read numbers from itself. Store sales and link clicks arrive on their
+ * cannot read numbers from itself (nor a post it already synced: Facebook and
+ * Instagram ones it published). Store sales and link clicks arrive on their
  * own, so they do not count as "entered"; reach and likes still need a person.
  */
 export const RESULTS_NUDGE_AFTER_MS = 3 * 86400000;
@@ -170,7 +171,7 @@ export async function listResultsDue(db, now: number, autoSynced: string[], limi
      WHERE p.status = 'published' AND p.results_nudged_at IS NULL
        AND p.published_at <= ? AND p.published_at > ?
        AND p.platform NOT IN (${autoSynced.map(() => "?").join(",") || "''"})
-       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND ${enteredRowSql("m.")})
+       AND NOT EXISTS (SELECT 1 FROM metrics m WHERE m.post_id = p.id AND (${enteredRowSql("m.")} OR m.id LIKE 'sync:%'))
      ORDER BY p.published_at LIMIT ?`
   ).bind(now - RESULTS_NUDGE_AFTER_MS, now - 7 * 86400000, ...autoSynced, limit).all();
   return results || [];

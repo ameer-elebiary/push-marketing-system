@@ -15,8 +15,8 @@ const never = (async () => { throw new Error("must not be called"); }) as never;
 
 describe("publishBlocker", () => {
   it("names the platform that has no connector", () => {
-    expect(publishBlocker(post({ platform: "instagram" }), null))
-      .toMatch(/instagram publishing is not available yet/);
+    expect(publishBlocker(post({ platform: "tiktok" }), null))
+      .toMatch(/tiktok publishing is not available yet/);
   });
 
   it("asks for a connection when the platform could publish but none is set up", () => {

@@ -1312,6 +1312,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var m=/^at:\\/\\/([^/]+)\\/app\\.bsky\\.feed\\.post\\/([^/]+)$/.exec(id);
         if(m) return 'https://bsky.app/profile/'+encodeURIComponent(m[1])+'/post/'+encodeURIComponent(m[2]);
         if(/^urn:li:(share|ugcPost|activity):\\d+$/.test(id)) return 'https://www.linkedin.com/feed/update/'+id+'/';
+        // A Page post mrkd published: "<page>_<post>", whose permalink is facebook.com/<id>.
+        if(p.platform==='facebook'&&/^\\d+_\\d+$/.test(id)) return 'https://www.facebook.com/'+id;
         try{ var u=new URL(id); return u.protocol==='https:'||u.protocol==='http:'?u.href:null; }catch(e){ return null; }
       }
       // "Who posts it", on posts a person publishes by hand. Approvers choose.
@@ -1336,7 +1338,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         return ' <a class="pm-meta" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">View post</a>';
       }
       // Channels mrkd posts to itself. MUST MATCH IMPLEMENTED_PLATFORMS (same test).
-      var __autoPost=['telegram','discord','slack','bluesky','mastodon','linkedin'];
+      var __autoPost=['telegram','discord','slack','bluesky','mastodon','linkedin','facebook','instagram'];
       var __canReview=false;
       // Submitting for review is an authoring action the API gates at editor+.
       var __canEdit=false;
@@ -3640,8 +3642,11 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
   </Section>
   <Section id="s-channels" title="Channels" sub="Where mrkd can publish for you. Channels it cannot post to yet, you post by hand, with mrkd reminding you and handing over the words.">
     <div class="card">
-      <p style="margin-top:0;color:var(--ink-3)">
+      <p id="chIntro" style="margin-top:0;color:var(--ink-3)">
         {"Telegram, Discord, Slack, Bluesky, Mastodon and your LinkedIn profile publish straight from mrkd. Instagram, TikTok, Facebook, X, Threads, WhatsApp and LinkedIn company pages need each platform's approval first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
+      </p>
+      <p id="chIntroMeta" style="margin-top:0;color:var(--ink-3)" hidden>
+        {"Telegram, Discord, Slack, Bluesky, Mastodon, your LinkedIn profile, and a Facebook Page with its Instagram account (once connected below) publish straight from mrkd. TikTok, X, Threads, WhatsApp and LinkedIn company pages need each platform's approval first, so you post those yourself: schedule them as usual, and when one is due mrkd reminds you and gives you the final text, links and image."}
       </p>
       <p id="liMsg" class="pm-note" role="status" hidden />
       <div id="connList"><Skeleton rows={2} /></div>
@@ -3655,6 +3660,20 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         </p>
         <a class="btn" id="liConnect" href="/api/connections/linkedin/start">Connect LinkedIn</a>
         <p id="liOff" class="pm-note" hidden>{"LinkedIn sign-in is not set up yet. You can still post to LinkedIn by hand."}</p>
+      </div>
+      {/* Shown only when the operator set up a reviewed Meta app (meta_ready). */}
+      <div id="metaCard" hidden style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
+        <h3 style="margin:0 0 4px">Connect Facebook &amp; Instagram</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--ink-3)">
+          {"Sign in with Facebook and pick your Page. mrkd posts to the Page, and to the Instagram professional account linked to it. Instagram posts need one JPEG image; video and Reels are posted by hand for now."}
+          {" "}<a href="/help/channels" target="_blank" rel="noopener">How this works</a>
+        </p>
+        <a class="btn" href="/api/connections/meta/start">Connect Facebook &amp; Instagram</a>
+        <form id="metaPick" hidden onsubmit="return pickMetaPage(this)" style="margin-top:12px">
+          <label for="metaPage">Which Page should mrkd post to?</label>
+          <select id="metaPage" name="pageId" />
+          <button class="btn" type="submit">Use this Page</button>
+        </form>
       </div>
       <div style="border-top:1px solid var(--hairline-2);margin-top:14px;padding-top:14px">
         <h3 style="margin:0 0 4px">Connect Telegram</h3>
@@ -4429,6 +4448,17 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         });
       })();
       (function(){
+        var mo=new URLSearchParams(location.search).get('meta');
+        if(mo){
+          var mw={connected:'Facebook is connected. Posts to Facebook (and Instagram, if your Page has it linked) now publish from mrkd.',cancelled:'Facebook was not connected: the sign-in was cancelled.',
+            expired:'That Facebook sign-in took too long or was started by someone else. Try again.',failed:'Facebook did not complete the sign-in. Try again.',
+            nopages:'Facebook did not share any Page with mrkd. Sign in again and tick your Page.',pick:'Pick the Page mrkd should post to, below.',
+            limit:'Your plan has no channel left for Facebook and Instagram. Upgrade, or disconnect another channel.',unavailable:'Facebook sign-in is not set up on this server.'};
+          var mm=document.getElementById('liMsg');
+          if(mm&&Object.prototype.hasOwnProperty.call(mw,mo)){ mm.textContent=mw[mo]; mm.hidden=false; mm.style.color=mo==='connected'?'var(--ok)':'var(--ink-2)'; mm.tabIndex=-1; mm.focus(); }
+          if(mo==='pick') loadMetaPages();
+          return;
+        }
         var o=new URLSearchParams(location.search).get('linkedin'); if(!o) return;
         var words={connected:'LinkedIn is connected. Posts to LinkedIn now publish to your profile.',cancelled:'LinkedIn was not connected: the sign-in was cancelled.',
           expired:'That LinkedIn sign-in took too long or was started by someone else. Try again.',failed:'LinkedIn did not complete the sign-in. Try again.',
@@ -4437,21 +4467,42 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         m.textContent=words[o]; m.hidden=false; m.style.color=o==='connected'?'var(--ok)':'var(--ink-2)';
         m.tabIndex=-1; m.focus();
       })();
+      async function loadMetaPages(){
+        var r=await fetch('/api/connections/meta/pages'); var j=await r.json().catch(function(){ return {}; });
+        if(!r.ok){ pmToast(j.error||'Could not load your Pages'); return; }
+        document.getElementById('metaPage').innerHTML=(j.pages||[]).map(function(p){
+          return '<option value="'+esc(p.id)+'">'+esc(p.name)+(p.instagram?' (Instagram @'+esc(p.instagram)+')':' (no Instagram linked)')+'</option>'; }).join('');
+        document.getElementById('metaPick').hidden=false;
+      }
+      async function pickMetaPage(f){
+        var btn=f.querySelector('button'); btn.disabled=true;
+        try{
+          var r=await fetch('/api/connections/meta/pages',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pageId:f.pageId.value})});
+          var j=await r.json().catch(function(){ return {}; });
+          if(!r.ok){ pmToast(j.error||'Could not connect that Page'); return false; }
+          pmToast('Connected '+j.page+(j.instagram?' and Instagram @'+j.instagram:''),'ok');
+          f.hidden=true; await loadConnections();
+        } finally { btn.disabled=false; }
+        return false;
+      }
       async function loadConnections(){
         const r=await fetch('/api/connections');
         if(!r.ok){ document.getElementById('connList').innerHTML='<p class="pm-note">Could not load your channels \u2014 refresh to try again.</p>'; return; }
         const d=await r.json();
         const conns=d.connections||[];
         if(!d.linkedin_ready){ document.getElementById('liConnect').hidden=true; document.getElementById('liOff').hidden=false; }
+        if(d.meta_ready){ document.getElementById('metaCard').hidden=false; document.getElementById('chIntro').hidden=true; document.getElementById('chIntroMeta').hidden=false; }
         document.getElementById('connList').innerHTML=conns.length? conns.map(function(x){
-          var li=x.platform==='linkedin', expired=li&&x.expires_at&&x.expires_at<=Date.now();
+          var li=x.platform==='linkedin', meta=x.platform==='facebook'||x.platform==='instagram';
+          var expired=(li||meta)&&x.expires_at&&x.expires_at<=Date.now();
           return '<div class="pm-item" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
             +'<span style="flex:1;min-width:180px;font-weight:560">'+esc(pmPlat(x.platform))
-              +(li&&x.name?' <span class="muted" style="font-weight:400">'+esc(x.name)+'</span>':'')
-              +(expired?' <span class="pill pill-warn">sign-in expired</span>':' <span class="pill pill-ok">connected</span>')
+              +((li||meta)&&x.name?' <span class="muted" style="font-weight:400">'+esc(x.name)+'</span>':'')
+              +(expired?' <span class="pill pill-warn">'+(meta?'needs reconnecting':'sign-in expired')+'</span>':' <span class="pill pill-ok">connected</span>')
               +(li&&x.expires_at&&!expired?' <span class="pm-meta">until '+esc(new Date(x.expires_at).toLocaleDateString())+'</span>':'')
               +'</span>'
             +(li?'<a class="btn btn-sm adm" href="/api/connections/linkedin/start">'+(expired?'Reconnect':'Sign in again')+'</a>':'')
+            +(meta&&expired?'<a class="btn btn-sm adm" href="/api/connections/meta/start">Reconnect</a>':'')
             +'<span class="pm-note connState" id="connState-'+esc(x.platform)+'" style="flex-basis:100%;margin:0;font-size:12.5px"></span>'
             +'<button type="button" class="btn btn-sm connCheck adm" data-platform="'+esc(x.platform)+'">Check</button>'
             +'<button type="button" class="btn btn-sm btn-danger connDel adm" data-platform="'+esc(x.platform)+'">Disconnect</button>'
@@ -4539,8 +4590,8 @@ export var Settings = () => <Layout title={`Settings \u2014 ${PRODUCT_NAME}`} ch
         return false; }
       async function disconnect(platform){
         var name=pmPlat(platform);
-        if(!confirm('Disconnect '+name+'? '+(platform==='linkedin'
-          ? 'LinkedIn posts will then be posted by hand, with a reminder when each one is due.'
+        if(!confirm('Disconnect '+name+'? '+(platform==='linkedin'||platform==='facebook'||platform==='instagram'
+          ? name+' posts will then be posted by hand, with a reminder when each one is due.'
           : 'mrkd stops posting to it. Posts scheduled for it will not go out until you connect it again.'))) return;
         const r=await fetch('/api/connections/'+encodeURIComponent(platform),{method:'DELETE'});
         if(!r.ok){ pmToast((await r.json()).error||'Could not disconnect'); return; }

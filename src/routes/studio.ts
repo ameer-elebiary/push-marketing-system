@@ -48,6 +48,7 @@ import { loadPostMedia } from "../publish/media";
 import { preparePost } from "../publish/prepare";
 import { checkSchedulable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
+import { lapseMetaConnection } from "../notify/meta-expiry";
 import { makeVideoFn, MOTION_PROMPT } from "../ai/video";
 
 /**
@@ -899,6 +900,7 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   const media = await loadPostMedia(c.env, post, post.platform);
   const ready = await preparePost(c.env, post);
   const result = await publishToChannel(ready, resolved.conn, fetch, media);
+  if (!result.ok && result.reconnect) await lapseMetaConnection(c.env, accountId).catch(() => false);
   // A permanent block is the caller's problem to fix (connect the channel), not
   // an upstream failure, so it answers 409 rather than 502.
   if (!result.ok) {
@@ -1213,10 +1215,11 @@ studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {
 });
 studioRoutes.get("/calendar", requireRole("viewer"), async (c) => {
   const posts = await listPosts(c.env.DB, c.get("accountId"));
-  // Which channels a person posts by hand for this account: LinkedIn only
-  // when no live sign-in, the rest always.
-  const li = await resolveConnection(c.env, c.get("accountId"), "linkedin").catch(() => null);
-  const byHand = (p) => needsHand(p, p === "linkedin" ? li : null);
+  // Which channels a person posts by hand for this account: LinkedIn,
+  // Facebook and Instagram only when not connected, the rest always.
+  const conns = new Map<string, any>();
+  for (const p of ["linkedin", "facebook", "instagram"]) conns.set(p, await resolveConnection(c.env, c.get("accountId"), p).catch(() => null));
+  const byHand = (p) => needsHand(p, conns.get(p) ?? null);
   const items = posts.filter((p) => p.scheduled_at != null || p.published_at != null).map((p) => ({
     id: p.id,
     when: p.published_at ?? p.scheduled_at,

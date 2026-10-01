@@ -9,11 +9,11 @@ const json = (status: number, body: any) =>
 
 describe("verifyConnection", () => {
   it("covers every platform with a connector", () => {
-    expect(VERIFIABLE.sort()).toEqual(["bluesky", "discord", "linkedin", "mastodon", "scroll", "slack", "telegram"]);
+    expect(VERIFIABLE.sort()).toEqual(["bluesky", "discord", "facebook", "instagram", "linkedin", "mastodon", "scroll", "slack", "telegram"]);
   });
 
   it("refuses a platform it has no check for", async () => {
-    const res = await verifyConnection("instagram", {}, (async () => {
+    const res = await verifyConnection("tiktok", {}, (async () => {
       throw new Error("must not be called");
     }) as never);
     expect(res.ok).toBe(false);

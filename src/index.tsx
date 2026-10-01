@@ -70,6 +70,8 @@ import { setNotifyPrefs } from "./db/notifications";
 import { verifyUnsubscribeToken } from "./notify/unsubscribe";
 import { PublicReport } from "./ui/report";
 import { mediaHeaders, parseRange, serveMedia } from "./mw/media-response";
+import { mediaLinkRoutes } from "./mw/media-link";
+import { lapseMetaConnection } from "./notify/meta-expiry";
 import { clientReviewApi, clientReviewPublic } from "./routes/client-review";
 import { HELP_SLUGS, HelpArticle, HelpIndex } from "./ui/help";
 
@@ -133,6 +135,8 @@ app.route("/api/client-review", clientReviewApi);
 // A client's review page: public, keyed by the secret in the path, never cached.
 app.route("/c", clientReviewPublic);
 app.route("/hooks/sales", salesHookRoutes);
+// One-hour signed links to a single stored image, for Instagram to fetch.
+app.route("/", mediaLinkRoutes);
 app.get("/api/me", requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(c.get("userId")).all();
   return c.json({ email: results[0]?.email });
@@ -443,6 +447,10 @@ async function runScheduledPublish(env: Env) {
         });
         published++;
       } else {
+        // Meta refused the token: the connection lapses (admins told) and the
+        // post stays scheduled, so the next sweep hands it to a person instead
+        // of abandoning it.
+        if (res.reconnect && (await lapseMetaConnection(env, post.account_id).catch(() => false))) continue;
         await handlePublishFailure(env, post, res.error, res.permanent);
       }
     } catch (e) {

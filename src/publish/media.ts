@@ -1,4 +1,5 @@
 import type { Env } from "../types";
+import { signedMediaUrl } from "../mw/media-link";
 
 /**
  * Loading a post's generated image for publishing.
@@ -16,6 +17,9 @@ export const MEDIA_LIMITS = {
   mastodon: 8 * 1024 * 1024,
   // Conservative: LinkedIn's own ceiling is by pixels (36M), not bytes.
   linkedin: 8 * 1024 * 1024,
+  // Page /photos: 10 MB. Instagram: 8 MB, JPEG only (checked in channels/meta.ts).
+  facebook: 10 * 1024 * 1024,
+  instagram: 8 * 1024 * 1024,
 };
 
 /**
@@ -49,6 +53,8 @@ export interface PostMedia {
   fallbackNote?: string | null;
   /** Description of the image itself; null for posts whose image predates it. */
   alt: string | null;
+  /** Instagram only: a one-hour signed public link to this file (it fetches the image itself). */
+  url?: string;
 }
 
 /**
@@ -98,6 +104,7 @@ export async function loadPostMedia(env: Env, post, platform?: string): Promise<
       contentType: info.contentType,
       alt: post.image_alt ?? null,
       fallbackNote: info.fallbackNote,
+      ...(platform === "instagram" && env.CREDENTIALS_KEY && env.APP_ORIGIN ? { url: await signedMediaUrl(env.CREDENTIALS_KEY, env.APP_ORIGIN, info.key) } : {}),
     };
   } catch {
     return null;

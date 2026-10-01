@@ -145,7 +145,7 @@ describe("publishToChannel", () => {
     // These have no connector. Answering `ok` here marked the post published
     // and wrote "Published to instagram" into an append-only audit log while
     // nothing left the building.
-    for (const platform of ["instagram", "facebook", "x", "tiktok", "threads"]) {
+    for (const platform of ["x", "tiktok", "threads"]) {
       const res = await publishToChannel({ ...post, platform }, null, (async () => {
         throw new Error("must not be called");
       }) as any);
@@ -158,8 +158,8 @@ describe("publishToChannel", () => {
 
   it("refuses a platform with no connector even when credentials are supplied", async () => {
     const res = await publishToChannel(
-      { ...post, platform: "instagram" },
-      { platform: "instagram", creds: { botToken: "t", chatId: "c" } },
+      { ...post, platform: "tiktok" },
+      { platform: "tiktok", creds: { botToken: "t", chatId: "c" } },
       (async () => { throw new Error("must not be called"); }) as any,
     );
     expect(res.ok).toBe(false);
