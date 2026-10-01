@@ -32,6 +32,10 @@ export interface Env {
   SELF_HOSTED_TOKEN?: string;
   /** Your own video model (Wan, LTX-Video), behind a URL. See src/ai/video.ts. */
   VIDEO_ENDPOINT?: string;
+  /** "veo" turns on Google Veo video (paid per second) with GEMINI_API_KEY. */
+  VIDEO_PROVIDER?: string;
+  /** Veo model id; setting it also turns Veo on. Default veo-3.1-fast-generate-preview. */
+  GEMINI_VIDEO_MODEL?: string;
   EMAIL_FROM?: string;
 
   // --- secrets (wrangler secret put). All optional: the code degrades rather

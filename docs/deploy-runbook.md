@@ -243,6 +243,7 @@ Do not change a secret that is already set unless you mean to.
 | `STRIPE_AUTOMATIC_TAX` | secret (`1`) | Optional. Only after Stripe Tax is set up | No tax in checkout. Set without Stripe Tax: checkout fails |
 | `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_ENV`, `PADDLE_PRICE_<PLAN>_<INTERVAL>` (6) | secret | Only with `BILLING_PROVIDER=paddle` | Paddle is off |
 | `GEMINI_API_KEY` | secret | Optional | Images use Workers AI |
+| `VIDEO_PROVIDER` (`veo`), `GEMINI_VIDEO_MODEL` | var | Optional. Either one turns on Google Veo video with `GEMINI_API_KEY`. **Paid**, no free tier: Fast is about $0.10 a second at 720p (a 6 s video is about $0.60). Default model `veo-3.1-fast-generate-preview`; `veo-3.1-lite-generate-preview` is half the price. Tried after `VIDEO_ENDPOINT` and Higgsfield | No Veo video. A Gemini key alone never starts video billing |
 | `SEARCH_API_KEY` | secret | Optional (Tavily) | Research has no web search |
 | `HF_API_KEY`, `HF_API_SECRET` | secret | Optional (both or neither) | No Higgsfield video |
 | `SCROLL_ADMIN_KEY` | secret | Optional | Operator console shows no Scroll ROI |

@@ -49,6 +49,7 @@ Set with `npx wrangler secret put NAME`. Run `npx wrangler secret list` first. *
 | `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_ENV`, 6 × `PADDLE_PRICE_...` | Only with Paddle | Paddle, Developer tools. Webhook URL `https://mrkd.pushholding.com/api/billing/paddle/webhook` |
 | `ERROR_WEBHOOK_URL` | Strongly advised | An ntfy topic or a Zapier/Make/n8n catch hook. **Not** a Slack or Discord URL (they reject the JSON, silently) |
 | `GEMINI_API_KEY` | Optional | aistudio.google.com. Unset: images use Workers AI |
+| `VIDEO_PROVIDER=veo` or `GEMINI_VIDEO_MODEL` | Optional, paid | Turns on Google Veo video on the Gemini key. Needs billing on the key (no free tier). About $0.60 per 6 s video on the default Fast model |
 | `SEARCH_API_KEY` | Optional | tavily.com. Unset: research has no web search |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Optional | linkedin.com/developers app. Redirect `https://mrkd.pushholding.com/api/connections/linkedin/callback` |
 | `META_APP_ID`, `META_APP_SECRET` | Optional, after Meta App Review | developers.facebook.com app (see `docs/meta-setup.md`). Redirect `https://mrkd.pushholding.com/api/connections/meta/callback`. Unset: Facebook and Instagram stay hand-posted |

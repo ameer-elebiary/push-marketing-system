@@ -49,7 +49,7 @@ import { preparePost } from "../publish/prepare";
 import { checkSchedulable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { lapseMetaConnection } from "../notify/meta-expiry";
-import { isMp4, makeVideoFn, MOTION_PROMPT } from "../ai/video";
+import { isMp4, makeVideoFn, MOTION_PROMPT, VideoError } from "../ai/video";
 
 /**
  * resolveConnection now throws when a row exists but will not decrypt, so that
@@ -1169,11 +1169,15 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
  */
 async function videoFor(c, post) {
   const make = makeVideoFn(c.env);
-  if (!make) return { error: "video generation is not set up \u2014 point VIDEO_ENDPOINT at your own model", status: 503 as const };
+  if (!make) return { error: "video generation is not set up \u2014 the workspace operator needs to add a video provider (self-hosted, Higgsfield or Google Veo)", status: 503 as const };
   if (!post.image_key) return { error: "generate an image for this post first \u2014 the video animates it", status: 400 as const };
   const img = await c.env.MEDIA.get(post.image_key);
   if (!img) return { error: "this post's image is missing \u2014 generate it again", status: 400 as const };
-  const video = await make(new Uint8Array(await img.arrayBuffer()), MOTION_PROMPT);
+  const video = await make(new Uint8Array(await img.arrayBuffer()), MOTION_PROMPT).catch((e) => {
+    if (e instanceof VideoError) return e;
+    throw e;
+  });
+  if (video instanceof VideoError) return { error: video.message, status: (video.permanent ? 422 : 502) as 422 | 502 };
   if (!video) return { error: "video generation failed \u2014 please try again", status: 502 as const };
   return { video };
 }

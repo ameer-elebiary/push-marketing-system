@@ -2,6 +2,9 @@
 ANTHROPIC_API_KEY=
 # Optional. Unset means image generation stays on Workers AI.
 GEMINI_API_KEY=
+# Optional, paid: short videos with Google Veo on the same key. Off unless one is set.
+# VIDEO_PROVIDER=veo
+# GEMINI_VIDEO_MODEL=veo-3.1-fast-generate-preview
 RESEND_API_KEY=
 CREDENTIALS_KEY=
 STRIPE_SECRET_KEY=
