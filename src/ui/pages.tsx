@@ -181,12 +181,52 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
         .lp-toggle{margin:16px 0 0;text-align:center;font-size:13.5px;color:var(--ink-3)}
         .lp-toggle a,.lp-link{color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none}
         .lp-link{font:inherit;font-weight:600;background:none;border:0;padding:0;min-height:0;box-shadow:none}
+        /* Example mocks lower down: the English app, left to right, marked with the Example badge.
+           They show what the text beside them says, so screen readers skip them. */
+        .lp-split{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(28px,5vw,64px);align-items:center}
+        .lp-mock{background:var(--glass-1);border-radius:var(--r-panel);padding:clamp(16px,2.2vw,22px);
+          box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-2)}
+        .lp-mock .hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+        .lp-mock .hd h3{margin:0;font-size:15px}
+        .lp-occ{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--hairline-2)}
+        .lp-occ .d{text-align:center;line-height:1.1;border-radius:10px;background:var(--glass-2);box-shadow:inset 0 0 0 1px var(--hairline-2);padding:6px 0}
+        .lp-occ .d small{display:block;font-size:11px;color:var(--ink-3);font-weight:600}
+        .lp-occ .d b{font-size:17px;font-variant-numeric:tabular-nums}
+        .lp-occ .n{font-size:14.5px;font-weight:650;color:var(--ink)}
+        .lp-occ .s{display:block;font-size:12.5px;color:var(--ink-3);margin-top:3px}
+        .lp-fbtn{display:inline-flex;align-items:center;white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--ink);
+          background:var(--glass-1);border-radius:var(--r-control);padding:6px 11px;box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+        .lp-fbtn.acc{background:var(--accent);color:#fff;box-shadow:none}
+        .lp-duo .lp-mock,.lp-duo .lp-phone{margin-top:26px}
+        .lp-phone{position:relative;width:min(100%,272px);border-radius:34px;padding:10px;background:var(--ink);box-shadow:var(--shadow-2)}
+        .lp-phone>.lp-ex{position:absolute;top:-12px;inset-inline-end:-14px;box-shadow:0 0 0 3px var(--ground)}
+        .lp-phone .scr{border-radius:25px;background:var(--ground);padding:26px 16px 18px;min-height:380px}
+        .lp-phone .url{font-size:11px;color:var(--ink-3);text-align:center;margin:-12px 0 18px}
+        .lp-phone .nm{display:block;font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+        .lp-phone .sub{display:block;font-size:12.5px;color:var(--ink-3);margin:4px 0 16px}
+        .lp-blink{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 13px;margin-top:8px;border-radius:12px;
+          background:var(--glass-solid);box-shadow:var(--shadow-1),inset 0 0 0 1px var(--hairline);font-size:13.5px;font-weight:600}
+        .lp-blink i{font-style:normal;font-size:11.5px;font-weight:650;color:var(--accent-ink);background:var(--accent-wash);border-radius:980px;padding:2px 8px;white-space:nowrap}
+        .lp-phone .made{margin-top:18px;text-align:center;font-size:11px;color:var(--ink-3)}
+        .lp-rev .meta{display:block;font-size:12.5px;color:var(--ink-3);font-weight:600;padding-top:10px;border-top:1px solid var(--hairline-2)}
+        .lp-rev .tx{margin:8px 0 12px;font-size:14.5px;line-height:1.45;color:var(--ink)}
+        .lp-rev .act{display:flex;gap:8px;flex-wrap:wrap}
+        .lp-role{background:var(--glass-1);border-radius:var(--r-panel);padding:clamp(18px,2.4vw,24px);box-shadow:inset 0 0 0 1px var(--hairline),var(--shadow-1)}
+        .lp-frag{margin:16px 0 4px;padding:14px;border-radius:12px;background:var(--ground);box-shadow:inset 0 0 0 1px var(--hairline-2);font-size:13px}
+        .lp-frag .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+        .lp-frag .q{font-size:12px;color:var(--ink-3);font-weight:600}
+        .lp-frag .tx{margin:10px 0 12px;font-size:14px;line-height:1.45;color:var(--ink)}
+        .lp-frag .kv{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-top:1px solid var(--hairline-2);margin-top:8px}
+        .lp-frag .kv span{color:var(--ink-3)}
+        .lp-frag .kv b{font-size:18px;font-variant-numeric:tabular-nums}
+        .lp-frag .kv b.ok{color:var(--ok)}
+        .lp-frag .logo{font-size:11px;font-weight:650;color:var(--ink-3);border:1px dashed var(--hairline-strong);border-radius:6px;padding:3px 8px}
         /* Arabic display type: taller lines so dots and descenders are not clipped, no ch cap. */
         .lp-display:lang(ar){line-height:1.25;max-width:none;font-size:clamp(50px,9.5vw,112px)}
         @media (max-width:860px){
           .lp-hero{padding-bottom:0}
           .lp-mark{position:static;display:block;height:220px;margin:36px 0 -30px;margin-inline:auto -70px}
-          .lp-proof .pm-wrap,.lp-lang .pm-wrap,.lp-start-band .pm-wrap,.lp-duo{grid-template-columns:1fr}
+          .lp-proof .pm-wrap,.lp-lang .pm-wrap,.lp-start-band .pm-wrap,.lp-duo,.lp-split{grid-template-columns:1fr}
           .lp-bsteps{grid-template-columns:repeat(2,minmax(0,1fr))}
           .lp-shot{grid-template-columns:1fr}
           .lp-rail{display:none}
@@ -288,22 +328,43 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
       <div class="pm-wrap">
         <h2 class="mk-h2">{t.teams.h2}</h2>
         <div class="lp-for">
-          <div>
+          <div class="lp-role">
             <h3 class="lp-for-h">{t.teams.inhouse}</h3>
+            <div class="lp-frag" aria-hidden="true" dir={rtl ? "ltr" : undefined}>
+              <div class="top" lang={rtl ? "en" : undefined}><Steps at={2} label="In review" /><span class="q">{"1 of 2 approvals"}</span></div>
+              <p class="tx" lang={rtl ? "en" : undefined}>{"Friday is filter coffee day. Bring a friend, the second cup is on us."}</p>
+              <div class="top"><span style="display:flex;gap:8px" lang={rtl ? "en" : undefined}><span class="lp-fbtn acc">Approve</span><span class="lp-fbtn">Reject</span></span><span class="lp-ex" lang={rtl ? HTML_LANG[locale] : undefined} dir={rtl ? "rtl" : undefined}>{t.proof.badge}</span></div>
+            </div>
             <ul class="lp-checks">{t.teams.inList.map((s) => <li><Check />{s}</li>)}</ul>
           </div>
-          <div>
+          <div class="lp-role">
             <h3 class="lp-for-h">{t.teams.agencies}</h3>
+            <div class="lp-frag" aria-hidden="true" dir={rtl ? "ltr" : undefined}>
+              <div class="top" lang={rtl ? "en" : undefined}><b>{"Nimbus Coffee \xB7 October report"}</b><span class="logo">{"Your logo"}</span></div>
+              <div class="kv" lang={rtl ? "en" : undefined}><span>Revenue</span><b class="ok">{"$1,030"}</b></div>
+              <div class="kv" lang={rtl ? "en" : undefined}><span>Spend</span><b>{"$310"}</b></div>
+              <div class="top" style="margin-top:6px"><span class="q" lang={rtl ? "en" : undefined}>{"Shared with the client as a live link"}</span><span class="lp-ex" lang={rtl ? HTML_LANG[locale] : undefined} dir={rtl ? "rtl" : undefined}>{t.proof.badge}</span></div>
+            </div>
             <ul class="lp-checks">{t.teams.agList.map((s) => <li><Check />{s}</li>)}</ul>
           </div>
         </div>
       </div>
     </section>
     <section class="mk-band">
-      <div class="pm-wrap">
-        <h2 class="mk-h2">{t.occasions.h2}</h2>
-        <p class="mk-lede" style="margin-top:14px">{b(t.occasions.lede)}</p>
-        <p class="lp-small">{b(t.occasions.small)}</p>
+      <div class="pm-wrap lp-split">
+        <div>
+          <h2 class="mk-h2">{t.occasions.h2}</h2>
+          <p class="mk-lede" style="margin-top:14px">{b(t.occasions.lede)}</p>
+          <p class="lp-small">{b(t.occasions.small)}</p>
+        </div>
+        <div class="lp-mock" aria-hidden="true" dir={rtl ? "ltr" : undefined}>
+          <div class="hd"><h3 lang={rtl ? "en" : undefined}>Coming up</h3><span class="lp-ex" lang={rtl ? HTML_LANG[locale] : undefined} dir={rtl ? "rtl" : undefined}>{t.proof.badge}</span></div>
+          <div lang={rtl ? "en" : undefined}>
+            <div class="lp-occ"><span class="d"><small>Nov</small><b>27</b></span><span><span class="n">White Friday</span><span class="s">{"3 posts drafted"}</span></span><Steps at={2} label="In review" /></div>
+            <div class="lp-occ"><span class="d"><small>Feb</small><b>{"\u22488"}</b></span><span><span class="n">Ramadan</span><span class="s">{"Expected date. The moon can move it a day."}</span></span><span class="lp-fbtn acc">Draft 3 posts</span></div>
+            <div class="lp-occ"><span class="d"><small>Mar</small><b>21</b></span><span><span class="n">{"Mother's Day"}</span><span class="s">{"A run-up post, the day, a last call"}</span></span><span class="lp-fbtn">Draft 3 posts</span></div>
+          </div>
+        </div>
       </div>
     </section>
     <section class="mk-band tint">
@@ -311,10 +372,29 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
         <div>
           <h2 class="mk-h2">{t.bio.h2}</h2>
           <p class="mk-lede" style="margin-top:14px">{b(t.bio.lede)}</p>
+          <div class="lp-phone" aria-hidden="true" dir={rtl ? "ltr" : undefined}>
+            <span class="lp-ex" lang={rtl ? HTML_LANG[locale] : undefined} dir={rtl ? "rtl" : undefined}>{t.proof.badge}</span>
+            <div class="scr" lang={rtl ? "en" : undefined}>
+              <div class="url">{"/b/nimbus-coffee"}</div>
+              <b class="nm">Nimbus Coffee</b><span class="sub">From our latest posts</span>
+              <div class="lp-blink">{"Order the new single-origin"}<i>412 visits</i></div>
+              <div class="lp-blink">{"Book a Saturday cupping"}<i>128 visits</i></div>
+              <div class="lp-blink">{"Find the caf\u00E9"}<i>96 visits</i></div>
+              <div class="made">{"Made with mrkd"}</div>
+            </div>
+          </div>
         </div>
         <div>
           <h2 class="mk-h2">{t.review.h2}</h2>
           <p class="mk-lede" style="margin-top:14px">{t.review.lede}</p>
+          <div class="lp-mock lp-rev" aria-hidden="true" dir={rtl ? "ltr" : undefined}>
+            <div class="hd"><h3 lang={rtl ? "en" : undefined}>{"Posts for your review"}</h3><span class="lp-ex" lang={rtl ? HTML_LANG[locale] : undefined} dir={rtl ? "rtl" : undefined}>{t.proof.badge}</span></div>
+            <div lang={rtl ? "en" : undefined}>
+              <span class="meta">{"Nimbus Coffee \xB7 Instagram \xB7 Fri 10:00"}</span>
+              <p class="tx">{"We roast Monday, it's on your desk Wednesday. Order by Sunday night."}</p>
+              <div class="act"><span class="lp-fbtn acc">Looks good</span><span class="lp-fbtn">Ask for changes</span></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
