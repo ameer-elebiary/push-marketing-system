@@ -81,7 +81,8 @@ function reelLayout(o,measure){
       y+=h+gap;
     });
   }
-  if(o.brand&&o.preset!=='brand') blocks.push({text:o.brand, lines:[o.brand], rtl:brandRtl, size:34, weight:700, lh:48, top:z.y0, bottom:z.y0+48, x:brandRtl?z.x1:z.x0, align:'start', start:0, end:o.dur, alpha:0.85, caps:true, shadow:true});
+  // A brand-kit logo takes the brand name's place at the top.
+  if(o.brand&&o.preset!=='brand'&&!o.logo) blocks.push({text:o.brand, lines:[o.brand], rtl:brandRtl, size:34, weight:700, lh:48, top:z.y0, bottom:z.y0+48, x:brandRtl?z.x1:z.x0, align:'start', start:0, end:o.dur, alpha:0.85, caps:true, shadow:true});
   return {W:W, H:H, preset:o.preset, dur:o.dur, zone:z, blocks:blocks, panel:panel, captions:n};
 }
 // A minimal MP4 (ftyp, moov first for fast start, mdat) holding one H.264 track.
@@ -130,6 +131,14 @@ function reelCover(ctx,img,x,y,w,h,scale,dx){
   var s=Math.max(w/img.width,h/img.height)*scale, iw=img.width*s, ih=img.height*s;
   ctx.drawImage(img,x+(w-iw)/2+(dx||0),y+(h-ih)/2,iw,ih);
 }
+// A logo inside maxW x maxH, its shape kept.
+function reelFitLogo(w,h,maxW,maxH){ var s=Math.min(maxW/Math.max(1,w),maxH/Math.max(1,h)); return {w:Math.round(w*s), h:Math.round(h*s)}; }
+// On a white plate: any logo, dark or light, reads on any picture. r: {x,y,w,h,pad}.
+function reelLogo(ctx,img,r){
+  ctx.save(); ctx.shadowColor='rgba(0,0,0,0.25)'; ctx.shadowBlur=12; ctx.fillStyle='#fff';
+  reelRound(ctx,r.x-r.pad,r.y-r.pad,r.w+2*r.pad,r.h+2*r.pad,16); ctx.fill(); ctx.shadowBlur=0;
+  ctx.drawImage(img,r.x,r.y,r.w,r.h); ctx.restore();
+}
 function reelRound(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 function reelDraw(ctx,sc,t){
   var W=sc.W, H=sc.H, p=Math.min(1,t/sc.dur), z=sc.zone, g;
@@ -153,10 +162,14 @@ function reelDraw(ctx,sc,t){
     ctx.save(); reelRound(ctx,ix,iy,iw,ih,28); ctx.clip(); reelCover(ctx,sc.img,ix,iy,iw,ih,1+0.06*p,0); ctx.restore();
     if(sc.panel){
       var a=reelEase((t-0.2)/0.6), pw=(sc.panel.x1-sc.panel.x0)*a, px=sc.panel.rtl?sc.panel.x1-pw:sc.panel.x0;
-      if(pw>1){ ctx.fillStyle=REEL_COBALT; reelRound(ctx,px,sc.panel.top,pw,sc.panel.bottom-sc.panel.top,24); ctx.fill(); }
+      if(pw>1){ ctx.fillStyle=sc.color||REEL_COBALT; reelRound(ctx,px,sc.panel.top,pw,sc.panel.bottom-sc.panel.top,24); ctx.fill(); }
     }
   }
   sc.blocks.forEach(function(b){ reelDrawBlock(ctx,sc,b,t); });
+  if(sc.logo){
+    var f=reelFitLogo(sc.logo.naturalWidth||sc.logo.width,sc.logo.naturalHeight||sc.logo.height,300,96);
+    ctx.globalAlpha=reelEase(t/0.5); reelLogo(ctx,sc.logo,{x:z.x0+16, y:z.y0+16, w:f.w, h:f.h, pad:16});
+  }
   ctx.restore();
 }
 function reelDrawBlock(ctx,sc,b,t){
@@ -181,7 +194,7 @@ function reelDrawBlock(ctx,sc,b,t){
   if(b.solo){
     // Under the last line, sized to that line as drawn (measured in the loaded face).
     var w=ctx.measureText(b.lines[b.lines.length-1]).width;
-    var u=w*0.6*reelEase((t-b.start-0.15)/0.5); ctx.shadowBlur=0; ctx.fillStyle=REEL_COBALT;
+    var u=w*0.6*reelEase((t-b.start-0.15)/0.5); ctx.shadowBlur=0; ctx.fillStyle=sc.color||REEL_COBALT;
     ctx.fillRect(b.x-u/2,b.top+b.lines.length*b.lh+8,u,12);
   }
   ctx.restore();
@@ -263,10 +276,12 @@ function reelLoadImage(url){
 function reelScene(st){
   var ctx=reelEl('reelCanvas').getContext('2d');
   var preset=(document.querySelector('input[name="reelStyle"]:checked')||{}).value||'clean';
+  var logo=reelEl('reelBrand').checked?st.logo:null;
   var lines=reelEl('reelLines').value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean).slice(0,4);
-  var sc=reelLayout({preset:preset, dur:Number(reelEl('reelDur').value)||10, lines:lines, brand:reelEl('reelBrand').checked?st.brand:''},
+  var sc=reelLayout({preset:preset, dur:Number(reelEl('reelDur').value)||10, lines:lines, brand:reelEl('reelBrand').checked?st.brand:'', logo:!!logo},
     function(text,font){ ctx.font=font; return ctx.measureText(text).width; });
-  sc.img=st.img; sc.bg=st.bg; return sc;
+  // The brand kit, when there is one: its colour for the panel and underline, its logo at the top.
+  sc.img=st.img; sc.bg=st.bg; sc.logo=logo; sc.color=st.kit&&/^#[0-9a-fA-F]{6}$/.test(st.kit.primary||'')?st.kit.primary:REEL_COBALT; return sc;
 }
 function reelPreview(st){
   var ctx=reelEl('reelCanvas').getContext('2d'), t0=performance.now();
@@ -284,11 +299,11 @@ function reelBusy(st,on){
   reelEl('reelProg').hidden=!on;
   reelEl('reelCancel').textContent=on?'Cancel':'Close';
 }
-async function reelOpenFor(post,brand,onSaved){
+async function reelOpenFor(post,brand,onSaved,kit){
   if(!post) return;
   if(!post.image_key){ pmToast('Make an image first. A reel is made from the post’s image.','info'); return; }
   var dlg=reelEl('reelDlg'); if(!dlg) return;
-  var st={post:post, brand:brand||'', onSaved:onSaved, open:true, busy:false, cancel:false, cfg:null};
+  var st={post:post, brand:brand||'', kit:kit||null, logo:null, onSaved:onSaved, open:true, busy:false, cancel:false, cfg:null};
   __reel=st;
   reelEl('reelLines').value=reelCaptionLines(post.body,4).join('\n');
   reelEl('reelLines').lang=reelIsRtl(post.body)?'ar':'';
@@ -302,6 +317,7 @@ async function reelOpenFor(post,brand,onSaved){
     // Layout measures text: measuring before the face is in gives the fallback's widths.
     if(document.fonts.ready) await document.fonts.ready;
   }catch(e){ reelEl('reelErr').textContent='Could not load this post’s image. Make the image again, then try.'; return; }
+  if(kit&&kit.logo_key) st.logo=await reelLoadImage('/media/'+encodeURIComponent(kit.logo_key)).catch(function(){ return null; });
   if(__reel!==st||!st.open) return;
   st.bg=reelBlur(st.img);
   st.cfg=await reelPickCodec();

@@ -45,10 +45,23 @@ export async function deleteFact(db, accountId, factId) {
   await db.prepare("DELETE FROM brand_facts WHERE id = ? AND account_id = ?").bind(factId, accountId).run();
 }
 export async function listBrandImageKeys(db, accountId, brandId, limit = 1e4) {
+  // Every file the brand owns: post images, the plain originals of branded ones, and its logo.
   const { results } = await db.prepare(
-    "SELECT image_key FROM posts WHERE account_id = ? AND brand_id = ? AND image_key IS NOT NULL LIMIT ?"
-  ).bind(accountId, brandId, limit).all();
-  return results.map((r) => r.image_key);
+    `SELECT image_key AS k FROM posts WHERE account_id = ? AND brand_id = ? AND image_key IS NOT NULL
+     UNION SELECT image_plain_key FROM posts WHERE account_id = ? AND brand_id = ? AND image_plain_key IS NOT NULL
+     UNION SELECT kit_logo_key FROM brands WHERE account_id = ? AND id = ? AND kit_logo_key IS NOT NULL LIMIT ?`
+  ).bind(accountId, brandId, accountId, brandId, accountId, brandId, limit).all();
+  return results.map((r) => r.k);
+}
+/** Colours and font; null clears one. Only the fields given are touched. */
+export async function setBrandKit(db, accountId, brandId, kit: { primary?: string | null; accent?: string | null; font?: string | null }) {
+  const cols = { primary: "kit_primary", accent: "kit_accent", font: "kit_font" };
+  const set = Object.keys(cols).filter((k) => kit[k] !== undefined);
+  if (!set.length) return;
+  await db.prepare(`UPDATE brands SET ${set.map((k) => `${cols[k]} = ?`).join(", ")} WHERE id = ? AND account_id = ?`).bind(...set.map((k) => kit[k]), brandId, accountId).run();
+}
+export async function setBrandLogo(db, accountId, brandId, key) {
+  await db.prepare("UPDATE brands SET kit_logo_key = ? WHERE id = ? AND account_id = ?").bind(key, brandId, accountId).run();
 }
 export async function deleteBrandCascade(db, accountId, brandId) {
   await db.batch([

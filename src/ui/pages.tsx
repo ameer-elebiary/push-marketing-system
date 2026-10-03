@@ -1,5 +1,6 @@
 import { raw } from "hono/html";
 import { REEL_JS } from "./reel";
+import { BRANDED_JS } from "./branded";
 import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark, statusLabel } from "./design";
 import { MARK_INNER, MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
 import { CONTENT_LANGUAGES } from "../brain/assembler";
@@ -1009,6 +1010,29 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             <button type="button" class="btn" onclick="addFact()">Add</button>
           </div>
         </Panel>
+        {/* The brand kit: used by branded images and the reel maker. */}
+        <Panel title="Brand kit" sub="Logo, colours and headline font for branded images and reels.">
+          <div class="pm-row" style="gap:10px;align-items:center;margin-bottom:10px">
+            <img id="kitLogo" alt="Brand logo" hidden style="height:44px;max-width:140px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:var(--r-inner);padding:4px" />
+            <input type="file" id="kitLogoFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="uploadLogo(this)" />
+            <button type="button" class="btn btn-sm" onclick="document.getElementById('kitLogoFile').click()">Upload logo</button>
+            <button type="button" class="btn btn-sm btn-quiet" id="kitLogoDel" hidden onclick="removeLogo()">Remove</button>
+          </div>
+          <p class="pm-meta" style="margin:0 0 10px">PNG, JPEG or WebP, up to 2 MB. A logo on a clear background looks best.</p>
+          <div class="pm-row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
+            <div><label for="kitPrimary">Primary</label><input type="color" id="kitPrimary" value="#0071E3" style="width:56px;height:36px;padding:2px;margin:0" /></div>
+            <div><label for="kitAccent">Accent</label><input type="color" id="kitAccent" value="#FFFFFF" style="width:56px;height:36px;padding:2px;margin:0" /></div>
+            <div style="flex:1;min-width:150px">
+              <label for="kitFont">Headline font</label>
+              <select id="kitFont" style="margin:0">
+                <option value="onest">Onest (modern sans)</option>
+                <option value="alexandria">Alexandria (Arabic first)</option>
+                <option value="serif">Classic serif</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-sm btn-accent" onclick="saveKit()">Save kit</button>
+          </div>
+        </Panel>
         <Panel title="Approvals" sub="Who signs off before a post goes out.">
           {/* The rules are set in one place, Settings. This only says what they are. */}
           <p id="approvalState" class="pm-note" style="margin:0 0 10px" />
@@ -1096,13 +1120,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           <legend>Style</legend>
           <label><input type="radio" name="reelStyle" value="clean" checked /> Clean <span class="pm-meta">slow zoom, captions rise in</span></label>
           <label><input type="radio" name="reelStyle" value="bold" /> Bold <span class="pm-meta">big words, one at a time</span></label>
-          <label><input type="radio" name="reelStyle" value="brand" /> Brand <span class="pm-meta">whole image, cobalt lower third</span></label>
+          <label><input type="radio" name="reelStyle" value="brand" /> Brand <span class="pm-meta">whole image, brand-colour lower third</span></label>
         </fieldset>
         <label for="reelDur">Length <output id="reelDurOut" for="reelDur">10 s</output></label>
         <input type="range" id="reelDur" min="8" max="15" step="1" value="10" />
         <label for="reelLines">Captions, one per line (up to 4)</label>
         <textarea id="reelLines" dir="auto" rows={4} />
-        <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelBrand" checked style="width:auto;margin:0" /> Show the brand name</label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelBrand" checked style="width:auto;margin:0" /> Show the brand (logo or name)</label>
         <p class="pm-meta" style="margin:6px 0 0">No sound. Add music in Instagram or TikTok when you post. Text stays clear of the app&#39;s buttons.</p>
         <p class="pm-meta" id="reelFormat" style="margin:6px 0 0" />
       </div>
@@ -1112,6 +1136,39 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     <div class="pm-row" style="gap:8px;justify-content:flex-end;margin-top:8px">
       <button type="button" class="btn btn-sm btn-quiet" id="reelCancel">Close</button>
       <button type="button" class="btn btn-sm btn-accent" id="reelGo">Make reel</button>
+    </div>
+  </dialog>
+  {/* Branded images (src/ui/branded.ts): the plain AI image, a headline, the brand kit. */}
+  <dialog id="biDlg" class="pm-dlg pm-reel pm-bi" aria-labelledby="biTitle">
+    <h2 id="biTitle">Branded image</h2>
+    <p class="pm-meta" style="margin:0 0 12px">Your headline, logo and colours on this post&#39;s image, made on this device. The plain image is kept.</p>
+    <p class="pm-meta" id="biNoKit" hidden style="margin:0 0 12px">No brand kit yet: house colours are used. Add your logo and colours under Brand kit.</p>
+    <div class="pm-reel-grid">
+      <canvas id="biCanvas" width="1080" height="1350" role="img" aria-label="Branded image preview" />
+      <div>
+        <label for="biHeadline">Headline (3 to 8 words)</label>
+        <div class="pm-row" style="gap:8px;align-items:center">
+          <input id="biHeadline" dir="auto" maxlength={80} style="flex:1;margin:0" />
+          <button type="button" class="btn btn-sm" id="biAi">Write with AI</button>
+        </div>
+        <span class="pm-meta" id="biStatus" role="status" />
+        <fieldset class="pm-reel-styles" style="margin-top:10px">
+          <legend>Layout</legend>
+          <label><input type="radio" name="biTpl" value="band" checked /> Bottom band <span class="pm-meta">brand colour under the words</span></label>
+          <label><input type="radio" name="biTpl" value="tag" /> Corner tag <span class="pm-meta">small tag, thin frame</span></label>
+          <label><input type="radio" name="biTpl" value="overlay" /> Full overlay <span class="pm-meta">big words on a dark fade</span></label>
+        </fieldset>
+        <fieldset class="pm-reel-styles">
+          <legend>Size</legend>
+          <label><input type="radio" name="biSize" value="1350" checked /> 1080 × 1350 <span class="pm-meta">feed, 4:5</span></label>
+          <label><input type="radio" name="biSize" value="1080" /> 1080 × 1080 <span class="pm-meta">square</span></label>
+        </fieldset>
+      </div>
+    </div>
+    <p class="pm-meta" id="biErr" role="alert" style="color:var(--bad)" />
+    <div class="pm-row" style="gap:8px;justify-content:flex-end;margin-top:8px">
+      <button type="button" class="btn btn-sm btn-quiet" id="biCancel">Close</button>
+      <button type="button" class="btn btn-sm btn-accent" id="biGo">Save to post</button>
     </div>
   </dialog>
   <Footer compact />
@@ -1124,12 +1181,45 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!lr.ok||!ar.ok) return;
         const {brands}=await lr.json(); const {brand}=await ar.json();
         activeBrandId=brand?brand.id:null;
+        __brandsById={}; (brands||[]).forEach(function(b){ __brandsById[b.id]=b; }); showKit(brand);
         var langSel=document.getElementById('brandLanguage');
         if(langSel){ langSel.value=(brand&&brand.language)||'en'; langSel.disabled=!brand; }
         document.getElementById('activeBrandName').textContent=brand?brand.name:'No brand yet';
         const sel=document.getElementById('brandSwitcher');
         sel.innerHTML=(brands||[]).map(b=>
           '<option value="'+esc(b.id)+'"'+(activeBrandId===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join('');
+      }
+      // The brand kit, per brand: the posts list spans brands, so each post uses its own brand's kit.
+      var __brandsById={};
+      function kitFor(p){ var b=p&&__brandsById[p.brand_id]; return b?{primary:b.kit_primary,accent:b.kit_accent,font:b.kit_font,logo_key:b.kit_logo_key}:null; }
+      function showKit(b){
+        var img=document.getElementById('kitLogo'); if(!img) return;
+        img.hidden=!(b&&b.kit_logo_key); if(!img.hidden) img.src='/media/'+encodeURIComponent(b.kit_logo_key);
+        document.getElementById('kitLogoDel').hidden=img.hidden;
+        document.getElementById('kitPrimary').value=(b&&b.kit_primary)||'#0071E3';
+        document.getElementById('kitAccent').value=(b&&b.kit_accent)||'#FFFFFF';
+        document.getElementById('kitFont').value=(b&&b.kit_font)||'onest';
+      }
+      async function saveKit(){
+        if(!activeBrandId){ pmToast('Create a brand first'); return; }
+        const kit={primary:document.getElementById('kitPrimary').value,accent:document.getElementById('kitAccent').value,font:document.getElementById('kitFont').value};
+        const r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId)+'/kit',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(kit)});
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not save the brand kit'); return; }
+        pmToast('Brand kit saved','ok'); loadBrands();
+      }
+      async function uploadLogo(input){
+        var f=input.files&&input.files[0]; input.value=''; if(!f) return;
+        if(!activeBrandId){ pmToast('Create a brand first'); return; }
+        if(f.size>2*1024*1024){ pmToast('The logo is over 2 MB. Use a smaller file.'); return; }
+        const r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId)+'/logo',{method:'POST',headers:{'content-type':f.type||'application/octet-stream'},body:f});
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not upload the logo'); return; }
+        pmToast('Logo saved','ok'); loadBrands();
+      }
+      async function removeLogo(){
+        if(!activeBrandId) return;
+        const r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId)+'/logo',{method:'DELETE'});
+        if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not remove the logo'); return; }
+        loadBrands();
       }
       async function setLanguage(el){
         if(!activeBrandId) return;
@@ -1795,6 +1885,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Free: drawn and encoded in this browser. Without an image it says so instead of hiding.
           // Not on a live post: the API refuses it, as with an edit to the words.
           +(p.status==='published'?'':'<button type="button" data-act="reel" data-id="'+esc(p.id)+'" title="A 9:16 video from this post&#39;s image and words, made in your browser">Make reel</button>')
+          // Branded image: drawn in the browser on the plain AI image. The plain one is kept to go back to.
+          +(p.image_key&&p.status!=='published'?'<button type="button" data-act="branded" data-id="'+esc(p.id)+'" title="Your headline, logo and brand colours on this post&#39;s image">Branded image</button>':'')
+          +(p.image_plain_key&&p.status!=='published'?'<button type="button" data-act="plainimg" data-id="'+esc(p.id)+'" title="Go back to the image without headline and logo">Use plain image</button>':'')
           +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'" title="Turns this post into a short video and sends it to your Scroll shopping feed, where it waits for review. Connect Scroll in Settings first.">Send to Scroll</button>'
           +'<button type="button" data-act="syncscroll" data-id="'+esc(p.id)+'" title="Brings the views, taps and sales this post got on Scroll into ROI.">Sync Scroll sales</button>'
           +'<button type="button" data-act="duplicate" data-id="'+esc(p.id)+'" title="Copy this post, with its image and video, as a new draft">Duplicate</button>'
@@ -1835,7 +1928,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         image:makeImage,
         duplicate:dupPost,
         video:makeVideo,
-        reel:function(id){ var n=document.getElementById('activeBrandName'); reelOpenFor(__posts.filter(function(x){ return x.id===id; })[0],n&&activeBrandId?n.textContent:'',load); },
+        reel:function(id){ var n=document.getElementById('activeBrandName'), p=__posts.filter(function(x){ return x.id===id; })[0]; reelOpenFor(p,n&&activeBrandId?n.textContent:'',load,kitFor(p)); },
+        branded:function(id){ var p=__posts.filter(function(x){ return x.id===id; })[0]; brandOpenFor(p,kitFor(p),load); },
+        plainimg:function(id){ brandRevert(id,load); },
         scroll:toScroll,
         syncscroll:syncScroll,
         schedule:scheduleAt,
@@ -2526,6 +2621,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     })();
   ` }} />
   <script dangerouslySetInnerHTML={{ __html: REEL_JS }} />
+  <script dangerouslySetInnerHTML={{ __html: BRANDED_JS }} />
 </Layout>;
 export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
   <style dangerouslySetInnerHTML={{ __html: `

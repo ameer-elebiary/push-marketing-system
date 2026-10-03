@@ -103,6 +103,9 @@ html :lang(ar) :is(h1,h2,h3){line-height:1.3}
 .pm-reel input[type=range]{width:100%}
 .pm-reel textarea{min-height:96px}
 @media (max-width:560px){.pm-reel-grid{grid-template-columns:1fr}.pm-reel canvas{width:150px;height:267px;margin:0 auto}}
+.pm-bi .pm-reel-grid{grid-template-columns:240px 1fr}
+.pm-bi canvas{width:240px;height:auto}
+@media (max-width:560px){.pm-bi .pm-reel-grid{grid-template-columns:1fr}.pm-bi canvas{width:200px;height:auto}}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
 @media (max-width:900px){html{scroll-padding-top:120px}}
 html:has(#pm-consent:not([hidden])){scroll-padding-bottom:96px}
