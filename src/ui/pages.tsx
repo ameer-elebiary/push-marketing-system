@@ -2640,6 +2640,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       document.addEventListener('focusin',function(ev){
         document.querySelectorAll('details.st-menu[open]').forEach(function(d){ if(!d.contains(ev.target)) d.open=false; });
       });
+      // A More button that wrapped to the left of its row opens its menu rightwards, so it never spills under the sidebar.
+      document.addEventListener('toggle',function(ev){
+        var d=ev.target; if(!d.open||!d.classList||!d.classList.contains('st-menu')) return;
+        var l=d.querySelector('.st-menu-list'), row=d.closest('.st-acts')||d.parentElement; if(!l||!row) return;
+        l.style.left=''; l.style.right='';
+        if(l.getBoundingClientRect().left<row.getBoundingClientRect().left){ l.style.left='0'; l.style.right='auto'; }
+      },true);
       // Escape closes an open menu and hands focus back to its More button.
       document.addEventListener('keydown',function(ev){
         if(ev.key!=='Escape') return;
