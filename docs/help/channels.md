@@ -79,7 +79,8 @@ The reel is saved with the post, like any other video. **Post it yourself** then
 
 Good to know:
 
-- The reel has no sound. Add music in Instagram or TikTok when you post it.
+- Tick **Voice-over** to have a voice read the caption lines aloud. It uses one AI generation. If the voice needs longer than the length you set, the reel gets longer to fit it. Voice-over is English-only for now, so it is off for Arabic posts.
+- The reel has no music. Add music in Instagram or TikTok when you post it.
 - In Chrome and Edge the reel is an MP4 file, which every app takes. Some other browsers can only make a WebM file, and Instagram and TikTok may not take that. The window tells you which one you will get.
 - Making a new reel replaces the post's video.
 
