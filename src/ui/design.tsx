@@ -93,6 +93,18 @@ html :lang(ar) :is(h1,h2,h3){line-height:1.3}
 .pm-dlg h2{margin:0 0 4px;font-size:20px}
 .pm-dlg textarea{min-height:160px}
 .pm-dlg img,.pm-dlg video{max-width:100%;max-height:240px;border-radius:var(--r-inner);display:block;margin:8px 0}
+.pm-ask{max-width:640px}
+.pm-ask-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pm-ask-log{display:grid;gap:10px;max-height:min(52vh,460px);overflow-y:auto;margin:12px 0}
+.pm-ask-log:empty{display:none}
+.pm-ask-msg{padding:10px 12px;border-radius:var(--r-inner);white-space:pre-wrap;line-height:1.5;font-size:14px;text-align:start;overflow-wrap:anywhere}
+.pm-ask-msg.you{justify-self:end;max-width:85%;background:var(--accent-wash);box-shadow:inset 0 0 0 1px var(--accent-soft)}
+.pm-ask-msg.bot{background:var(--ground);box-shadow:inset 0 0 0 1px var(--hairline)}
+.pm-ask-msg.bad{color:var(--bad)}
+.pm-ask-act{gap:8px;margin-top:10px;flex-wrap:wrap;white-space:normal}
+.pm-ask-starters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.pm-ask-form{display:flex;gap:8px;align-items:flex-end}
+.pm-ask-form textarea{min-height:0;flex:1}
 .pm-reel{max-width:720px}
 .pm-reel-grid{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:start}
 .pm-reel canvas{width:200px;height:356px;border-radius:var(--r-inner);background:#000;display:block}
@@ -1076,6 +1088,61 @@ function pmConsentInit(){
     el.hidden=true; if(el.parentNode) el.parentNode.removeChild(el);
   });
 }
+// --- Ask mrkd ----------------------------------------------------------------
+// Answers from this account's own data (POST /api/assistant). The conversation
+// lives in this tab only; the last few turns go with each question. Text is
+// painted with textContent, never innerHTML: a model's answer is not markup.
+var pmAskTurns=[];
+function pmAskOpen(){
+  var d=document.getElementById('askDlg'); if(!d) return;
+  if(d.showModal){ if(!d.open) d.showModal(); } else d.setAttribute('open','');
+  var q=document.getElementById('askQ'); if(q) q.focus();
+}
+function pmAskAdd(cls,text){
+  var log=document.getElementById('askLog');
+  var m=document.createElement('div'); m.className='pm-ask-msg '+cls; m.setAttribute('dir','auto');
+  m.textContent=text; log.appendChild(m); log.scrollTop=log.scrollHeight; return m;
+}
+async function pmAsk(text){
+  var q=document.getElementById('askQ'), send=document.getElementById('askSend'); if(!q||send.disabled) return;
+  var question=String(text==null?q.value:text).trim(); if(!question) return;
+  q.value=''; document.getElementById('askStarters').hidden=true;
+  pmAskAdd('you',question);
+  var a=pmAskAdd('bot','Thinking\u2026'); a.setAttribute('aria-busy','true'); send.disabled=true;
+  try{
+    var r=await fetch('/api/assistant',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:question,history:pmAskTurns.slice(-6)})});
+    var j=await r.json().catch(function(){ return {}; });
+    if(!r.ok){ a.textContent=j.error||'mrkd could not answer just now. Please try again.'; a.classList.add('bad'); }
+    else{
+      a.textContent=j.answer||'';
+      pmAskTurns.push({role:'user',text:question},{role:'assistant',text:j.answer||''});
+      if(j.draft) pmAskDrafts(a,j.draft);
+    }
+  }catch(e){ a.textContent='Could not reach mrkd. Check your connection and try again.'; a.classList.add('bad'); }
+  a.removeAttribute('aria-busy'); send.disabled=false; q.focus();
+}
+// The one action the assistant offers: the studio's own generate route, which
+// checks the role and the plan again. Drafts only; nothing is published.
+function pmAskDrafts(msg,d){
+  var row=document.createElement('div'); row.className='pm-row pm-ask-act';
+  var b=document.createElement('button'); b.type='button'; b.className='btn btn-sm btn-accent';
+  b.textContent='Create '+d.count+' draft'+(d.count===1?'':'s')+' for '+pmPlat(d.platform);
+  var note=document.createElement('span'); note.className='pm-meta'; note.setAttribute('role','status');
+  b.addEventListener('click',async function(){
+    b.disabled=true; note.textContent='Writing drafts\u2026';
+    try{
+      var r=await fetch('/api/studio/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({platform:d.platform,goal:d.goal,count:d.count})});
+      var j=await r.json().catch(function(){ return {}; });
+      if(r.ok){
+        var n=(j.posts||[]).length; note.textContent=n+' draft'+(n===1?'':'s')+' saved. ';
+        var l=document.createElement('a'); l.href='/app'; l.textContent='Open the Studio'; note.appendChild(l); return;
+      }
+      note.textContent=j.error||'Could not create the drafts.';
+    }catch(e){ note.textContent='Could not reach mrkd. Check your connection and try again.'; }
+    b.disabled=false;
+  });
+  row.appendChild(b); row.appendChild(note); msg.appendChild(row);
+}
 document.addEventListener('DOMContentLoaded',function(){ loadQueueCount(); loadNotifCount(); loadNavRole(); pmConsentInit(); });
 
 // --- Disclosure: read the whole body without leaving the list ---------------
@@ -1249,6 +1316,7 @@ var NAV_ICON: Record<string, string> = {
 };
 var navIcon = (href: string) => <svg viewBox="0 0 24 24" aria-hidden="true">{raw(NAV_ICON[href] || "")}</svg>;
 
+var ASK_STARTERS = ["What should I post this week?", "Which post made the most money last month?", "Which platform has the best ROI?", "What occasions are coming up?", "Draft 3 posts for my next occasion"];
 export var TopNav = ({ current }: TopNavProps) => {
   const tab = (href, label, id?) => <a class="pm-tab pm-place" href={href} aria-current={current === href ? "page" : void 0}>
     <Shard />
@@ -1279,6 +1347,12 @@ export var TopNav = ({ current }: TopNavProps) => {
       <div class="pm-nav-end">
         {/* Filled and shown by loadNavRole() only for someone in two or more accounts. */}
         <select id="navAccount" aria-label="Switch account" style="display:none" onchange="switchAccount(this)" />
+        <button type="button" class="btn btn-sm btn-quiet" onclick="pmAskOpen()" aria-haspopup="dialog" aria-controls="askDlg" aria-label="Ask mrkd">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z" />
+          </svg>
+          <span class="lbl">Ask mrkd</span>
+        </button>
         {/* One click in, never in the way: the sample workspace and how the product works. */}
         <details class="pm-help">
           <summary class="btn btn-sm btn-quiet" aria-label="Help">
@@ -1312,6 +1386,23 @@ export var TopNav = ({ current }: TopNavProps) => {
         </button>
       </div>
     </div>
+    {/* Ask mrkd: questions about this account, answered from its own data. */}
+    <dialog id="askDlg" class="pm-dlg pm-ask" aria-labelledby="askTitle">
+      <div class="pm-ask-hd">
+        <h2 id="askTitle">Ask mrkd</h2>
+        <button type="button" class="btn btn-sm btn-quiet" onclick="document.getElementById('askDlg').close()" aria-label="Close">{"\u00D7"}</button>
+      </div>
+      <p class="pm-meta" style="margin:0">Answers come from this account's posts, results, campaigns and occasions. Asking never publishes or changes anything.</p>
+      <div id="askLog" class="pm-ask-log" aria-live="polite" />
+      <div id="askStarters" class="pm-ask-starters">
+        {ASK_STARTERS.map((q) => <button type="button" class="btn btn-sm" onclick="pmAsk(this.textContent)">{q}</button>)}
+      </div>
+      <form class="pm-ask-form" onsubmit="event.preventDefault();pmAsk()">
+        <label for="askQ" class="sr-only">Your question</label>
+        <textarea id="askQ" rows={2} maxlength={1000} dir="auto" placeholder="Ask about your posts, results, campaigns or occasions" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();pmAsk();}" />
+        <button type="submit" class="btn btn-accent" id="askSend">Ask</button>
+      </form>
+    </dialog>
   </nav>;
 };
 export var PageHead = ({
