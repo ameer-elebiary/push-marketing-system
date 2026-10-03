@@ -103,6 +103,19 @@ html :lang(ar) :is(h1,h2,h3){line-height:1.3}
 .pm-reel input[type=range]{width:100%}
 .pm-reel textarea{min-height:96px}
 @media (max-width:560px){.pm-reel-grid{grid-template-columns:1fr}.pm-reel canvas{width:150px;height:267px;margin:0 auto}}
+.pm-car{max-width:780px}
+.pm-car-grid{display:grid;grid-template-columns:280px 1fr;gap:18px;align-items:start}
+.pm-car canvas{width:280px;height:350px;border-radius:var(--r-inner);background:#0B0D12;display:block}
+.pm-car-nav{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px}
+.pm-car-slides{max-height:380px;overflow:auto;padding-inline-end:4px}
+.pm-car-slide{margin:0 0 10px}
+.pm-car-slide label{font-weight:600;font-size:13px}
+.pm-car-slide input{margin:2px 0 4px}
+.pm-dlg .pm-car-slide textarea{min-height:56px}
+.pm-car-thumbs{display:flex;gap:8px;overflow-x:auto;margin:8px 0}
+.pm-car-thumbs a{flex:0 0 auto;text-align:center;font-size:12px;color:var(--ink-2,inherit)}
+.pm-dlg .pm-car-thumbs img{width:96px;height:120px;max-height:none;object-fit:cover;margin:0 0 4px}
+@media (max-width:640px){.pm-car-grid{grid-template-columns:1fr}.pm-car canvas{width:200px;height:250px;margin:0 auto}}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
 @media (max-width:900px){html{scroll-padding-top:120px}}
 html:has(#pm-consent:not([hidden])){scroll-padding-bottom:96px}

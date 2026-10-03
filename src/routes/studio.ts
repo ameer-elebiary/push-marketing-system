@@ -8,6 +8,7 @@ import { altTextFromPrompt } from "../ai/alt-text";
 import { makeImageFn } from "../ai/image";
 import { imagePrompt } from "../ai/image-prompt";
 import { makeModelFn } from "../ai/model";
+import { cleanSlide, planCarousel } from "../ai/carousel";
 import { repurpose } from "../ai/repurpose";
 import { approvalProgress, evaluateCast } from "../approval/policy";
 import { requireAuth } from "../auth/middleware";
@@ -26,7 +27,7 @@ import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
 import { deleteMediaKeys } from "../db/media";
 import { listMetrics, recordMetric, upsertScrollMetric } from "../db/metrics";
-import { todayFor, canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft } from "../db/posts";
+import { todayFor, canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft, setCarousel } from "../db/posts";
 import { getScrollPush, recordScrollPush } from "../db/scroll";
 import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
@@ -1008,7 +1009,9 @@ studioRoutes.post("/posts/:id/handoff", requireRole("editor"), async (c) => {
       ? `${cant} Your bio page lists this post's links once you mark it posted: ${origin}/b/${brand.bio_slug}`
       : `${cant} Turn on your link-in-bio page in Settings \u2192 Link attribution, so visitors can reach them and mrkd counts the visits.`;
   }
-  return c.json({ platform: post.platform, name: platformName(post.platform), body: ready.body, media, openUrl: handoffOpenUrl(post.platform, ready.body), linkNote });
+  // The slides, for a person to post as a carousel (Instagram) or a PDF document (LinkedIn).
+  const carousel = readCarousel(post)?.slides.map((s) => ({ url: `/media/${encodeURIComponent(s.key)}`, alt: s.title })) ?? null;
+  return c.json({ platform: post.platform, name: platformName(post.platform), body: ready.body, media, carousel, openUrl: handoffOpenUrl(post.platform, ready.body), linkNote });
 });
 studioRoutes.post("/posts/:id/posted", requireRole("editor"), async (c) => {
   const got = await handoffPost(c);
@@ -1286,6 +1289,111 @@ studioRoutes.post("/posts/:id/reel", requireRole("editor"), rateLimit({ limit: 4
   }
   return c.json({ ok: true, video_key: key, type, status: unapprove ? "draft" : post.status });
 });
+/**
+ * Carousel slides from a post (src/ui/carousel.ts draws them). Writing the words
+ * is a model call, so it counts as one generation and shares the AI budget; the
+ * drawing and the PDF happen in the browser and cost nothing.
+ */
+studioRoutes.post("/posts/:id/carousel/plan", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `ai:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const post = await getPost(c.env.DB, accountId, c.req.param("id"));
+  if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to make a carousel" }, 409);
+  // The post's own brand: its LANGUAGE rule is the dialect the slides are written in.
+  const brand = (post.brand_id ? await getBrandForAccount(c.env.DB, accountId, post.brand_id) : null) ?? await resolveActiveBrand(c.env.DB, accountId);
+  if (!brand) return c.json({ error: "no brand — complete onboarding first" }, 400);
+  const { plan } = await planLimits(c.env, accountId);
+  const period = currentPeriod(Date.now());
+  if (!withinLimit(await getUsage(c.env.DB, accountId, period), plan.limits.generationsPerMonth))
+    return c.json({ error: "monthly generation limit reached — upgrade your plan", upgrade: true }, 402);
+  const facts = await listFacts(c.env.DB, accountId, brand.id);
+  try {
+    const slides = await planCarousel({ brandContext: assembleBrainContext(brand.name, facts, brand.language), platform: post.platform, body: post.body }, makeModelFn(c.env));
+    await incrUsage(c.env.DB, accountId, period, 1);
+    return c.json({ slides });
+  } catch {
+    return c.json({ error: "could not write the slides — please try again" }, 502);
+  }
+});
+const CAROUSEL_STYLES = ["cobalt", "light", "dark"];
+const MAX_SLIDE_BYTES = 4 * 1024 * 1024;
+const MAX_SLIDES = 10; // Instagram's carousel limit
+const MAX_CAROUSEL_BYTES = MAX_SLIDES * MAX_SLIDE_BYTES + 64 * 1024;
+/**
+ * The slides the browser drew, as one multipart form: `style`, `slides` (JSON
+ * [{title, body}]) and a JPEG per slide as slide0..slideN. Trusted for nothing:
+ * each file must be a JPEG by its own bytes (Instagram and the PDF both need
+ * JPEG), and the words are clamped as if a model had written them.
+ */
+studioRoutes.post("/posts/:id/carousel", requireRole("editor"), rateLimit({ limit: 40, windowSec: 86400, keyFn: (c) => `carousel:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const tooBig = () => c.json({ error: `the slides are over ${MAX_CAROUSEL_BYTES >> 20} MB together` }, 413);
+  if (Number(c.req.header("content-length") ?? 0) > MAX_CAROUSEL_BYTES) return tooBig();
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to make a carousel" }, 409);
+  const raw = await readCapped(c.req.raw, MAX_CAROUSEL_BYTES);
+  if (!raw) return tooBig();
+  const form = await new Request("https://form.invalid/", { method: "POST", headers: { "content-type": c.req.header("content-type") ?? "" }, body: raw }).formData().catch(() => null);
+  if (!form) return c.json({ error: "send the slides as a form" }, 400);
+  let words: any;
+  try { words = JSON.parse(String(form.get("slides") ?? "")); } catch { words = null; }
+  if (!Array.isArray(words) || words.length < 2 || words.length > MAX_SLIDES) return c.json({ error: `a carousel is 2 to ${MAX_SLIDES} slides` }, 400);
+  const slides = words.map(cleanSlide);
+  if (slides.some((s) => !s.title)) return c.json({ error: "every slide needs a heading" }, 400);
+  const files: Uint8Array[] = [];
+  for (let i = 0; i < slides.length; i++) {
+    const f = form.get(`slide${i}`);
+    if (!f || typeof f === "string") return c.json({ error: `slide ${i + 1} has no image` }, 400);
+    if (f.size > MAX_SLIDE_BYTES) return c.json({ error: `slide ${i + 1} is over ${MAX_SLIDE_BYTES >> 20} MB` }, 413);
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    if (sniffImageType(bytes) !== "image/jpeg") return c.json({ error: `slide ${i + 1} is not a JPEG` }, 415);
+    files.push(bytes);
+  }
+  const style = CAROUSEL_STYLES.includes(String(form.get("style"))) ? String(form.get("style")) : CAROUSEL_STYLES[0];
+  // New names every time, as with a reel: a duplicate shares these keys, and the
+  // media sweep removes the old files once no post's carousel lists them.
+  const stamp = Date.now();
+  const keys = files.map((_, i) => `${accountId}/${id}-c${stamp}-${i + 1}.jpg`);
+  for (let i = 0; i < files.length; i++) await c.env.MEDIA.put(keys[i], files[i], { httpMetadata: { contentType: "image/jpeg" } });
+  const carousel = { style, slides: slides.map((s, i) => ({ ...s, key: keys[i] })), at: stamp };
+  if (!(await setCarousel(c.env.DB, accountId, id, JSON.stringify(carousel)))) {
+    // Published between the read and the write: what went out stays the record.
+    await deleteMediaKeys(c.env.MEDIA, accountId, keys).catch(() => {});
+    return c.json({ error: "this post is live; duplicate it to make a carousel" }, 409);
+  }
+  const userId = c.get("userId");
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "post.carousel_made",
+    entity_type: "post",
+    entity_id: id,
+    summary: `Carousel of ${slides.length} slides made in browser`,
+    meta: { slides: slides.length, style, bytes: files.reduce((n, f) => n + f.byteLength, 0) }
+  });
+  // An approval is of what was approved, slides included -- same rule as a reel or an edit.
+  const unapprove = ["approved", "ready", "scheduled"].includes(post.status);
+  if (unapprove) {
+    await revertToDraft(c.env.DB, accountId, id);
+    await auditAsUser(c.env.DB, accountId, userId, {
+      action: "post.unapproved_by_edit",
+      entity_type: "post",
+      entity_id: id,
+      summary: `Made a carousel for ${/^[aeiou]/.test(post.status) ? "an" : "a"} ${post.status} post; it went back to draft for review`,
+      meta: { from: post.status, reason: "carousel" }
+    });
+  }
+  return c.json({ ok: true, carousel, status: unapprove ? "draft" : post.status });
+});
+/** A post's carousel as stored, or null when it has none or the JSON is unusable. */
+export function readCarousel(post): { style: string; slides: { title: string; body: string; key: string }[] } | null {
+  try {
+    const c = post?.carousel ? JSON.parse(post.carousel) : null;
+    return c && Array.isArray(c.slides) && c.slides.length ? c : null;
+  } catch {
+    return null;
+  }
+}
 // Dates this account's market plans around, for the calendar: a year ahead.
 studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {
   const now = Date.now();

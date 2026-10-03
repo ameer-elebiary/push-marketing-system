@@ -105,3 +105,15 @@ export function firstBalancedJsonArray(text: string): string[] | null {
   }
   return null;
 }
+
+/** The first balanced `[...]` in `text`, parsed, whatever it holds. Null if none parses. */
+export function extractJsonArray(text: string): any[] | null {
+  const slice = firstBalancedRange(text, "[", "]");
+  if (slice === null) return null;
+  try {
+    const a = JSON.parse(slice);
+    return Array.isArray(a) ? a : null;
+  } catch {
+    return null;
+  }
+}
