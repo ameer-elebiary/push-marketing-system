@@ -13,6 +13,8 @@ import { runMediaSweep } from "../src/retention/media-sweep";
 import { REEL_JS } from "../src/ui/reel";
 import { CAROUSEL_JS } from "../src/ui/carousel";
 import { AppShell } from "../src/ui/pages";
+import { encryptSecret } from "../src/crypto/secrets";
+import { upsertConnection } from "../src/db/connections";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -228,6 +230,15 @@ describe("POST /api/studio/posts/:id/carousel/plan", () => {
     w.db.sqlite.prepare("UPDATE posts SET status = 'published' WHERE id = ?").run(post.id);
     expect((await plan(a.b.sid)).status).toBe(409);
   });
+  it("refuses a channel mrkd posts itself, where the slides would be dropped, and costs nothing", async () => {
+    const { w, a, plan, save, media } = await world("telegram");
+    const r = await plan(a.b.sid);
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as any).error).toMatch(/carousels are for Instagram, LinkedIn, Facebook/);
+    expect((await save(a.b.sid, THREE, J3)).status).toBe(409);
+    expect(media.m.size).toBe(0);
+    expect(await getUsage(w.db, a.accountId, currentPeriod(Date.now()))).toBe(0);
+  });
 });
 
 describe("POST /api/studio/posts/:id/carousel", () => {
@@ -266,10 +277,13 @@ describe("POST /api/studio/posts/:id/carousel", () => {
     expect(media.m.size).toBe(0);
     expect(row().carousel).toBeNull();
   });
-  it("refuses a slide over 4 MB, and a body over the cap by its header or as it streams in", async () => {
+  it("refuses a slide over 1.5 MB, and a body over the cap by its header or as it streams in", async () => {
     const { a, media, save } = await world();
-    expect((await save(a.b.sid, THREE, [jpeg(), jpeg(10, 10, 4 * 1024 * 1024), jpeg()])).status).toBe(413);
-    expect((await save(a.b.sid, THREE, J3, { "content-length": String(50 * 1024 * 1024) })).status).toBe(413);
+    const r = await save(a.b.sid, THREE, [jpeg(), jpeg(10, 10, 1600 * 1024), jpeg()]);
+    expect(r.status).toBe(413);
+    expect(((await r.json()) as any).error).toBe("slide 2 is over 1.5 MB");
+    // Ten slides at the per-slide cap, plus the form: about 15 MB, not 40.
+    expect((await save(a.b.sid, THREE, J3, { "content-length": String(16 * 1024 * 1024) })).status).toBe(413);
     const big = jpeg(10, 10, 41 * 1024 * 1024);
     expect((await save(a.b.sid, THREE, [jpeg(), jpeg(), big], { "content-length": "100" })).status).toBe(413);
     expect(media.m.size).toBe(0);
@@ -283,8 +297,9 @@ describe("POST /api/studio/posts/:id/carousel", () => {
       expect(((await r.json()) as any).status).toBe("draft");
       expect([row().status, row().scheduled_at]).toEqual(["draft", null]);
       expect(w.db.sqlite.prepare("SELECT COUNT(*) n FROM post_approvals WHERE post_id = ?").get(post.id)).toEqual({ n: 0 });
-      const audit = w.db.sqlite.prepare("SELECT meta FROM audit_log WHERE entity_id = ? AND action = 'post.unapproved_by_edit'").get(post.id) as any;
+      const audit = w.db.sqlite.prepare("SELECT summary, meta FROM audit_log WHERE entity_id = ? AND action = 'post.unapproved_by_edit'").get(post.id) as any;
       expect(JSON.parse(audit.meta)).toMatchObject({ from: status, reason: "carousel" });
+      expect(audit.summary).toBe(`Made a carousel for ${status === "approved" ? "an" : "a"} ${status} post; it went back to draft for review`);
     }
   });
   it("refuses a live post, and one that went live while the slides were uploading (its files removed)", async () => {
@@ -334,6 +349,22 @@ describe("a post with a carousel", () => {
     expect(r.json.carousel.map((s: any) => s.alt)).toEqual(["Cover", "Point", "Follow us"]);
     expect(r.json.carousel[0].url).toMatch(new RegExp(`^/media/${a.accountId}%2F${post.id}-c\\d+-1\\.jpg$`));
   });
+  it("is never published as one image by Publish now, even on a connected channel", async () => {
+    const { w, a, post, save } = await world("linkedin");
+    await upsertConnection(w.db, a.accountId, "linkedin", await encryptSecret(JSON.stringify({ accessToken: "t", authorUrn: "urn:li:person:1" }), w.env.CREDENTIALS_KEY));
+    await save(a.b.sid, THREE, J3);
+    await a.b.req("PATCH", `/api/studio/posts/${post.id}`, { status: "approved" });
+    const sent = vi.fn(async () => Response.json({ id: "x" }, { status: 201 }));
+    vi.stubGlobal("fetch", sent);
+    try {
+      const r = await a.b.req("POST", `/api/studio/posts/${post.id}/publish`);
+      expect(r.status).toBe(409);
+      expect(r.json.error).toMatch(/carousel/);
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it("keeps its slides through the media sweep; a replaced carousel's files go", async () => {
     const { w, a, post, save, row } = await world();
     await save(a.b.sid, THREE, J3);
@@ -357,5 +388,12 @@ describe("a post with a carousel", () => {
     const page = (await import("node:fs")).readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
     expect(page).toContain('data-act="carousel"');
     expect(page).toContain("carousel:function(id)");
+    // Only on hand-post channels; drawn with the post's own brand name.
+    expect(page).toContain(`+(p.status==='published'||CH_HAND.indexOf(p.platform)<0?'':'<button type="button" data-act="carousel"`);
+    expect(page.match(/b=p&&__brandsById\[p\.brand_id\]; (reel|car)OpenFor\(p,b\?b\.name:/g)).toHaveLength(2);
+  });
+  it("reel and carousel draw on the plain image, not a branded one with a headline baked in", () => {
+    expect(REEL_JS).toContain("encodeURIComponent(post.image_plain_key||post.image_key)");
+    expect(CAROUSEL_JS).toContain("encodeURIComponent(post.image_plain_key||post.image_key)");
   });
 });

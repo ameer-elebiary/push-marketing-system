@@ -397,7 +397,7 @@ async function reelOpenFor(post,brand,onSaved,kit){
   reelBusy(st,false); reelEl('reelGo').disabled=true;
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
   try{
-    st.img=await reelLoadImage('/media/'+encodeURIComponent(post.image_key));
+    st.img=await reelLoadImage('/media/'+encodeURIComponent(post.image_plain_key||post.image_key));
     await Promise.all([document.fonts.load(reelFont(64,600,false)),document.fonts.load(reelFont(64,800,false)),document.fonts.load(reelFont(64,600,true),'ع'),document.fonts.load(reelFont(64,800,true),'ع')]).catch(function(){});
     // Layout measures text: measuring before the face is in gives the fallback's widths.
     if(document.fonts.ready) await document.fonts.ready;

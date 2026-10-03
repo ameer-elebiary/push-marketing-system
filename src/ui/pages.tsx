@@ -1923,7 +1923,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Free: drawn and encoded in this browser. Without an image it says so instead of hiding.
           // Not on a live post: the API refuses it, as with an edit to the words.
           +(p.status==='published'?'':'<button type="button" data-act="reel" data-id="'+esc(p.id)+'" title="A 9:16 video from this post&#39;s image and words, made in your browser">Make reel</button>')
-          +(p.status==='published'?'':'<button type="button" data-act="carousel" data-id="'+esc(p.id)+'" title="Slides for Instagram and a PDF for LinkedIn, from this post&#39;s words, drawn in your browser">'+(p.carousel?'Edit carousel':'Make carousel')+'</button>')
+          // Hand-post channels only: no connector sends a carousel, so an auto-posted one would go out as one image.
+          +(p.status==='published'||CH_HAND.indexOf(p.platform)<0?'':'<button type="button" data-act="carousel" data-id="'+esc(p.id)+'" title="Slides for Instagram and a PDF for LinkedIn, from this post&#39;s words, drawn in your browser">'+(p.carousel?'Edit carousel':'Make carousel')+'</button>')
           // Branded image: drawn in the browser on the plain AI image. The plain one is kept to go back to.
           +(p.image_key&&p.status!=='published'?'<button type="button" data-act="branded" data-id="'+esc(p.id)+'" title="Your headline, logo and brand colours on this post&#39;s image">Branded image</button>':'')
           +(p.image_plain_key&&p.status!=='published'?'<button type="button" data-act="plainimg" data-id="'+esc(p.id)+'" title="Go back to the image without headline and logo">Use plain image</button>':'')
@@ -1967,8 +1968,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         image:makeImage,
         duplicate:dupPost,
         video:makeVideo,
-        reel:function(id){ var n=document.getElementById('activeBrandName'), p=__posts.filter(function(x){ return x.id===id; })[0]; reelOpenFor(p,n&&activeBrandId?n.textContent:'',load,kitFor(p)); },
-        carousel:function(id){ var n=document.getElementById('activeBrandName'); carOpenFor(__posts.filter(function(x){ return x.id===id; })[0],n&&activeBrandId?n.textContent:'',load); },
+        reel:function(id){ var n=document.getElementById('activeBrandName'), p=__posts.filter(function(x){ return x.id===id; })[0], b=p&&__brandsById[p.brand_id]; reelOpenFor(p,b?b.name:(n&&activeBrandId?n.textContent:''),load,kitFor(p)); },
+        carousel:function(id){ var n=document.getElementById('activeBrandName'), p=__posts.filter(function(x){ return x.id===id; })[0], b=p&&__brandsById[p.brand_id]; carOpenFor(p,b?b.name:(n&&activeBrandId?n.textContent:''),load); },
         branded:function(id){ var p=__posts.filter(function(x){ return x.id===id; })[0]; brandOpenFor(p,kitFor(p),load); },
         plainimg:function(id){ brandRevert(id,load); },
         scroll:toScroll,

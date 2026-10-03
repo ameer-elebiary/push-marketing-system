@@ -213,7 +213,7 @@ async function carOpenFor(post,brand,onSaved){
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
   carBusy(st,true,'Loading…');
   await carFonts();
-  if(post.image_key){ try{ st.img=await reelLoadImage('/media/'+encodeURIComponent(post.image_key)); }catch(e){ st.img=null; } }
+  if(post.image_key){ try{ st.img=await reelLoadImage('/media/'+encodeURIComponent(post.image_plain_key||post.image_key)); }catch(e){ st.img=null; } }
   if(__car!==st||!st.open) return;
   carBusy(st,false);
   if(st.slides.length) carPreview(st); else await carPlan();

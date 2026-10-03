@@ -3,6 +3,7 @@ import { testWorld } from "./helpers/app";
 import { createBrand } from "../src/db/brands";
 import { duplicatePost, insertDrafts, setImageKey } from "../src/db/posts";
 import { REEL_JS } from "../src/ui/reel";
+import { currentPeriod, getUsage, incrUsage } from "../src/billing/usage";
 import { BRANDED_JS } from "../src/ui/branded";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -146,6 +147,16 @@ describe("POST /api/studio/posts/:id/headline", () => {
     const ar = await world("هل جربت قهوتنا الجديدة؟ محمصة اليوم");
     ar.w.env.AI = { run: async () => ({ response: "Try our new coffee" }) };
     expect((await ar.a.b.req("POST", `/api/studio/posts/${ar.post.id}/headline`)).json).toEqual({ headline: "هل جربت قهوتنا الجديدة؟", ai: false });
+  });
+  it("counts against the plan's AI allowance, and is refused once it is used up", async () => {
+    const { w, a, post } = await world();
+    w.env.AI = { run: async () => ({ response: "Roasted at dawn" }) };
+    const period = currentPeriod(Date.now());
+    expect((await a.b.req("POST", `/api/studio/posts/${post.id}/headline`)).status).toBe(200);
+    expect(await getUsage(w.db, a.accountId, period)).toBe(1);
+    await incrUsage(w.db, a.accountId, period, 30);
+    const r = await a.b.req("POST", `/api/studio/posts/${post.id}/headline`);
+    expect([r.status, r.json.upgrade]).toEqual([402, true]);
   });
 });
 

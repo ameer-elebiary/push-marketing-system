@@ -14,6 +14,7 @@ import { approvalProgress, evaluateCast } from "../approval/policy";
 import { requireAuth } from "../auth/middleware";
 import { atLeast, requireRole } from "../auth/roles";
 import { planLimits } from "../billing/enforce";
+import { aiQuota } from "../billing/quota";
 import { withinLimit } from "../billing/plans";
 import { currentPeriod, getUsage, incrUsage } from "../billing/usage";
 import { assembleBrainContext, assembleLearnings } from "../brain/assembler";
@@ -701,21 +702,14 @@ studioRoutes.patch("/posts/:id", requireRole("editor"), workflowLimit, async (c)
 function deletionMeta(post) {
   return { platform: post.platform, status: post.status, brand_id: post.brand_id };
 }
-async function forgetPostImage(env, accountId, imageKey) {
-  if (!imageKey) return;
-  try {
-    await deleteMediaKeys(env.MEDIA, accountId, [imageKey]);
-  } catch {
-  }
-}
 studioRoutes.delete("/posts/:id", requireRole("editor"), workflowLimit, async (c) => {
   const accountId = c.get("accountId");
   const userId = c.get("userId");
   const id = c.req.param("id");
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
+  // Files stay: a duplicate may share them. The media sweep removes what no post references.
   await deletePost(c.env.DB, accountId, id);
-  await forgetPostImage(c.env, accountId, post.image_key);
   await auditAsUser(c.env.DB, accountId, userId, {
     action: "post.deleted",
     entity_type: "post",
@@ -749,7 +743,6 @@ studioRoutes.post("/posts/bulk", requireRole("editor"), async (c) => {
     if (post.status === "published") continue;
     if (action === "delete") {
       await deletePost(c.env.DB, accountId, post.id);
-      await forgetPostImage(c.env, accountId, post.image_key);
       await auditAsUser(c.env.DB, accountId, userId, {
         action: "post.deleted",
         entity_type: "post",
@@ -902,6 +895,8 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   }
   const resolved = await resolveConnectionOr409(c, accountId, post.platform);
   if (resolved.response) return resolved.response;
+  // No connector sends a carousel: publishing would put out one image, not what was approved.
+  if (post.carousel && needsHand(post.platform, resolved.conn, Date.now(), post)) return c.json({ error: "a carousel is posted by hand \u2014 use Post it yourself" }, 409);
   const media = await loadPostMedia(c.env, post, post.platform);
   const ready = await preparePost(c.env, post);
   const result = await publishToChannel(ready, resolved.conn, fetch, media, { store: c.env.RL });
@@ -1087,9 +1082,13 @@ studioRoutes.post("/posts/:id/to-scroll", requireRole("editor"), rateLimit({ lim
     if (out.video.byteLength > MAX_VIDEO_BYTES) return c.json({ error: "the generated video is over 40 MB" }, 502);
     video = out.video;
     // Kept with the post, so the next send reuses it rather than rendering again.
-    const key = `${accountId}/${id}.mp4`;
-    await c.env.MEDIA.put(key, video, { httpMetadata: { contentType: "video/mp4" } });
-    await setVideoKey(c.env.DB, accountId, id, key);
+    // A fresh name (a duplicate shares video_key), and never on a live post: its record is what went out.
+    if (post.status !== "published") {
+      const key = `${accountId}/${id}-${Date.now()}.mp4`;
+      await c.env.MEDIA.put(key, video, { httpMetadata: { contentType: "video/mp4" } });
+      await setVideoKey(c.env.DB, accountId, id, key);
+      await unapproveForMedia(c.env, accountId, c.get("userId"), post, "Made a video", "video");
+    }
   }
   const form2 = new FormData();
   form2.set("video", new Blob([video], { type: "video/mp4" }), "promo.mp4");
@@ -1147,6 +1146,7 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   const id = c.req.param("id");
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to change its image" }, 409);
   const facts = await listFacts(c.env.DB, accountId, post.brand_id);
   const { prompt, scene } = await imagePrompt(post, facts, makeModelFn(c.env));
   let bytes;
@@ -1160,13 +1160,15 @@ studioRoutes.post("/posts/:id/image", requireRole("editor"), rateLimit({ limit: 
   // platform rejects without saying why.
   const contentType = sniffImageType(bytes) ?? "image/jpeg";
   const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-  const key = `${accountId}/${id}.${ext}`;
+  // A new name every time (a duplicate shares keys); the sweep removes the old one.
+  const key = `${accountId}/${id}-${Date.now()}.${ext}`;
   await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
   // The scene is the one description of this image the system has, and it is
   // already in hand -- no extra model call to make the image accessible.
   const alt = altTextFromPrompt(scene, post.body);
   await setImageKey(c.env.DB, accountId, id, key, alt);
-  return c.json({ ok: true, image_key: key, image_alt: alt });
+  const unapprove = await unapproveForMedia(c.env, accountId, c.get("userId"), post, "Made an image", "image");
+  return c.json({ ok: true, image_key: key, image_alt: alt, status: unapprove ? "draft" : post.status });
 });
 /**
  * Turn a post's image into a short video, and keep it with the post.
@@ -1213,13 +1215,16 @@ studioRoutes.post("/posts/:id/video", requireRole("editor"), rateLimit({ limit: 
   const id = c.req.param("id");
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to make a video" }, 409);
   const out = await videoFor(c, post);
   if ("error" in out) return c.json({ error: out.error }, out.status);
   if (out.video.byteLength > MAX_VIDEO_BYTES) return c.json({ error: "the generated video is over 40 MB \u2014 shorten it on the model side" }, 502);
-  const key = `${accountId}/${id}.mp4`;
+  // A new name every time (a duplicate shares video_key); the sweep removes the old one.
+  const key = `${accountId}/${id}-${Date.now()}.mp4`;
   await c.env.MEDIA.put(key, out.video, { httpMetadata: { contentType: "video/mp4" } });
   await setVideoKey(c.env.DB, accountId, id, key);
-  return c.json({ ok: true, video_key: key });
+  const unapprove = await unapproveForMedia(c.env, accountId, c.get("userId"), post, "Made a video", "video");
+  return c.json({ ok: true, video_key: key, status: unapprove ? "draft" : post.status });
 });
 /**
  * A reel the browser made from the post's image and words (see src/ui/reel.ts).
@@ -1323,6 +1328,7 @@ studioRoutes.post("/posts/:id/carousel/plan", requireRole("editor"), rateLimit({
   const post = await getPost(c.env.DB, accountId, c.req.param("id"));
   if (!post) return c.json({ error: "not found" }, 404);
   if (post.status === "published") return c.json({ error: "this post is live; duplicate it to make a carousel" }, 409);
+  if (!isHandoff(post.platform)) return c.json({ error: `mrkd posts ${platformName(post.platform)} itself and cannot send a carousel there \u2014 carousels are for Instagram, LinkedIn, Facebook and other hand-post channels` }, 409);
   // The post's own brand: its LANGUAGE rule is the dialect the slides are written in.
   const brand = (post.brand_id ? await getBrandForAccount(c.env.DB, accountId, post.brand_id) : null) ?? await resolveActiveBrand(c.env.DB, accountId);
   if (!brand) return c.json({ error: "no brand — complete onboarding first" }, 400);
@@ -1340,7 +1346,7 @@ studioRoutes.post("/posts/:id/carousel/plan", requireRole("editor"), rateLimit({
   }
 });
 const CAROUSEL_STYLES = ["cobalt", "light", "dark"];
-const MAX_SLIDE_BYTES = 4 * 1024 * 1024;
+const MAX_SLIDE_BYTES = 1.5 * 1024 * 1024; // a 1080x1350 JPEG slide is ~300-600 KB
 const MAX_SLIDES = 10; // Instagram's carousel limit
 const MAX_CAROUSEL_BYTES = MAX_SLIDES * MAX_SLIDE_BYTES + 64 * 1024;
 /**
@@ -1352,11 +1358,12 @@ const MAX_CAROUSEL_BYTES = MAX_SLIDES * MAX_SLIDE_BYTES + 64 * 1024;
 studioRoutes.post("/posts/:id/carousel", requireRole("editor"), rateLimit({ limit: 40, windowSec: 86400, keyFn: (c) => `carousel:${c.get("accountId")}` }), async (c) => {
   const accountId = c.get("accountId");
   const id = c.req.param("id");
-  const tooBig = () => c.json({ error: `the slides are over ${MAX_CAROUSEL_BYTES >> 20} MB together` }, 413);
+  const tooBig = () => c.json({ error: `the slides are over ${Math.round(MAX_CAROUSEL_BYTES / 1048576)} MB together` }, 413);
   if (Number(c.req.header("content-length") ?? 0) > MAX_CAROUSEL_BYTES) return tooBig();
   const post = await getPost(c.env.DB, accountId, id);
   if (!post) return c.json({ error: "not found" }, 404);
   if (post.status === "published") return c.json({ error: "this post is live; duplicate it to make a carousel" }, 409);
+  if (!isHandoff(post.platform)) return c.json({ error: `mrkd posts ${platformName(post.platform)} itself and cannot send a carousel there \u2014 carousels are for Instagram, LinkedIn, Facebook and other hand-post channels` }, 409);
   const raw = await readCapped(c.req.raw, MAX_CAROUSEL_BYTES);
   if (!raw) return tooBig();
   const form = await new Request("https://form.invalid/", { method: "POST", headers: { "content-type": c.req.header("content-type") ?? "" }, body: raw }).formData().catch(() => null);
@@ -1370,7 +1377,7 @@ studioRoutes.post("/posts/:id/carousel", requireRole("editor"), rateLimit({ limi
   for (let i = 0; i < slides.length; i++) {
     const f = form.get(`slide${i}`);
     if (!f || typeof f === "string") return c.json({ error: `slide ${i + 1} has no image` }, 400);
-    if (f.size > MAX_SLIDE_BYTES) return c.json({ error: `slide ${i + 1} is over ${MAX_SLIDE_BYTES >> 20} MB` }, 413);
+    if (f.size > MAX_SLIDE_BYTES) return c.json({ error: `slide ${i + 1} is over ${MAX_SLIDE_BYTES / 1048576} MB` }, 413);
     const bytes = new Uint8Array(await f.arrayBuffer());
     if (sniffImageType(bytes) !== "image/jpeg") return c.json({ error: `slide ${i + 1} is not a JPEG` }, 415);
     files.push(bytes);
@@ -1395,18 +1402,7 @@ studioRoutes.post("/posts/:id/carousel", requireRole("editor"), rateLimit({ limi
     summary: `Carousel of ${slides.length} slides made in browser`,
     meta: { slides: slides.length, style, bytes: files.reduce((n, f) => n + f.byteLength, 0) }
   });
-  // An approval is of what was approved, slides included -- same rule as a reel or an edit.
-  const unapprove = ["approved", "ready", "scheduled"].includes(post.status);
-  if (unapprove) {
-    await revertToDraft(c.env.DB, accountId, id);
-    await auditAsUser(c.env.DB, accountId, userId, {
-      action: "post.unapproved_by_edit",
-      entity_type: "post",
-      entity_id: id,
-      summary: `Made a carousel for ${/^[aeiou]/.test(post.status) ? "an" : "a"} ${post.status} post; it went back to draft for review`,
-      meta: { from: post.status, reason: "carousel" }
-    });
-  }
+  const unapprove = await unapproveForMedia(c.env, accountId, userId, post, "Made a carousel", "carousel");
   return c.json({ ok: true, carousel, status: unapprove ? "draft" : post.status });
 });
 /** A post's carousel as stored, or null when it has none or the JSON is unusable. */
@@ -1435,7 +1431,7 @@ async function unapproveForMedia(env: Env, accountId, userId, post, what: string
  * A 3-8 word hook for a branded image, in the post's language. Without a
  * model, or when it answers in the wrong script, the post's first sentence.
  */
-studioRoutes.post("/posts/:id/headline", requireRole("editor"), rateLimit({ limit: 200, windowSec: 86400, keyFn: (c) => `hl:${c.get("accountId")}` }), async (c) => {
+studioRoutes.post("/posts/:id/headline", requireRole("editor"), rateLimit({ limit: 200, windowSec: 86400, keyFn: (c) => `hl:${c.get("accountId")}` }), aiQuota, async (c) => {
   const post = await getPost(c.env.DB, c.get("accountId"), c.req.param("id"));
   if (!post) return c.json({ error: "not found" }, 404);
   const arabic = (s) => /[؀-ۿ]/.test(s);
