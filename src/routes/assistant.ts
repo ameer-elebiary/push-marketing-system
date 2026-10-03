@@ -9,6 +9,8 @@ import { requireAuth } from "../auth/middleware";
 import { atLeast, requireRole } from "../auth/roles";
 import { aiQuota } from "../billing/quota";
 import { rateLimit } from "../mw/ratelimit";
+import { stripForeign } from "../ai/script-guard";
+import { isArabic } from "../jev/content-check";
 
 // src/routes/assistant.ts — POST /api/assistant { question, history? }
 // Read-only: answers from the session's own account snapshot. The only action
@@ -51,7 +53,9 @@ assistantRoutes.post("/drafts", requireRole("editor"), rateLimit({ limit: 60, wi
   const brand = await resolveActiveBrand(c.env.DB, accountId);
   if (!brand) return c.json({ error: "no brand \u2014 complete onboarding first" }, 400);
   const goal = typeof body?.goal === "string" && body.goal.trim() ? body.goal.trim().slice(0, 200) : "Ask mrkd";
-  const ids = await insertDrafts(c.env.DB, accountId, brand.id, platform, goal, texts);
+  // No model call here to retry with, so stray foreign-script words in Arabic are just removed.
+  const clean = texts.map((t) => (isArabic(t) ? stripForeign(t) : t));
+  const ids = await insertDrafts(c.env.DB, accountId, brand.id, platform, goal, clean);
   const rows = await listPostsByIds(c.env.DB, accountId, ids);
   return c.json({ posts: ids.map((id) => rows.find((p) => p.id === id)).filter(Boolean) });
 });

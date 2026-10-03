@@ -170,6 +170,15 @@ describe("Ask mrkd", () => {
     expect((w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM posts WHERE account_id = ?").get(a.accountId) as any).n).toBe(2);
   });
 
+  it("drops stray foreign-script words from Arabic drafts it saves", async () => {
+    const w = testWorld();
+    const a = await w.signup("ardrafts");
+    await createBrand(w.db, a.accountId, "Acme");
+    const r = await a.b.req("POST", "/api/assistant/drafts", { platform: "instagram", texts: ["قهوة الصبح привет عندنا النهارده"] });
+    expect(r.status).toBe(200);
+    expect(r.json.posts[0].body).toBe("قهوة الصبح عندنا النهارده");
+  });
+
   it("reads the posts out of a numbered answer", () => {
     const answer = [
       "Here are 3 posts for the weekend:",
