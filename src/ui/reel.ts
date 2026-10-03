@@ -315,7 +315,8 @@ async function reelEncodeMp4(canvas,ctx,sc,cfg,onProgress,isCancelled,audio){
 function reelRecType(withVoice){
   if(typeof MediaRecorder==='undefined') return '';
   var types=withVoice
-    ?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+    // No AAC (Chrome on Linux): H.264 with Opus beats a bare video/mp4, which there means VP9.
+    ?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.42E01E,opus','video/mp4;codecs=avc1,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
     :['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
   return types.filter(function(x){ return MediaRecorder.isTypeSupported(x); })[0]||'';
 }
@@ -420,10 +421,12 @@ async function reelOpenFor(post,brand,onSaved,kit){
 function reelFormatNote(st){
   var voice=reelEl('reelVoice').checked;
   if(st.cfg&&(!voice||st.aac)){ reelEl('reelFormat').textContent='Saves as MP4 (H.264'+(voice?', AAC sound':'')+'): ready for Instagram Reels, TikTok, Facebook and Shorts.'; return; }
-  var rec=reelRecType(voice);
+  // With sound, only AAC in MP4 is safe for Instagram and TikTok (Chrome on Linux records Opus).
+  var rec=reelRecType(voice), ok=voice?/mp4a/.test(rec):/^video[/]mp4/.test(rec);
   reelEl('reelFormat').textContent=(st.cfg?'With voice-over, this browser records the clip as it plays (keep this tab open).':'This browser records the clip as it plays (keep this tab open).')
-    +(/^video[/]mp4/.test(rec)?' It still saves as MP4.'
-      :' It saves as WebM, which Instagram and TikTok may not take. '+(st.cfg?'Untick Voice-over for an MP4 and add sound in the app, or use Chrome or Edge on Windows or Mac.':'Use Chrome or Edge for MP4.'));
+    +(ok?' It still saves as MP4.'
+      :voice?' Its sound is not AAC, which Instagram and TikTok may not take. For an MP4 they take, untick Voice-over and add sound in the app, or use Chrome or Edge on Windows or Mac.'
+      :' It saves as WebM, which Instagram and TikTok may not take. Use Chrome or Edge for MP4.');
 }
 // The narration as an AudioBuffer at REEL_SR, made once per caption text while the dialog is open.
 async function reelVoice(st,text){
