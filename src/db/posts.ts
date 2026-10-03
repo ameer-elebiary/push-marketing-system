@@ -34,8 +34,8 @@ export async function listPostsByIds(db, accountId, ids: string[]) {
 export async function duplicatePost(db, accountId, postId) {
   const id = crypto.randomUUID();
   const res = await db.prepare(
-    `INSERT INTO posts (id, account_id, brand_id, platform, goal, body, status, created_at, image_key, image_alt, video_key, carousel, campaign_id)
-     SELECT ?, account_id, brand_id, platform, goal, body, 'draft', ?, image_key, image_alt, video_key, carousel, campaign_id
+    `INSERT INTO posts (id, account_id, brand_id, platform, goal, body, status, created_at, image_key, image_alt, video_key, carousel, campaign_id, image_plain_key)
+     SELECT ?, account_id, brand_id, platform, goal, body, 'draft', ?, image_key, image_alt, video_key, carousel, campaign_id, image_plain_key
      FROM posts WHERE id = ? AND account_id = ?`
   ).bind(id, Date.now(), postId, accountId).run();
   return (res.meta?.changes ?? 0) > 0 ? id : null;
@@ -79,7 +79,20 @@ export async function setCarousel(db, accountId, postId, json) {
 export async function setImageKey(db, accountId, postId, key, alt = null) {
   // The clip was animated from the old image. Keeping it would send a video
   // of a picture the author has just replaced. The sweep collects the file.
-  await db.prepare("UPDATE posts SET image_key = ?, image_alt = ?, video_key = NULL WHERE id = ? AND account_id = ?").bind(key, alt, postId, accountId).run();
+  // A new picture is plain: a branded version of the old one has nothing to go back to.
+  await db.prepare("UPDATE posts SET image_key = ?, image_alt = ?, video_key = NULL, image_plain_key = NULL WHERE id = ? AND account_id = ?").bind(key, alt, postId, accountId).run();
+}
+/**
+ * A branded image on the post, the plain one kept to go back to. The video
+ * stays: it shows the same picture. Not on a live post, in the same statement.
+ */
+export async function setBrandedImage(db, accountId, postId, key, plainKey) {
+  const r = await db.prepare("UPDATE posts SET image_key = ?, image_plain_key = ? WHERE id = ? AND account_id = ? AND status <> 'published'").bind(key, plainKey, postId, accountId).run();
+  return (r.meta?.changes ?? 0) === 1;
+}
+export async function revertBrandedImage(db, accountId, postId) {
+  const r = await db.prepare("UPDATE posts SET image_key = image_plain_key, image_plain_key = NULL WHERE id = ? AND account_id = ? AND image_plain_key IS NOT NULL AND status <> 'published'").bind(postId, accountId).run();
+  return (r.meta?.changes ?? 0) === 1;
 }
 /** Off the schedule and back to draft, with its approval votes gone. */
 export async function revertToDraft(db, accountId, postId) {

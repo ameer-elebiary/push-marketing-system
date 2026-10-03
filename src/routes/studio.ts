@@ -27,7 +27,8 @@ import { listCorrections, recordCorrection } from "../db/corrections";
 import { CAMPAIGN_BUDGET, listEntityApprovalsFor } from "../db/entity-approvals";
 import { deleteMediaKeys } from "../db/media";
 import { listMetrics, recordMetric, upsertScrollMetric } from "../db/metrics";
-import { todayFor, canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft, setCarousel } from "../db/posts";
+import { todayFor, canReview, deletePost, getPost, holdForApprovals, insertDrafts, listPendingReview, listPosts, markPublished, retryFailedPublish, reviewPost, schedulePost, setImageKey, setStatus, submitForReview, updateBody, setVideoKey, listPostsByIds, duplicatePost, revertToDraft, setCarousel, setBrandedImage, revertBrandedImage } from "../db/posts";
+import { clampHeadline, headlineFromBody, MAX_BRANDED_BYTES } from "../brand/kit";
 import { getScrollPush, recordScrollPush } from "../db/scroll";
 import { getApprovalPolicy, getSettings } from "../db/settings";
 import { topPerformers } from "../measure/performers";
@@ -1276,18 +1277,7 @@ studioRoutes.post("/posts/:id/reel", requireRole("editor"), rateLimit({ limit: 4
     summary: "Reel made in browser",
     meta: { bytes: bytes.byteLength, type }
   });
-  // An approval is of what was approved, video included -- same rule as an edit to the words.
-  const unapprove = ["approved", "ready", "scheduled"].includes(post.status);
-  if (unapprove) {
-    await revertToDraft(c.env.DB, accountId, id);
-    await auditAsUser(c.env.DB, accountId, userId, {
-      action: "post.unapproved_by_edit",
-      entity_type: "post",
-      entity_id: id,
-      summary: `Made a reel for ${/^[aeiou]/.test(post.status) ? "an" : "a"} ${post.status} post; it went back to draft for review`,
-      meta: { from: post.status, reason: "reel" }
-    });
-  }
+  const unapprove = await unapproveForMedia(c.env, accountId, userId, post, "Made a reel", "reel");
   return c.json({ ok: true, video_key: key, type, status: unapprove ? "draft" : post.status });
 });
 /**
@@ -1428,6 +1418,92 @@ export function readCarousel(post): { style: string; slides: { title: string; bo
     return null;
   }
 }
+/** An approval is of what was approved, media included -- same rule as an edit to the words. */
+async function unapproveForMedia(env: Env, accountId, userId, post, what: string, reason: string) {
+  if (!["approved", "ready", "scheduled"].includes(post.status)) return false;
+  await revertToDraft(env.DB, accountId, post.id);
+  await auditAsUser(env.DB, accountId, userId, {
+    action: "post.unapproved_by_edit",
+    entity_type: "post",
+    entity_id: post.id,
+    summary: `${what} for ${/^[aeiou]/.test(post.status) ? "an" : "a"} ${post.status} post; it went back to draft for review`,
+    meta: { from: post.status, reason }
+  });
+  return true;
+}
+/**
+ * A 3-8 word hook for a branded image, in the post's language. Without a
+ * model, or when it answers in the wrong script, the post's first sentence.
+ */
+studioRoutes.post("/posts/:id/headline", requireRole("editor"), rateLimit({ limit: 200, windowSec: 86400, keyFn: (c) => `hl:${c.get("accountId")}` }), async (c) => {
+  const post = await getPost(c.env.DB, c.get("accountId"), c.req.param("id"));
+  if (!post) return c.json({ error: "not found" }, 404);
+  const arabic = (s) => /[؀-ۿ]/.test(s);
+  let headline = "";
+  try {
+    headline = clampHeadline(await makeModelFn(c.env)(
+      "You write the headline printed on a social media image. Reply with the headline only: 3 to 8 words, no hashtags, no emoji, no quotes. Write it in the same language as the post; Arabic stays Arabic.",
+      `Post:\n${String(post.body ?? "").slice(0, 1200)}`
+    ));
+  } catch {
+    // ponytail: falls through to the post's own words; a plain hook beats an error.
+  }
+  const ai = !!headline && arabic(headline) === arabic(String(post.body ?? ""));
+  return c.json({ headline: ai ? headline : headlineFromBody(post.body), ai });
+});
+/**
+ * A branded image the browser drew (src/ui/branded.ts): the post's plain AI
+ * image with a headline, logo and brand colours. It becomes the post's image;
+ * the plain one is kept in image_plain_key to go back to. Bytes are sniffed.
+ */
+studioRoutes.post("/posts/:id/branded-image", requireRole("editor"), rateLimit({ limit: 60, windowSec: 86400, keyFn: (c) => `brimg:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  if (Number(c.req.header("content-length") ?? 0) > MAX_BRANDED_BYTES) return c.json({ error: "the image is over 8 MB" }, 413);
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to change its image" }, 409);
+  if (!post.image_key) return c.json({ error: "make an image first — the branded image is drawn on it" }, 400);
+  const bytes = await readCapped(c.req.raw, MAX_BRANDED_BYTES);
+  if (!bytes) return c.json({ error: "the image is over 8 MB" }, 413);
+  const type = sniffImageType(bytes);
+  if (!type) return c.json({ error: "that is not a PNG, JPEG or WebP image" }, 415);
+  // A new name every time (a duplicate shares keys); the sweep removes the old one.
+  const key = `${accountId}/${id}-b${Date.now()}.${type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg"}`;
+  const plain = post.image_plain_key ?? post.image_key;
+  await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: type } });
+  if (!(await setBrandedImage(c.env.DB, accountId, id, key, plain))) return c.json({ error: "this post is live; duplicate it to change its image" }, 409);
+  const userId = c.get("userId");
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "post.branded_image",
+    entity_type: "post",
+    entity_id: id,
+    summary: "Branded image made in browser",
+    meta: { bytes: bytes.byteLength, type }
+  });
+  const unapprove = await unapproveForMedia(c.env, accountId, userId, post, "Made a branded image", "branded_image");
+  return c.json({ ok: true, image_key: key, image_plain_key: plain, status: unapprove ? "draft" : post.status });
+});
+/** Back to the plain AI image. The branded file stays until the sweep finds nothing pointing at it. */
+studioRoutes.delete("/posts/:id/branded-image", requireRole("editor"), workflowLimit, async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to change its image" }, 409);
+  if (!post.image_plain_key) return c.json({ error: "this post already has its plain image" }, 409);
+  if (!(await revertBrandedImage(c.env.DB, accountId, id))) return c.json({ error: "this post already has its plain image" }, 409);
+  const userId = c.get("userId");
+  await auditAsUser(c.env.DB, accountId, userId, {
+    action: "post.branded_image_removed",
+    entity_type: "post",
+    entity_id: id,
+    summary: "Went back to the plain image",
+    meta: { from: post.image_key, to: post.image_plain_key }
+  });
+  const unapprove = await unapproveForMedia(c.env, accountId, userId, post, "Went back to the plain image", "branded_image");
+  return c.json({ ok: true, image_key: post.image_plain_key, status: unapprove ? "draft" : post.status });
+});
 // Dates this account's market plans around, for the calendar: a year ahead.
 studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {
   const now = Date.now();

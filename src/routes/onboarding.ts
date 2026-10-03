@@ -8,7 +8,10 @@ import { planLimits } from "../billing/enforce";
 import { withinLimit } from "../billing/plans";
 import { importBrandFromUrl } from "../brain/importer";
 import { auditAsUser } from "../db/audit-actor";
-import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBrandForAccount, getFact, listBrandImageKeys, listBrands, listFacts, renameBrand, resolveActiveBrand, setFirstFact, updateFact, setBrandLanguage } from "../db/brands";
+import { FACT_KINDS, addFact, createBrand, deleteBrandCascade, deleteFact, getBrandForAccount, getFact, listBrandImageKeys, listBrands, listFacts, renameBrand, resolveActiveBrand, setFirstFact, updateFact, setBrandLanguage, setBrandKit, setBrandLogo } from "../db/brands";
+import { isHexColour, KIT_FONTS, MAX_LOGO_BYTES } from "../brand/kit";
+import { sniffImageType } from "../ai/selfhosted";
+import { readCapped } from "./studio";
 import { deleteMediaKeys } from "../db/media";
 import { getSettings, setActiveBrand } from "../db/settings";
 import { rateLimit } from "../mw/ratelimit";
@@ -170,5 +173,58 @@ brandRoutes.delete("/facts/:factId", requireRole("editor"), async (c) => {
   const fact = await getFact(c.env.DB, accountId, factId);
   if (!fact) return c.json({ error: "not found" }, 404);
   await deleteFact(c.env.DB, accountId, factId);
+  return c.json({ ok: true });
+});
+// The brand kit: colours as #RRGGBB and a headline font. Absent leaves a field, null or "" clears it.
+brandRoutes.put("/:brandId/kit", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const brandId = c.req.param("brandId");
+  const b = await c.req.json().catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return c.json({ error: "send the kit as JSON" }, 400);
+  const val = (v) => (v === undefined ? undefined : v === null || v === "" ? null : v);
+  const kit = { primary: val(b.primary), accent: val(b.accent), font: val(b.font) };
+  for (const k of ["primary", "accent"]) {
+    if (kit[k] != null && !isHexColour(kit[k])) return c.json({ error: `${k} must be a colour like #0071E3` }, 400);
+    if (kit[k]) kit[k] = kit[k].toUpperCase();
+  }
+  if (kit.font != null && !KIT_FONTS.includes(kit.font)) return c.json({ error: `font must be one of ${KIT_FONTS.join(", ")}` }, 400);
+  const brand = await getBrandForAccount(c.env.DB, accountId, brandId);
+  if (!brand) return c.json({ error: "not found" }, 404);
+  await setBrandKit(c.env.DB, accountId, brandId, kit);
+  return c.json({ ok: true });
+});
+// The logo: PNG, JPEG or WebP by its bytes (an SVG is a script on this origin), 2 MB at most.
+// Stored under the account's prefix, so /media serves it to this account only.
+brandRoutes.post("/:brandId/logo", requireRole("editor"), rateLimit({ limit: 30, windowSec: 86400, keyFn: (c) => `logo:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const brandId = c.req.param("brandId");
+  if (Number(c.req.header("content-length") ?? 0) > MAX_LOGO_BYTES) return c.json({ error: "the logo is over 2 MB" }, 413);
+  const brand = await getBrandForAccount(c.env.DB, accountId, brandId);
+  if (!brand) return c.json({ error: "not found" }, 404);
+  const bytes = await readCapped(c.req.raw, MAX_LOGO_BYTES);
+  if (!bytes) return c.json({ error: "the logo is over 2 MB" }, 413);
+  const type = sniffImageType(bytes);
+  if (!type) return c.json({ error: "the logo must be a PNG, JPEG or WebP image" }, 415);
+  // A new name every time, so a cached old logo is never shown as the new one.
+  const key = `${accountId}/brand-${brandId}-${Date.now()}.${type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg"}`;
+  await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: type } });
+  await setBrandLogo(c.env.DB, accountId, brandId, key);
+  if (brand.kit_logo_key) await deleteMediaKeys(c.env.MEDIA, accountId, [brand.kit_logo_key]).catch(() => 0);
+  await auditAsUser(c.env.DB, accountId, c.get("userId"), {
+    action: "brand.logo_changed",
+    entity_type: "brand",
+    entity_id: brandId,
+    summary: `Uploaded a logo for "${brand.name}"`,
+    meta: { bytes: bytes.byteLength, type }
+  });
+  return c.json({ ok: true, logo_key: key });
+});
+brandRoutes.delete("/:brandId/logo", requireRole("editor"), async (c) => {
+  const accountId = c.get("accountId");
+  const brandId = c.req.param("brandId");
+  const brand = await getBrandForAccount(c.env.DB, accountId, brandId);
+  if (!brand) return c.json({ error: "not found" }, 404);
+  await setBrandLogo(c.env.DB, accountId, brandId, null);
+  if (brand.kit_logo_key) await deleteMediaKeys(c.env.MEDIA, accountId, [brand.kit_logo_key]).catch(() => 0);
   return c.json({ ok: true });
 });

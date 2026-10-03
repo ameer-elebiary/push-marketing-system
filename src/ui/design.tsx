@@ -128,6 +128,9 @@ html :lang(ar) :is(h1,h2,h3){line-height:1.3}
 .pm-car-thumbs a{flex:0 0 auto;text-align:center;font-size:12px;color:var(--ink-2,inherit)}
 .pm-dlg .pm-car-thumbs img{width:96px;height:120px;max-height:none;object-fit:cover;margin:0 0 4px}
 @media (max-width:640px){.pm-car-grid{grid-template-columns:1fr}.pm-car canvas{width:200px;height:250px;margin:0 auto}}
+.pm-bi .pm-reel-grid{grid-template-columns:240px 1fr}
+.pm-bi canvas{width:240px;height:auto}
+@media (max-width:560px){.pm-bi .pm-reel-grid{grid-template-columns:1fr}.pm-bi canvas{width:200px;height:auto}}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
 @media (max-width:900px){html{scroll-padding-top:120px}}
 html:has(#pm-consent:not([hidden])){scroll-padding-bottom:96px}
