@@ -47,6 +47,19 @@ async function referencedKeys(db, column, table, keys, chunk) {
   }
   return found;
 }
+// Carousel slides are listed inside posts.carousel (JSON), not in a column of their own.
+async function carouselKeys(db, keys, chunk) {
+  const found = new Set();
+  for (let i = 0; i < keys.length; i += chunk) {
+    const slice = keys.slice(i, i + chunk);
+    const { results } = await db.prepare(
+      `SELECT json_extract(j.value, '$.key') AS k FROM posts p, json_each(CASE WHEN json_valid(p.carousel) THEN p.carousel ELSE '{}' END, '$.slides') j
+       WHERE p.carousel IS NOT NULL AND json_extract(j.value, '$.key') IN (${slice.map(() => "?").join(",")})`
+    ).bind(...slice).all();
+    for (const k of keySet(results)) found.add(k);
+  }
+  return found;
+}
 async function sweepOrphanMedia(bucket, db, kv, opts: Record<string, any> = {}) {
   const now = opts.now ?? Date.now();
   const graceMs = opts.graceMs ?? MEDIA_SWEEP_GRACE_MS;
@@ -128,7 +141,8 @@ async function sweepOrphanMedia(bucket, db, kv, opts: Record<string, any> = {}) 
         // up, so every generated clip read as an orphan and was deleted the
         // first Monday after it was made.
         const videos = await referencedKeys(db, "video_key", "posts", postCandidates, lookupChunk);
-        for (const key of postCandidates) if (!referenced.has(key) && !videos.has(key)) orphans.push({ key, kind: "post" });
+        const slides = await carouselKeys(db, postCandidates, lookupChunk);
+        for (const key of postCandidates) if (!referenced.has(key) && !videos.has(key) && !slides.has(key)) orphans.push({ key, kind: "post" });
       }
     }
     if (logoCandidates.length > 0) {

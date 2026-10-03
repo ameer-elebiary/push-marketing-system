@@ -34,8 +34,8 @@ export async function listPostsByIds(db, accountId, ids: string[]) {
 export async function duplicatePost(db, accountId, postId) {
   const id = crypto.randomUUID();
   const res = await db.prepare(
-    `INSERT INTO posts (id, account_id, brand_id, platform, goal, body, status, created_at, image_key, image_alt, video_key, campaign_id)
-     SELECT ?, account_id, brand_id, platform, goal, body, 'draft', ?, image_key, image_alt, video_key, campaign_id
+    `INSERT INTO posts (id, account_id, brand_id, platform, goal, body, status, created_at, image_key, image_alt, video_key, carousel, campaign_id)
+     SELECT ?, account_id, brand_id, platform, goal, body, 'draft', ?, image_key, image_alt, video_key, carousel, campaign_id
      FROM posts WHERE id = ? AND account_id = ?`
   ).bind(id, Date.now(), postId, accountId).run();
   return (res.meta?.changes ?? 0) > 0 ? id : null;
@@ -70,6 +70,11 @@ export async function updateBody(db, accountId, postId, body) {
 }
 export async function setVideoKey(db, accountId, postId, key) {
   await db.prepare("UPDATE posts SET video_key = ? WHERE id = ? AND account_id = ?").bind(key, postId, accountId).run();
+}
+// Refuses a Live post in the same statement, like updateBody: slides landing after a publish would disagree with what went out.
+export async function setCarousel(db, accountId, postId, json) {
+  const r = await db.prepare("UPDATE posts SET carousel = ? WHERE id = ? AND account_id = ? AND status <> 'published'").bind(json, postId, accountId).run();
+  return (r.meta?.changes ?? 0) === 1;
 }
 export async function setImageKey(db, accountId, postId, key, alt = null) {
   // The clip was animated from the old image. Keeping it would send a video

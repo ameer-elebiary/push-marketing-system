@@ -108,6 +108,8 @@ export function needsHand(platform, conn, now = Date.now(), post = null) {
   if (!isHandoff(platform)) return false;
   if (!hasConnector(platform) || !conn) return true;
   if (metaPostNeedsHand(platform, post)) return true;
+  // No connector sends a carousel yet: posting the one image instead would not be what was approved.
+  if (post?.carousel) return true;
   const exp = Number(conn.creds?.expiresAt);
   return Number.isFinite(exp) && exp > 0 && exp <= now;
 }

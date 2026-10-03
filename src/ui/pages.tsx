@@ -1,5 +1,6 @@
 import { raw } from "hono/html";
 import { REEL_JS } from "./reel";
+import { CAROUSEL_JS } from "./carousel";
 import { Mark, PageHead, Panel, SecNav, Section, Shard, Skeleton, SkeletonRows, TopNav, Wordmark, statusLabel } from "./design";
 import { MARK_INNER, MARK_STROKES, MARK_VIEWBOX } from "../brand/assets";
 import { CONTENT_LANGUAGES } from "../brain/assembler";
@@ -1077,6 +1078,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       <span class="pm-meta" id="hoCopied" role="status" />
     </div>
     <div id="hoPreview" />
+    <div id="hoSlides" hidden />
     <label for="hoUrl" style="margin-top:12px">Link to the live post (optional)</label>
     <input type="url" id="hoUrl" placeholder="https://" />
     <p class="pm-meta" id="hoErr" role="alert" style="color:var(--bad)" />
@@ -1114,6 +1116,40 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     <div class="pm-row" style="gap:8px;justify-content:flex-end;margin-top:8px">
       <button type="button" class="btn btn-sm btn-quiet" id="reelCancel">Close</button>
       <button type="button" class="btn btn-sm btn-accent" id="reelGo">Make reel</button>
+    </div>
+  </dialog>
+  {/* The free carousel maker (src/ui/carousel.ts): the model writes the slides, this device draws them. */}
+  <dialog id="carDlg" class="pm-dlg pm-car" aria-labelledby="carTitle">
+    <h2 id="carTitle">Make a carousel</h2>
+    <p class="pm-meta" style="margin:0 0 12px">Slides for Instagram, and a PDF for a LinkedIn document post, drawn on this device. Writing the slides uses one AI generation.</p>
+    <div class="pm-car-grid">
+      <div>
+        <canvas id="carCanvas" width="1080" height="1350" role="img" aria-label="Slide preview" />
+        <div class="pm-car-nav">
+          <button type="button" class="btn btn-sm btn-quiet" id="carPrev" aria-label="Previous slide">&lsaquo;</button>
+          <span class="pm-meta" id="carPos" aria-live="polite" />
+          <button type="button" class="btn btn-sm btn-quiet" id="carNext" aria-label="Next slide">&rsaquo;</button>
+        </div>
+      </div>
+      <div>
+        <fieldset class="pm-reel-styles">
+          <legend>Style</legend>
+          <label><input type="radio" name="carStyle" value="cobalt" checked /> Cobalt <span class="pm-meta">white on brand blue</span></label>
+          <label><input type="radio" name="carStyle" value="light" /> Light <span class="pm-meta">dark words on paper white</span></label>
+          <label><input type="radio" name="carStyle" value="dark" /> Dark <span class="pm-meta">white on near-black</span></label>
+        </fieldset>
+        <p class="pm-meta" style="margin:0 0 6px">The cover uses the post&#39;s image when it has one. Clear a heading to leave that slide out.</p>
+        <div id="carSlides" class="pm-car-slides" />
+        <button type="button" class="btn btn-sm btn-quiet" id="carPlan" title="Uses one AI generation">Write slides</button>
+      </div>
+    </div>
+    <p class="pm-meta" id="carStatus" role="status" style="margin:8px 0 0" />
+    <p class="pm-meta" id="carErr" role="alert" style="color:var(--bad)" />
+    <div class="pm-row" style="gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap">
+      <button type="button" class="btn btn-sm btn-quiet" id="carCancel">Close</button>
+      <button type="button" class="btn btn-sm" id="carOne">Download this slide</button>
+      <button type="button" class="btn btn-sm" id="carPdf">Download PDF</button>
+      <button type="button" class="btn btn-sm btn-accent" id="carGo">Save to post</button>
     </div>
   </dialog>
   <Footer compact />
@@ -1797,6 +1833,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Free: drawn and encoded in this browser. Without an image it says so instead of hiding.
           // Not on a live post: the API refuses it, as with an edit to the words.
           +(p.status==='published'?'':'<button type="button" data-act="reel" data-id="'+esc(p.id)+'" title="A 9:16 video from this post&#39;s image and words, made in your browser">Make reel</button>')
+          +(p.status==='published'?'':'<button type="button" data-act="carousel" data-id="'+esc(p.id)+'" title="Slides for Instagram and a PDF for LinkedIn, from this post&#39;s words, drawn in your browser">'+(p.carousel?'Edit carousel':'Make carousel')+'</button>')
           +'<button type="button" data-act="scroll" data-id="'+esc(p.id)+'" title="Turns this post into a short video and sends it to your Scroll shopping feed, where it waits for review. Connect Scroll in Settings first.">Send to Scroll</button>'
           +'<button type="button" data-act="syncscroll" data-id="'+esc(p.id)+'" title="Brings the views, taps and sales this post got on Scroll into ROI.">Sync Scroll sales</button>'
           +'<button type="button" data-act="duplicate" data-id="'+esc(p.id)+'" title="Copy this post, with its image and video, as a new draft">Duplicate</button>'
@@ -1838,6 +1875,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         duplicate:dupPost,
         video:makeVideo,
         reel:function(id){ var n=document.getElementById('activeBrandName'); reelOpenFor(__posts.filter(function(x){ return x.id===id; })[0],n&&activeBrandId?n.textContent:'',load); },
+        carousel:function(id){ var n=document.getElementById('activeBrandName'); carOpenFor(__posts.filter(function(x){ return x.id===id; })[0],n&&activeBrandId?n.textContent:'',load); },
         scroll:toScroll,
         syncscroll:syncScroll,
         schedule:scheduleAt,
@@ -2038,7 +2076,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         var msg='Imported '+j.imported+' post'+(j.imported===1?'':'s')+' as drafts.';
         if(j.skipped&&j.skipped.length){ msg+='\\n\\nSkipped '+j.skipped.length+':\\n'+j.skipped.slice(0,8).map(function(s){return 'row '+s.row+': '+s.reason;}).join('\\n')+(j.skipped.length>8?'\\n\u2026':''); }
         pmToast(msg,'ok'); await load(); }
-      var __hoId=null, __hoMedia=null, __hoFile=null;
+      var __hoId=null, __hoMedia=null, __hoFile=null, __hoSlides=null, __hoFiles=null;
       async function openHandoff(id){
         var dlg=document.getElementById('hoDlg'); if(!dlg) return;
         const r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/handoff',{method:'POST',headers:{'content-type':'application/json'}});
@@ -2061,8 +2099,21 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
             ?'<video src="'+esc(j.media.url)+'" controls muted playsinline preload="metadata"></video>'
             :'<img src="'+esc(j.media.url)+'" alt="'+esc(j.media.alt||'The image for this post')+'">';
         } else { dl.hidden=true; }
+        // A carousel: its slides replace the single image, and LinkedIn takes them as a PDF.
+        var hs=document.getElementById('hoSlides'); __hoSlides=j.carousel&&j.carousel.length?j.carousel:null; __hoFiles=null;
+        hs.hidden=!__hoSlides; hs.innerHTML='';
+        if(__hoSlides){
+          if(j.media&&j.media.kind==='image'){ dl.hidden=true; pv.innerHTML=''; }
+          hs.innerHTML='<p class="pm-meta" style="margin:8px 0 0">Carousel, '+__hoSlides.length+' slides. On Instagram, pick them all in this order. On LinkedIn, add the PDF as a document.</p>'
+            +'<div class="pm-car-thumbs">'+__hoSlides.map(function(s,i){ return '<a href="'+esc(s.url)+'" download="slide-'+(i+1)+'.jpg"><img src="'+esc(s.url)+'" alt="'+esc(s.alt||'')+'" loading="lazy">Slide '+(i+1)+'</a>'; }).join('')+'</div>'
+            +'<button type="button" class="btn btn-sm" id="hoPdf">Download PDF for LinkedIn</button>';
+        }
         // Phones: the share sheet sends the image straight into Instagram or TikTok.
         __hoMedia=j.media||null; __hoFile=null;
+        if(navigator.share&&__hoSlides){
+          Promise.all(__hoSlides.map(function(s,i){ return fetch(s.url).then(function(r){ return r.blob(); }).then(function(b){ return new File([b],'slide-'+(i+1)+'.jpg',{type:'image/jpeg'}); }); }))
+            .then(function(files){ if(navigator.canShare&&navigator.canShare({files:files})) __hoFiles=files; }).catch(function(){});
+        }
         document.getElementById('hoShare').hidden=!(navigator.share&&(!__hoMedia||navigator.canShare));
         // The file is fetched now: a phone only shares inside the tap itself,
         // and a download between tap and share loses it.
@@ -2087,11 +2138,18 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // Instagram drops shared text: put the caption on the clipboard to paste.
           // Not awaited: share() must run inside the tap.
           try{ navigator.clipboard.writeText(t).catch(function(){}); }catch(e){}
-          var data=__hoFile?{files:[__hoFile],text:t}:{text:t};
+          var data=__hoFiles?{files:__hoFiles,text:t}:__hoFile?{files:[__hoFile],text:t}:{text:t};
           try{
             await navigator.share(data);
             note.textContent=''; setTimeout(function(){ note.textContent='Caption copied. Paste it in the app, then come back and press I posted it.'; },50);
           }catch(e){ if(e&&e.name!=='AbortError'){ note.textContent='Sharing did not work here. Use Copy text and Download instead.'; } }
+        });
+        document.getElementById('hoSlides').addEventListener('click',async function(ev){
+          var b=ev.target; if(!b||b.id!=='hoPdf'||!__hoSlides) return;
+          b.disabled=true;
+          try{ carDownload(await carPdfFromUrls(__hoSlides.map(function(s){ return s.url; })),'carousel.pdf'); }
+          catch(e){ document.getElementById('hoErr').textContent=(e&&e.message)||'Could not make the PDF'; }
+          b.disabled=false;
         });
         document.getElementById('hoCancel').addEventListener('click',function(){ dlg.close?dlg.close():dlg.removeAttribute('open'); });
         document.getElementById('hoDone').addEventListener('click',async function(){
@@ -2528,6 +2586,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     })();
   ` }} />
   <script dangerouslySetInnerHTML={{ __html: REEL_JS }} />
+  <script dangerouslySetInnerHTML={{ __html: CAROUSEL_JS }} />
 </Layout>;
 export var Dashboard = () => <Layout title={`ROI \u2014 ${PRODUCT_NAME}`} chrome={<TopNav current="/dashboard" />}>
   <style dangerouslySetInnerHTML={{ __html: `

@@ -84,6 +84,23 @@ Good to know:
 - In Chrome and Edge the reel is an MP4 file, which every app takes. Some other browsers can only make a WebM file, and Instagram and TikTok may not take that. The window tells you which one you will get.
 - Making a new reel replaces the post's video.
 
+## Make a carousel from a post
+
+A carousel is a set of slides people swipe through: on Instagram, or on LinkedIn as a PDF document post. mrkd writes the slides from the post's words, in your brand's language, and your browser draws them.
+
+1. Under **More**, press **Make carousel**. mrkd writes 5 to 8 slides: a cover, the main points, and a call to action. This uses one AI generation from your plan.
+2. Pick a style: **Cobalt**, **Light** or **Dark**. If the post has an image, the cover uses it.
+3. Change any slide's words. Clear a slide's heading to leave it out. Arabic slides read right to left.
+4. Press **Save to post**. Or press **Download PDF** or **Download this slide** to keep the files without saving.
+
+**Post it yourself** then shows every slide to download, in order, and **Download PDF for LinkedIn**. On a phone, **Share to the app** sends all the slides at once.
+
+Good to know:
+
+- mrkd does not send carousels itself yet. A post with a carousel is always one you post yourself, even on a connected channel.
+- Saving a carousel on an approved or scheduled post sends it back to draft for review.
+- **Rewrite slides** writes new slides and uses another generation. **Edit carousel** opens the saved slides without using one.
+
 ## Who posts it
 
 On a hand-posted post, an approver can pick a person under **Who posts it**. Only editors and above can be picked.
