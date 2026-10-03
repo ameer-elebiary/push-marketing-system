@@ -262,7 +262,7 @@ describe("digests and notifications go only to current members of that account",
     w.env.EMAIL_FROM = "noreply@app.test";
     const sent = captureEmails();
 
-    const run: any = await runApprovalDigest(w.env, "https://app.test");
+    const run: any = await runApprovalDigest(w.env, "https://app.test", Date.UTC(2026, 9, 5, 9))  // a Monday: digests skip weekends;
 
     const xs = run.recipients.filter((r: any) => r.userId === x.userId).map((r: any) => r.accountId);
     expect(xs).toEqual([a.accountId]);

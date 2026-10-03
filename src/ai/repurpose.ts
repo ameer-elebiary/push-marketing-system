@@ -1,4 +1,4 @@
-import { extractPosts } from "./generate";
+import { extractPosts, guardScript } from "./generate";
 import { limitGuidance } from "../publish/limits";
 import { platformCraft } from "./craft";
 
@@ -20,5 +20,5 @@ export async function repurpose(input, claude) {
   const raw2 = await claude(SYSTEM2, user);
   const arr = extractPosts(raw2);
   if (!arr || arr.length === 0) throw new Error("Could not parse repurposed post");
-  return arr[0];
+  return (await guardScript([arr[0]], claude))[0];
 }
