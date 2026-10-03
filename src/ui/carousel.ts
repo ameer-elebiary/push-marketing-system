@@ -19,6 +19,15 @@ var CAR_STYLES={
 };
 
 // ---- pure helpers (tested) ----
+// The colours for a style. With a brand kit colour, the first style ("cobalt") is the brand's:
+// its primary as the ground, with dark or white words, whichever reads.
+function carStyleFor(style,kit){
+  var p=kit&&/^#[0-9a-fA-F]{6}$/.test(String(kit.primary||''))?String(kit.primary):'';
+  if(style!=='cobalt'||!p) return CAR_STYLES[style]||CAR_STYLES.cobalt;
+  var c=[1,3,5].map(function(i){ var v=parseInt(p.slice(i,i+2),16)/255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); });
+  var dark=0.2126*c[0]+0.7152*c[1]+0.0722*c[2]>0.45;
+  return dark?{bg:p, ink:'#0B0D12', soft:'rgba(11,13,18,0.78)', accent:'#0B0D12'}:{bg:p, ink:'#FFFFFF', soft:'rgba(255,255,255,0.8)', accent:'#FFFFFF'};
+}
 // Width, height and colour channels from a JPEG's start-of-frame marker; null if it is not a JPEG.
 function carJpegSize(b){
   if(!b||b.length<4||b[0]!==0xFF||b[1]!==0xD8) return null;
@@ -95,7 +104,7 @@ function carLayout(o,measure){
 
 // ---- drawing ----
 function carDraw(ctx,sc){
-  var S=CAR_STYLES[sc.style]||CAR_STYLES.cobalt, W=CAR_W, H=CAR_H, g;
+  var S=carStyleFor(sc.style,sc.kit), W=CAR_W, H=CAR_H, g;
   ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1; ctx.shadowBlur=0;
   ctx.fillStyle=S.bg; ctx.fillRect(0,0,W,H);
   if(sc.photo&&sc.img){
@@ -139,12 +148,13 @@ function carSaved(post){ try{ var c=post&&post.carousel?JSON.parse(post.carousel
 function carList(st){ return st.slides.filter(function(s){ return String(s.title||'').trim(); }); }
 function carScene(st,list,i,ctx){
   var sc=carLayout({slide:list[i], i:i, n:list.length, hasImg:!!st.img}, function(t,f){ ctx.font=f; return ctx.measureText(t).width; });
-  sc.style=st.style; sc.img=st.img; sc.brand=st.brand; return sc;
+  sc.style=st.style; sc.img=st.img; sc.brand=st.brand; sc.kit=st.kit; return sc;
 }
 function carPreview(st){
   if(__car!==st) return;
   var list=carList(st), cv=carEl('carCanvas'), ctx=cv.getContext('2d');
   st.cur=Math.max(0,Math.min(st.cur,list.length-1));
+  carNav(st);
   carEl('carPos').textContent=list.length?(st.cur+1)+' / '+list.length:'';
   if(!list.length){ ctx.fillStyle='#0B0D12'; ctx.fillRect(0,0,CAR_W,CAR_H); return; }
   carDraw(ctx,carScene(st,list,st.cur,ctx));
@@ -164,9 +174,12 @@ function carFields(st){
     row.appendChild(lab); row.appendChild(t); row.appendChild(b); box.appendChild(row);
   });
 }
+// Previous is off on the first slide, next on the last.
+function carNav(st){ var n=carList(st).length; carEl('carPrev').disabled=st.busy||st.cur<=0; carEl('carNext').disabled=st.busy||st.cur>=n-1; }
 function carBusy(st,on,msg){
   st.busy=on;
-  ['carGo','carPlan','carPdf','carOne','carPrev','carNext'].forEach(function(id){ carEl(id).disabled=on; });
+  ['carGo','carPlan','carPdf','carOne'].forEach(function(id){ carEl(id).disabled=on; });
+  carNav(st);
   document.querySelectorAll('#carSlides input, #carSlides textarea, input[name="carStyle"]').forEach(function(x){ x.disabled=on; });
   carEl('carStatus').textContent=on?(msg||''):'';
   carEl('carCancel').textContent=on&&st.abort?'Cancel':'Close';
@@ -199,15 +212,18 @@ async function carFonts(){
   // Layout measures text: measuring before the face is in gives the fallback's widths.
   if(document.fonts.ready) await document.fonts.ready;
 }
-async function carOpenFor(post,brand,onSaved){
+async function carOpenFor(post,brand,onSaved,kit){
   if(!post) return;
   var dlg=carEl('carDlg'); if(!dlg) return;
   var saved=carSaved(post);
-  var st={post:post, brand:brand||'', onSaved:onSaved, open:true, busy:false, cancel:false, cur:0, img:null,
+  var st={post:post, brand:brand||'', onSaved:onSaved, kit:kit||null, open:true, busy:false, cancel:false, cur:0, img:null,
     style:saved&&CAR_STYLES[saved.style]?saved.style:'cobalt',
     slides:saved?saved.slides.map(function(s){ return {title:s.title||'', body:s.body||''}; }):[]};
   __car=st;
   document.querySelectorAll('input[name="carStyle"]').forEach(function(r){ r.checked=r.value===st.style; });
+  var kitOn=carStyleFor('cobalt',st.kit)!==CAR_STYLES.cobalt;
+  carEl('carStyle1').textContent=kitOn?'Brand colour':'Cobalt';
+  carEl('carStyle1Note').textContent=kitOn?'your brand kit’s primary colour':'white on brand blue';
   carEl('carErr').textContent=''; carFields(st); carBusy(st,false);
   carEl('carPlan').textContent=st.slides.length?'Rewrite slides':'Write slides';
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');

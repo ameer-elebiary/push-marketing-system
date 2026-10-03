@@ -19,7 +19,7 @@ import { upsertConnection } from "../src/db/connections";
 vi.setConfig({ testTimeout: 30_000 });
 
 // The browser half's pure parts. It runs after the reel script and borrows its helpers.
-const C = new Function("document", REEL_JS + CAROUSEL_JS + "; return { carPdf, carJpegSize, carLayout, CAR_W, CAR_H, CAR_M };")(
+const C = new Function("document", REEL_JS + CAROUSEL_JS + "; return { carPdf, carJpegSize, carLayout, carStyleFor, CAR_STYLES, CAR_W, CAR_H, CAR_M };")(
   { getElementById: () => null },
 ) as any;
 
@@ -35,6 +35,17 @@ function jpeg(w = 20, h = 10, extra = 0) {
 }
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const latin1 = (b: Uint8Array) => Buffer.from(b).toString("latin1");
+
+describe("carousel styles", () => {
+  it("the first style takes the brand kit's primary, with words that read; Light and Dark stay", () => {
+    expect(C.carStyleFor("cobalt", { primary: "#7A1F3D" })).toMatchObject({ bg: "#7A1F3D", ink: "#FFFFFF" });
+    expect(C.carStyleFor("cobalt", { primary: "#FFE14D" })).toMatchObject({ bg: "#FFE14D", ink: "#0B0D12" });
+    expect(C.carStyleFor("cobalt", null)).toBe(C.CAR_STYLES.cobalt);
+    expect(C.carStyleFor("cobalt", { primary: "red" })).toBe(C.CAR_STYLES.cobalt);
+    expect(C.carStyleFor("light", { primary: "#7A1F3D" })).toBe(C.CAR_STYLES.light);
+    expect(C.carStyleFor("dark", { primary: "#7A1F3D" })).toBe(C.CAR_STYLES.dark);
+  });
+});
 
 describe("the PDF writer", () => {
   const pages = [jpeg(20, 10), jpeg(1080, 1350, 7), jpeg(40, 40, 3)];

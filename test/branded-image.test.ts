@@ -161,7 +161,7 @@ describe("POST /api/studio/posts/:id/headline", () => {
 });
 
 // The compositor's pure parts, pulled out of the scripts the browser runs.
-const B = new Function("document", REEL_JS + BRANDED_JS + "; return { brandClamp, brandInk, brandHex, brandFont, brandLayout, reelFitLogo };")(
+const B = new Function("document", REEL_JS + BRANDED_JS + "; return { brandClamp, brandFirstSentence, brandInk, brandHex, brandFont, brandLayout, reelFitLogo };")(
   { getElementById: () => null },
 ) as any;
 const measure = (text: string, font: string) => text.length * Number(/(\d+)px/.exec(font)![1]) * 0.55;
@@ -173,6 +173,12 @@ describe("branded image layout", () => {
     expect(B.brandInk("#FFE14D")).toBe("#0B1220");
     expect(B.brandHex("#abcdef", "#000000")).toBe("#ABCDEF");
     expect(B.brandHex("red", "#000000")).toBe("#000000");
+  });
+  it("opens with the post's first sentence, and asks the AI only on a click", () => {
+    expect(B.brandFirstSentence("#new Fresh beans today! Come by https://x.y\nSecond line")).toBe("Fresh beans today!");
+    expect(B.brandFirstSentence("قهوة طازجة اليوم. تعالى")).toBe("قهوة طازجة اليوم.");
+    const open = BRANDED_JS.slice(BRANDED_JS.indexOf("async function brandOpenFor"), BRANDED_JS.indexOf("async function brandSave"));
+    expect(open).not.toContain("brandHeadline(");
   });
   it("draws Arabic in Alexandria whatever face the kit picked", () => {
     expect(B.brandFont("serif", 60, true)).toMatch(/^800 60px Alexandria/);

@@ -4,7 +4,7 @@ import { addFact, createBrand } from "../src/db/brands";
 import { createCampaign } from "../src/db/campaigns";
 import { recordMetric } from "../src/db/metrics";
 import { insertDrafts } from "../src/db/posts";
-import { MAX_CONTEXT_CHARS, SYSTEM, buildContext, draftIntent } from "../src/ai/assistant";
+import { MAX_CONTEXT_CHARS, SYSTEM, buildContext, draftIntent, draftTexts } from "../src/ai/assistant";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -64,7 +64,8 @@ describe("Ask mrkd", () => {
 
     const e = await editor.b.req("POST", "/api/assistant", q);
     expect(e.status).toBe(200);
-    expect(e.json.draft).toEqual({ platform: "instagram", count: 3, goal: q.question });
+    // The drafts offered are the posts the answer showed, not fresh ones.
+    expect(e.json.draft).toEqual({ platform: "instagram", count: 2, goal: q.question, texts: ["A post", "Another"] });
 
     expect((await w.browser().req("POST", "/api/assistant", q)).status).toBe(401);
     expect((await a.b.req("POST", "/api/assistant", { question: "" })).status).toBe(400);
@@ -132,6 +133,64 @@ describe("Ask mrkd", () => {
     Object.assign(w.env, { AI: { async run() { throw new Error("down"); } } });
     expect((await a.b.req("POST", "/api/assistant", { question: "Hi?" })).status).toBe(502);
     expect(used()).toBe(1);
+  });
+
+  it("offers no drafts when the answer lists no posts, and never tells the model about a button", async () => {
+    const w = testWorld();
+    const a = await w.signup("nolist");
+    await createBrand(w.db, a.accountId, "Acme");
+    const calls = mockModel(w, "Sorry, I can't help with that.");
+    const r = await a.b.req("POST", "/api/assistant", { question: "Write 3 posts for Instagram" });
+    expect(r.status).toBe(200);
+    expect(r.json.draft).toBeUndefined();
+    expect(calls[0].system).not.toMatch(/Create drafts/);
+    // Arabic answers follow the brand's variety, not formal Arabic by default.
+    expect(calls[0].system).toContain("ar-eg means everyday Egyptian Arabic");
+  });
+
+  it("saves the shown posts word for word, for editors, without spending a generation", async () => {
+    const w = testWorld();
+    const a = await w.signup("savedrafts");
+    await createBrand(w.db, a.accountId, "Acme");
+    const used = () => (w.db.sqlite.prepare("SELECT generations FROM usage WHERE account_id = ?").get(a.accountId) as any)?.generations ?? 0;
+    const texts = ["Weekend vibes call for a refreshing drink! #latte", "Iced oat latte, all weekend."];
+    const r = await a.b.req("POST", "/api/assistant/drafts", { platform: "instagram", goal: "promo", texts });
+    expect(r.status).toBe(200);
+    expect(r.json.posts.map((p: any) => [p.body, p.status, p.platform])).toEqual(texts.map((t) => [t, "draft", "instagram"]));
+    expect(used()).toBe(0);
+    const viewer = await w.member("vera", a.accountId, "viewer");
+    expect((await viewer.b.req("POST", "/api/assistant/drafts", { platform: "instagram", texts })).status).toBe(403);
+    expect((await w.browser().req("POST", "/api/assistant/drafts", { platform: "instagram", texts })).status).toBe(401);
+    for (const bad of [{ platform: "myspace", texts }, { platform: "instagram", texts: [] }, { platform: "instagram", texts: [""] },
+      { platform: "instagram", texts: Array(11).fill("x") }, { platform: "instagram", texts: ["x".repeat(5001)] }, { platform: "instagram", texts: [{}] }])
+      expect((await a.b.req("POST", "/api/assistant/drafts", bad)).status).toBe(400);
+    // Another account's session saves into its own account only.
+    const b = await w.signup("other");
+    expect((await b.b.req("POST", "/api/assistant/drafts", { platform: "instagram", texts })).status).toBe(400); // no brand there
+    expect((w.db.sqlite.prepare("SELECT COUNT(*) AS n FROM posts WHERE account_id = ?").get(a.accountId) as any).n).toBe(2);
+  });
+
+  it("reads the posts out of a numbered answer", () => {
+    const answer = [
+      "Here are 3 posts for the weekend:",
+      "",
+      '1. **Teaser:** "Weekend vibes call for a refreshing drink! #IcedOatLatte"',
+      "2) Good morning, Cairo!",
+      "   Oat latte on ice is back.",
+      "",
+      "   Come early.",
+      "**3.** “Last call: two for one until Sunday.”",
+      "",
+      "Want me to schedule them?",
+    ].join("\n");
+    expect(draftTexts(answer)).toEqual([
+      "Weekend vibes call for a refreshing drink! #IcedOatLatte",
+      "Good morning, Cairo!\nOat latte on ice is back.\n\nCome early.",
+      "Last call: two for one until Sunday.",
+    ]);
+    expect(draftTexts("١. قهوة الصبح جاهزة\n٢. تعالى بدري")).toEqual(["قهوة الصبح جاهزة", "تعالى بدري"]);
+    expect(draftTexts("No list here. 2024 was good.")).toEqual([]);
+    expect(draftTexts(Array.from({ length: 12 }, (_, i) => `${i + 1}. p${i}`).join("\n"))).toHaveLength(10);
   });
 
   it("reads a drafting request, in English or Arabic", () => {

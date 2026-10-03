@@ -902,7 +902,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
     {/* SETUP. Brand, voice, Brain, approvals, repurpose and recurring posts: set once,
         visited rarely, so they fold away under the desk. Open for a new account. */}
     <details id="setupBox" class="st-setup">
-      <summary><span class="t">Brand and automation</span><span class="d">Brand, voice, Brain, approvals, repurposing and recurring posts</span></summary>
+      <summary><span class="t">Brand and automation</span><span class="d">Brand, voice, Brain, brand kit (logo and colours), approvals, repurposing and recurring posts</span></summary>
     <div class="st-grid">
       <div class="pm-stack">
         <Panel id="teachCard" title="Teach your brand" sub="Import it from your site, or write it yourself. Everything the generator says starts here.">
@@ -1012,7 +1012,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           </div>
         </Panel>
         {/* The brand kit: used by branded images and the reel maker. */}
-        <Panel title="Brand kit" sub="Logo, colours and headline font for branded images and reels.">
+        <Panel id="kitCard" title="Brand kit" sub="Logo, colours and headline font for branded images, carousels and reels.">
           <div class="pm-row" style="gap:10px;align-items:center;margin-bottom:10px">
             <img id="kitLogo" alt="Brand logo" hidden style="height:44px;max-width:140px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:var(--r-inner);padding:4px" />
             <input type="file" id="kitLogoFile" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="uploadLogo(this)" />
@@ -1129,7 +1129,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         <label for="reelLines">Captions, one per line (up to 4)</label>
         <textarea id="reelLines" dir="auto" rows={4} />
         <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelBrand" checked style="width:auto;margin:0" /> Show the brand (logo or name)</label>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelVoice" style="width:auto;margin:0" /> Voice-over <span class="pm-meta">reads the captions aloud; 1 AI generation</span></label>
+        <label style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelVoice" style="width:auto;margin:0" /> <span style="white-space:nowrap">Voice-over</span> <span class="pm-meta">reads the captions aloud; 1 AI generation</span></label>
         <p class="pm-meta" id="reelVoiceNote" hidden style="margin:4px 0 0">Voice-over is English-only for now.</p>
         <p class="pm-meta" style="margin:6px 0 0">No music. Add it in Instagram or TikTok when you post. Text stays clear of the app&#39;s buttons.</p>
         <p class="pm-meta" id="reelFormat" style="margin:6px 0 0" />
@@ -1158,7 +1158,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       <div>
         <fieldset class="pm-reel-styles">
           <legend>Style</legend>
-          <label><input type="radio" name="carStyle" value="cobalt" checked /> Cobalt <span class="pm-meta">white on brand blue</span></label>
+          <label><input type="radio" name="carStyle" value="cobalt" checked /> <span id="carStyle1">Cobalt</span> <span class="pm-meta" id="carStyle1Note">white on brand blue</span></label>
           <label><input type="radio" name="carStyle" value="light" /> Light <span class="pm-meta">dark words on paper white</span></label>
           <label><input type="radio" name="carStyle" value="dark" /> Dark <span class="pm-meta">white on near-black</span></label>
         </fieldset>
@@ -1180,14 +1180,14 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
   <dialog id="biDlg" class="pm-dlg pm-reel pm-bi" aria-labelledby="biTitle">
     <h2 id="biTitle">Branded image</h2>
     <p class="pm-meta" style="margin:0 0 12px">Your headline, logo and colours on this post&#39;s image, made on this device. The plain image is kept.</p>
-    <p class="pm-meta" id="biNoKit" hidden style="margin:0 0 12px">No brand kit yet: house colours are used. Add your logo and colours under Brand kit.</p>
+    <p class="pm-meta" id="biNoKit" hidden style="margin:0 0 12px">No brand kit yet: house colours are used. <a href="#kitCard" onclick="return openKit()">Add your logo and colours</a>.</p>
     <div class="pm-reel-grid">
       <canvas id="biCanvas" width="1080" height="1350" role="img" aria-label="Branded image preview" />
       <div>
         <label for="biHeadline">Headline (3 to 8 words)</label>
         <div class="pm-row" style="gap:8px;align-items:center">
           <input id="biHeadline" dir="auto" maxlength={80} style="flex:1;margin:0" />
-          <button type="button" class="btn btn-sm" id="biAi">Write with AI</button>
+          <button type="button" class="btn btn-sm" id="biAi" title="Uses 1 AI generation">Write a headline</button>
         </div>
         <span class="pm-meta" id="biStatus" role="status" />
         <fieldset class="pm-reel-styles" style="margin-top:10px">
@@ -1214,12 +1214,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // esc(): the shared FULL escaper (& < > " ') from src/ui/design.tsx, injected
       // once in <head>. Rows here are drawn client-side, so it is the whole defence.
       var activeBrandId=null;
-      async function loadBrands(){
+      // keepPicks: after a logo change, keep colour/font picks the user has not saved yet.
+      async function loadBrands(keepPicks){
         const [lr,ar]=await Promise.all([fetch('/api/brand/list'),fetch('/api/brand')]);
         if(!lr.ok||!ar.ok) return;
         const {brands}=await lr.json(); const {brand}=await ar.json();
         activeBrandId=brand?brand.id:null;
-        __brandsById={}; (brands||[]).forEach(function(b){ __brandsById[b.id]=b; }); showKit(brand);
+        __brandsById={}; (brands||[]).forEach(function(b){ __brandsById[b.id]=b; }); showKit(brand,keepPicks);
         var langSel=document.getElementById('brandLanguage');
         if(langSel){ langSel.value=(brand&&brand.language)||'en'; langSel.disabled=!brand; }
         document.getElementById('activeBrandName').textContent=brand?brand.name:'No brand yet';
@@ -1230,10 +1231,11 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
       // The brand kit, per brand: the posts list spans brands, so each post uses its own brand's kit.
       var __brandsById={};
       function kitFor(p){ var b=p&&__brandsById[p.brand_id]; return b?{primary:b.kit_primary,accent:b.kit_accent,font:b.kit_font,logo_key:b.kit_logo_key}:null; }
-      function showKit(b){
+      function showKit(b,keepPicks){
         var img=document.getElementById('kitLogo'); if(!img) return;
         img.hidden=!(b&&b.kit_logo_key); if(!img.hidden) img.src='/media/'+encodeURIComponent(b.kit_logo_key);
         document.getElementById('kitLogoDel').hidden=img.hidden;
+        if(keepPicks) return;
         document.getElementById('kitPrimary').value=(b&&b.kit_primary)||'#0071E3';
         document.getElementById('kitAccent').value=(b&&b.kit_accent)||'#FFFFFF';
         document.getElementById('kitFont').value=(b&&b.kit_font)||'onest';
@@ -1251,13 +1253,13 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(f.size>2*1024*1024){ pmToast('The logo is over 2 MB. Use a smaller file.'); return; }
         const r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId)+'/logo',{method:'POST',headers:{'content-type':f.type||'application/octet-stream'},body:f});
         if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not upload the logo'); return; }
-        pmToast('Logo saved','ok'); loadBrands();
+        pmToast('Logo saved','ok'); loadBrands(true);
       }
       async function removeLogo(){
         if(!activeBrandId) return;
         const r=await fetch('/api/brand/'+encodeURIComponent(activeBrandId)+'/logo',{method:'DELETE'});
         if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not remove the logo'); return; }
-        loadBrands();
+        loadBrands(true);
       }
       async function setLanguage(el){
         if(!activeBrandId) return;
@@ -1335,6 +1337,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         if(!r.ok){ pmToast((await r.json().catch(function(){return {};})).error||'Could not save the brand'); return false; }
         pmToast('Brand saved','ok'); loadBrands(); loadFacts(); return false; }
       function openSetup(el){ var d=el&&el.closest&&el.closest('details.st-setup'); if(d) d.open=true; }
+      function openKit(){ var d=document.getElementById('biDlg'); if(d&&d.open&&d.close) d.close(); var el=document.getElementById('kitCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } return false; }
       function scrollToTeach(){ document.body.classList.add('st-manual'); var el=document.getElementById('teachCard'); if(el){ openSetup(el); el.scrollIntoView({behavior:'smooth'}); } }
       async function importSite(fromHero){
         var urlEl=fromHero?document.getElementById('heroImportUrl'):document.getElementById('importUrl');
@@ -1969,9 +1972,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         duplicate:dupPost,
         video:makeVideo,
         reel:function(id){ var n=document.getElementById('activeBrandName'), p=__posts.filter(function(x){ return x.id===id; })[0], b=p&&__brandsById[p.brand_id]; reelOpenFor(p,b?b.name:(n&&activeBrandId?n.textContent:''),load,kitFor(p)); },
-        carousel:function(id){ var n=document.getElementById('activeBrandName'), p=__posts.filter(function(x){ return x.id===id; })[0], b=p&&__brandsById[p.brand_id]; carOpenFor(p,b?b.name:(n&&activeBrandId?n.textContent:''),load); },
+        carousel:function(id){ var n=document.getElementById('activeBrandName'), p=__posts.filter(function(x){ return x.id===id; })[0], b=p&&__brandsById[p.brand_id]; carOpenFor(p,b?b.name:(n&&activeBrandId?n.textContent:''),load,kitFor(p)); },
         branded:function(id){ var p=__posts.filter(function(x){ return x.id===id; })[0]; brandOpenFor(p,kitFor(p),load); },
-        plainimg:function(id){ brandRevert(id,load); },
+        plainimg:function(id){ var p=__posts.filter(function(x){ return x.id===id; })[0]; brandRevert(id,load,p&&p.status); },
         scroll:toScroll,
         syncscroll:syncScroll,
         schedule:scheduleAt,
@@ -2200,7 +2203,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         hs.hidden=!__hoSlides; hs.innerHTML='';
         if(__hoSlides){
           if(j.media&&j.media.kind==='image'){ dl.hidden=true; pv.innerHTML=''; }
-          hs.innerHTML='<p class="pm-meta" style="margin:8px 0 0">Carousel, '+__hoSlides.length+' slides. On Instagram, pick them all in this order. On LinkedIn, add the PDF as a document.</p>'
+          // A reel too: say which file goes where.
+          hs.innerHTML=(j.media&&j.media.kind==='video'?'<p class="pm-meta" style="margin:8px 0 0">Two ways to post this: the video as a Reel or TikTok, or the slides below as a carousel (Instagram, or LinkedIn as a PDF document post).</p>':'')
+            +'<p class="pm-meta" style="margin:8px 0 0">Carousel, '+__hoSlides.length+' slides. On Instagram, pick them all in this order. On LinkedIn, add the PDF as a document.</p>'
             +'<div class="pm-car-thumbs">'+__hoSlides.map(function(s,i){ return '<a href="'+esc(s.url)+'" download="slide-'+(i+1)+'.jpg"><img src="'+esc(s.url)+'" alt="'+esc(s.alt||'')+'" loading="lazy">Slide '+(i+1)+'</a>'; }).join('')+'</div>'
             +'<button type="button" class="btn btn-sm" id="hoPdf">Download PDF for LinkedIn</button>';
         }

@@ -13,8 +13,11 @@
 export const VOICE_MODEL = "@cf/myshell-ai/melotts";
 /** About 60 words: some 25 seconds spoken. */
 export const VOICE_MAX_CHARS = 380;
-/** 25 s of MP3 is ~400 KB; anything far past that is not what was asked for. */
-export const MAX_VOICE_BYTES = 2 * 1024 * 1024;
+/**
+ * MeloTTS answers WAV (16-bit PCM, 44.1 kHz mono: ~88 KB a second), so 25 s is
+ * ~2.2 MB; anything far past that is not what was asked for.
+ */
+export const MAX_VOICE_BYTES = 6 * 1024 * 1024;
 
 export const hasArabic = (s: unknown) => /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/.test(String(s ?? ""));
 
@@ -46,12 +49,26 @@ export function isMp3(b: Uint8Array): boolean {
   return b.length >= 2 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
 }
 
-/** MP3 bytes for `text`. The binding answers `{ audio: base64 }` or the bytes as a stream. */
+/** A WAV file by its header: "RIFF", a size, then "WAVE". */
+export function isWav(b: Uint8Array): boolean {
+  const at = (i: number, s: string) => [...s].every((ch, k) => b[i + k] === ch.charCodeAt(0));
+  return b.length >= 12 && at(0, "RIFF") && at(8, "WAVE");
+}
+
+/** The audio's content type, or null when it is neither WAV nor MP3. */
+export const audioType = (b: Uint8Array) => (isWav(b) ? "audio/wav" : isMp3(b) ? "audio/mpeg" : null);
+
+/**
+ * Audio bytes (WAV from MeloTTS today; MP3 also taken) for `text`. The binding
+ * answers `{ audio: base64 }`, `{ audio: bytes }`, or the bytes themselves (a
+ * stream, an ArrayBuffer or a typed array).
+ */
 export async function speak(ai, text: string): Promise<Uint8Array> {
   const res: any = await ai.run(VOICE_MODEL, { prompt: text, lang: "en" });
+  const out = res?.audio ?? res;
   let bytes: Uint8Array | null = null;
-  if (typeof res?.audio === "string") bytes = Uint8Array.from(atob(res.audio), (ch) => ch.charCodeAt(0));
-  else if (res instanceof ReadableStream || res instanceof ArrayBuffer || ArrayBuffer.isView(res)) bytes = new Uint8Array(await new Response(res as BodyInit).arrayBuffer());
+  if (typeof out === "string") bytes = Uint8Array.from(atob(out.replace(/^data:[^,]*,/, "")), (ch) => ch.charCodeAt(0));
+  else if (out instanceof ReadableStream || out instanceof ArrayBuffer || ArrayBuffer.isView(out)) bytes = new Uint8Array(await new Response(out as BodyInit).arrayBuffer());
   if (!bytes?.length) throw new Error("no audio returned");
   return bytes;
 }

@@ -1137,17 +1137,17 @@ async function pmAsk(text){
   }catch(e){ a.textContent='Could not reach mrkd. Check your connection and try again.'; a.classList.add('bad'); }
   a.removeAttribute('aria-busy'); send.disabled=false; q.focus();
 }
-// The one action the assistant offers: the studio's own generate route, which
-// checks the role and the plan again. Drafts only; nothing is published.
+// The one action the assistant offers: save the posts the answer listed, word for
+// word, as drafts (the route checks the role again). Nothing is published.
 function pmAskDrafts(msg,d){
   var row=document.createElement('div'); row.className='pm-row pm-ask-act';
   var b=document.createElement('button'); b.type='button'; b.className='btn btn-sm btn-accent';
   b.textContent='Create '+d.count+' draft'+(d.count===1?'':'s')+' for '+pmPlat(d.platform);
   var note=document.createElement('span'); note.className='pm-meta'; note.setAttribute('role','status');
   b.addEventListener('click',async function(){
-    b.disabled=true; note.textContent='Writing drafts\u2026';
+    b.disabled=true; note.textContent='Saving drafts\u2026';
     try{
-      var r=await fetch('/api/studio/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({platform:d.platform,goal:d.goal,count:d.count})});
+      var r=await fetch('/api/assistant/drafts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({platform:d.platform,goal:d.goal,texts:d.texts})});
       var j=await r.json().catch(function(){ return {}; });
       if(r.ok){
         var n=(j.posts||[]).length; note.textContent=n+' draft'+(n===1?'':'s')+' saved. ';

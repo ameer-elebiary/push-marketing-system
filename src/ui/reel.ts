@@ -311,13 +311,18 @@ async function reelEncodeMp4(canvas,ctx,sc,cfg,onProgress,isCancelled,audio){
 }
 // Fallback: record the canvas as it plays. Real time, and the tab must stay open.
 // voice: {buf:AudioBuffer, ac:AudioContext made on the click} mixes the narration in.
-async function reelRecord(canvas,ctx,sc,onProgress,isCancelled,voice){
-  if(typeof MediaRecorder==='undefined'||!canvas.captureStream) throw new Error('This browser cannot make video. Try Chrome or Edge.');
-  var withVoice=!!(voice&&voice.ac);
+// What the recorder will save as, with or without sound; '' when it cannot record.
+function reelRecType(withVoice){
+  if(typeof MediaRecorder==='undefined') return '';
   var types=withVoice
     ?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
     :['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
-  var type=types.filter(function(x){ return MediaRecorder.isTypeSupported(x); })[0];
+  return types.filter(function(x){ return MediaRecorder.isTypeSupported(x); })[0]||'';
+}
+async function reelRecord(canvas,ctx,sc,onProgress,isCancelled,voice){
+  if(typeof MediaRecorder==='undefined'||!canvas.captureStream) throw new Error('This browser cannot make video. Try Chrome or Edge.');
+  var withVoice=!!(voice&&voice.ac);
+  var type=reelRecType(withVoice);
   if(!type) throw new Error('This browser cannot make video. Try Chrome or Edge.');
   var stream=canvas.captureStream(REEL_FPS), src=null;
   if(withVoice){
@@ -411,12 +416,14 @@ async function reelOpenFor(post,brand,onSaved,kit){
   reelEl('reelGo').disabled=false;
   reelPreview(st);
 }
+// The browser hint only when this browser's encoders (WebCodecs H.264/AAC, then the recorder) really fall short.
 function reelFormatNote(st){
   var voice=reelEl('reelVoice').checked;
-  reelEl('reelFormat').textContent=st.cfg&&(!voice||st.aac)
-    ?'Saves as MP4 (H.264'+(voice?', AAC sound':'')+'): ready for Instagram Reels, TikTok, Facebook and Shorts.'
-    :(st.cfg?'This browser cannot add sound to an MP4 here, so with voice-over it records the clip as it plays (keep this tab open).':'This browser cannot make MP4 here, so it records the clip as it plays (keep this tab open).')
-      +' If it saves as WebM, Instagram and TikTok may not take it: use Chrome or Edge for MP4.';
+  if(st.cfg&&(!voice||st.aac)){ reelEl('reelFormat').textContent='Saves as MP4 (H.264'+(voice?', AAC sound':'')+'): ready for Instagram Reels, TikTok, Facebook and Shorts.'; return; }
+  var rec=reelRecType(voice);
+  reelEl('reelFormat').textContent=(st.cfg?'With voice-over, this browser records the clip as it plays (keep this tab open).':'This browser records the clip as it plays (keep this tab open).')
+    +(/^video[/]mp4/.test(rec)?' It still saves as MP4.'
+      :' It saves as WebM, which Instagram and TikTok may not take. '+(st.cfg?'Untick Voice-over for an MP4 and add sound in the app, or use Chrome or Edge on Windows or Mac.':'Use Chrome or Edge for MP4.'));
 }
 // The narration as an AudioBuffer at REEL_SR, made once per caption text while the dialog is open.
 async function reelVoice(st,text){
@@ -465,7 +472,7 @@ async function reelMake(){
     if(st.onSaved) await st.onSaved();
   }catch(e){
     if(e&&e.name==='AbortError'){ st.note='Cancelled. Nothing was saved.'; }
-    else reelEl('reelErr').textContent=(e&&e.message)||'Could not make the reel';
+    else{ status.textContent=''; reelEl('reelErr').textContent=(e&&e.message)||'Could not make the reel'; }
   }finally{
     if(ac&&ac.close) ac.close().catch(function(){});
     if(__reel===st&&st.open){

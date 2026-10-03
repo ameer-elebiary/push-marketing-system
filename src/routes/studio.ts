@@ -54,7 +54,7 @@ import { checkSchedulable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { lapseMetaConnection } from "../notify/meta-expiry";
 import { isMp4, makeVideoFn, MOTION_PROMPT, VideoError } from "../ai/video";
-import { hasArabic, isMp3, MAX_VOICE_BYTES, speak, voiceScript } from "../ai/voice";
+import { audioType, hasArabic, MAX_VOICE_BYTES, speak, voiceScript } from "../ai/voice";
 
 /**
  * resolveConnection now throws when a row exists but will not decrypt, so that
@@ -1287,7 +1287,7 @@ studioRoutes.post("/posts/:id/reel", requireRole("editor"), rateLimit({ limit: 4
 });
 /**
  * Spoken narration for the reel maker (src/ai/voice.ts): the reel's caption
- * lines, or the post, as MP3. The browser muxes it into the reel; nothing is
+ * lines, or the post, as WAV (or MP3). The browser muxes it into the reel; nothing is
  * stored here. One AI generation each. English only, for now.
  */
 studioRoutes.post("/posts/:id/voice", requireRole("editor"), rateLimit({ limit: 40, windowSec: 86400, keyFn: (c) => `voice:${c.get("accountId")}` }), async (c) => {
@@ -1314,9 +1314,10 @@ studioRoutes.post("/posts/:id/voice", requireRole("editor"), rateLimit({ limit: 
   } catch {
     return c.json({ error: "voice-over failed — please try again" }, 502);
   }
-  if (!isMp3(audio) || audio.byteLength > MAX_VOICE_BYTES) return c.json({ error: "voice-over failed — please try again" }, 502);
+  const type = audioType(audio);
+  if (!type || audio.byteLength > MAX_VOICE_BYTES) return c.json({ error: "voice-over failed — please try again" }, 502);
   await incrUsage(c.env.DB, accountId, period, 1);
-  return new Response(audio, { headers: { "content-type": "audio/mpeg", "x-content-type-options": "nosniff", "cache-control": "no-store" } });
+  return new Response(audio, { headers: { "content-type": type, "x-content-type-options": "nosniff", "cache-control": "no-store" } });
 });
 /**
  * Carousel slides from a post (src/ui/carousel.ts draws them). Writing the words

@@ -28,6 +28,17 @@ function brandClamp(s){
   while(w.length>1&&w.join(' ').length>60) w.pop();
   return w.join(' ').slice(0,60);
 }
+// The post's first sentence, as a headline: what the dialog opens with (no AI call).
+function brandFirstSentence(body){
+  var s=String(body||'').replace(/https?:\/\/\S+/g,' ').replace(/([.!?؟…])\s+/g,'$1\n').split('\n')
+    .map(function(x){ return x.replace(/(^|\s)#\S+/g,' ').trim(); }).filter(function(x){ return /[\p{L}\p{N}]/u.test(x); })[0]||'';
+  return brandClamp(s);
+}
+// The last headline used on a post, kept on this device, so reopening starts from it.
+function brandLastHeadline(id,v){
+  try{ var k='mrkd.bi.headline.'+id; if(v===undefined) return localStorage.getItem(k)||''; localStorage.setItem(k,v); }catch(e){}
+  return '';
+}
 // Where everything sits for one template. measure(text,font) -> px width; logo: {w,h} of the image or null.
 function brandLayout(o,measure){
   var W=o.W||BRAND_W, H=o.H||1350, m=Math.round(W*0.06), tpl=o.tpl||'band', text=brandClamp(o.headline), rtl=reelIsRtl(text);
@@ -108,7 +119,7 @@ async function brandHeadline(st){
     var r=await fetch('/api/studio/posts/'+encodeURIComponent(st.post.id)+'/headline',{method:'POST',headers:{'content-type':'application/json'}});
     var j=await r.json().catch(function(){ return {}; });
     // Only over words the person has not changed since asking.
-    if(__brand===st&&r.ok&&j.headline&&el.value===typed){ el.value=j.headline; el.lang=reelIsRtl(j.headline)?'ar':''; brandRender(); }
+    if(__brand===st&&r.ok&&j.headline&&el.value===typed){ el.value=j.headline; el.lang=reelIsRtl(j.headline)?'ar':''; brandLastHeadline(st.post.id,j.headline); brandRender(); }
     status.textContent=r.ok?(j.ai?'':'Taken from the post. Edit it as you like.'):(j.error||'Could not write a headline. Type one.');
   }catch(e){ status.textContent='Could not write a headline. Type one.'; }
   finally{ if(__brand===st) brandEl('biAi').disabled=false; }
@@ -119,7 +130,8 @@ async function brandOpenFor(post,kit,onSaved){
   var dlg=brandEl('biDlg'); if(!dlg) return;
   var st={post:post, kit:kit||null, onSaved:onSaved, img:null, logo:null};
   __brand=st;
-  var h=brandEl('biHeadline'); h.value=brandClamp(reelCaptionLines(post.body,1)[0]||''); h.lang=reelIsRtl(h.value)?'ar':'';
+  // The last headline used here, else the post's first sentence. The AI writes one only on "Write a headline".
+  var h=brandEl('biHeadline'); h.value=brandClamp(brandLastHeadline(post.id))||brandFirstSentence(post.body); h.lang=reelIsRtl(h.value)?'ar':'';
   brandEl('biErr').textContent=''; brandEl('biStatus').textContent=''; brandEl('biGo').disabled=true;
   brandEl('biNoKit').hidden=!!(kit&&(kit.primary||kit.logo_key));
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
@@ -133,7 +145,6 @@ async function brandOpenFor(post,kit,onSaved){
   if(document.fonts.ready) await document.fonts.ready;
   if(__brand!==st) return;
   brandEl('biGo').disabled=false; brandRender();
-  brandHeadline(st);
 }
 async function brandSave(){
   var st=__brand; if(!st||!st.img) return;
@@ -146,17 +157,18 @@ async function brandSave(){
     var r=await fetch('/api/studio/posts/'+encodeURIComponent(st.post.id)+'/branded-image',{method:'POST',headers:{'content-type':'image/jpeg'},body:blob});
     var j=await r.json().catch(function(){ return {}; });
     if(!r.ok) throw new Error(j.error||('Could not save the image ('+r.status+')'));
+    brandLastHeadline(st.post.id,brandClamp(brandEl('biHeadline').value));
     pmToast('Branded image saved. The plain one is kept: “Use plain image” brings it back.'+(j.status==='draft'&&st.post.status!=='draft'?' The post went back to draft for review.':''),'ok');
     __brand=null; brandEl('biDlg').close?brandEl('biDlg').close():brandEl('biDlg').removeAttribute('open');
     if(st.onSaved) await st.onSaved();
   }catch(e){ brandEl('biErr').textContent=(e&&e.message)||'Could not save the image'; brandEl('biStatus').textContent=''; }
   finally{ if(__brand===st) brandEl('biGo').disabled=false; }
 }
-async function brandRevert(id,onSaved){
+async function brandRevert(id,onSaved,was){
   var r=await fetch('/api/studio/posts/'+encodeURIComponent(id)+'/branded-image',{method:'DELETE'});
   var j=await r.json().catch(function(){ return {}; });
   if(!r.ok){ pmToast(j.error||'Could not go back to the plain image'); return; }
-  pmToast('Back to the plain image.'+(j.status==='draft'?' The post is a draft again, for review.':''),'ok');
+  pmToast('Back to the plain image.'+(j.status==='draft'&&was&&was!=='draft'?' The post is a draft again, for review.':''),'ok');
   if(onSaved) await onSaved();
 }
 (function(){
