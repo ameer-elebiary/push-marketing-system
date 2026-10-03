@@ -26,17 +26,23 @@ video skill, each at its best setting, rendered on the Linux worker box. Pick th
 ## Story spine (each skill may restructure, not drop)
 
 1. Problem: marketing is judged on reach; owners ask what it earned.
-2. Brand Brain: reads the brand's website, learns voice, audience, offer and the rules it never breaks.
-3. Content engine: on-brand posts for every channel in English and Arabic (Egyptian, Saudi, MSA);
-   one idea repurposed to every channel; AI images; reels/short videos; recurring posts; occasion
+2. Content engine (lead with it): on-brand posts for every channel in English and Arabic
+   (Egyptian, Saudi, MSA); an AI photo for every post; branded images with the brand kit (logo,
+   colours, font; 3 layouts); reels made in the browser with captions and English voice-over;
+   carousels with a LinkedIn PDF; one idea repurposed to every channel; recurring posts; occasion
    campaigns (Ramadan, Eid, White Friday) a month early.
-4. Workflow: roles, approval rules, client review link over WhatsApp, comments, audit trail,
-   calendar, publish checks before anything is queued.
-5. Publishing: auto where it can, reminders with the post ready where it can't.
+3. Workflow: Brand Brain (reads the website, keeps voice, offers and rules), roles, approval rules,
+   client review link over WhatsApp, comments, audit trail, calendar, publish checks.
+4. Publishing: auto where it can; where it can't, a reminder with the text, reel and slides ready.
+5. Ask mrkd: questions about posts, money and occasions, answered from the account's own data, in
+   English or Arabic; suggested posts become drafts in one click.
 6. Money: tracked links, store sales matched to posts, ROI per post, platform and campaign,
    losses called out, AI reads insight screenshots, public dashboard and white-label reports.
 7. Built for MENA first: Arabic native, local occasions and currencies; built to go global.
 8. Close: Revenue, not reach. Let's talk. A PUSH Holding product.
+
+v2 (2026-10-03): real AI photos, branded images, reels (with voice-over), carousels + LinkedIn PDF
+and Ask mrkd now exist and **must be shown**. Assets: `assets/v2/` (see `assets/INDEX.md`, "v2 assets").
 
 ## Phases
 
@@ -69,3 +75,6 @@ Phase 1 builds run in parallel (3 at a time); Linux renders run one at a time (t
 - [x] Phase 2: OpenMontage, Remotion and Playwright set up on Linux
 - [x] Phase 3 (3/3): openmontage, remotion, ui-demo
 - [x] Phase 4: all 9 checked frame by frame and sent; see COMPARISON.md
+- [x] Phase 5 (v2 inputs, 2026-10-03): claims.md re-checked against master d878eaa (129 features), script.md
+  re-spined around the content engine, real v2 assets captured on Linux (`assets/v2/`)
+- [ ] Phase 6: re-render all 9 from the v2 inputs, same skills and rules as Phases 1-3, then QC and a new comparison

@@ -26,11 +26,6 @@ review"), and money per post on the labelled demo data.
 
 ## What no video shows yet
 
-No video shows an AI-generated image or video:
-- **Images:** the free image model's samples were not good enough to show.
-- **Video:** video generation needs a provider that is not connected.
-
-Options (owner decision):
-1. Switch to a better free Workers AI image model (FLUX.2 / Leonardo Phoenix).
-2. Build a free in-browser reel maker.
-3. Connect paid video (Higgsfield / Veo).
+Superseded by v2 renders. The v1 gap (no AI image or video on screen) is closed: FLUX.2 images, branded images,
+in-browser reels with voice-over, carousels and Ask mrkd are built, and real captures are in `assets/v2/`
+(see `assets/INDEX.md`, "v2 assets"). The 9 videos above are v1 and are re-rendered from the v2 inputs.
