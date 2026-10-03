@@ -1103,7 +1103,9 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
         <label for="reelLines">Captions, one per line (up to 4)</label>
         <textarea id="reelLines" dir="auto" rows={4} />
         <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelBrand" checked style="width:auto;margin:0" /> Show the brand name</label>
-        <p class="pm-meta" style="margin:6px 0 0">No sound. Add music in Instagram or TikTok when you post. Text stays clear of the app&#39;s buttons.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="reelVoice" style="width:auto;margin:0" /> Voice-over <span class="pm-meta">reads the captions aloud; 1 AI generation</span></label>
+        <p class="pm-meta" id="reelVoiceNote" hidden style="margin:4px 0 0">Voice-over is English-only for now.</p>
+        <p class="pm-meta" style="margin:6px 0 0">No music. Add it in Instagram or TikTok when you post. Text stays clear of the app&#39;s buttons.</p>
         <p class="pm-meta" id="reelFormat" style="margin:6px 0 0" />
       </div>
     </div>

@@ -51,6 +51,7 @@ import { checkSchedulable } from "../publish/publishable";
 import { ConnectionUnreadableError, resolveConnection } from "../publish/resolve";
 import { lapseMetaConnection } from "../notify/meta-expiry";
 import { isMp4, makeVideoFn, MOTION_PROMPT, VideoError } from "../ai/video";
+import { hasArabic, isMp3, MAX_VOICE_BYTES, speak, voiceScript } from "../ai/voice";
 
 /**
  * resolveConnection now throws when a row exists but will not decrypt, so that
@@ -1285,6 +1286,39 @@ studioRoutes.post("/posts/:id/reel", requireRole("editor"), rateLimit({ limit: 4
     });
   }
   return c.json({ ok: true, video_key: key, type, status: unapprove ? "draft" : post.status });
+});
+/**
+ * Spoken narration for the reel maker (src/ai/voice.ts): the reel's caption
+ * lines, or the post, as MP3. The browser muxes it into the reel; nothing is
+ * stored here. One AI generation each. English only, for now.
+ */
+studioRoutes.post("/posts/:id/voice", requireRole("editor"), rateLimit({ limit: 40, windowSec: 86400, keyFn: (c) => `voice:${c.get("accountId")}` }), async (c) => {
+  const accountId = c.get("accountId");
+  const id = c.req.param("id");
+  if (Number(c.req.header("content-length") ?? 0) > 16384) return c.json({ error: "too much text for a voice-over" }, 413);
+  const post = await getPost(c.env.DB, accountId, id);
+  if (!post) return c.json({ error: "not found" }, 404);
+  if (post.status === "published") return c.json({ error: "this post is live; duplicate it to make a reel" }, 409);
+  const raw = await readCapped(c.req.raw, 16384);
+  if (!raw) return c.json({ error: "too much text for a voice-over" }, 413);
+  let given = "";
+  try { given = String(JSON.parse(new TextDecoder().decode(raw) || "{}")?.text ?? ""); } catch { return c.json({ error: "send { text }" }, 400); }
+  const script = voiceScript(given) || voiceScript(post.body);
+  if (hasArabic(post.body) || hasArabic(script)) return c.json({ error: "Voice-over is English-only for now", english_only: true }, 422);
+  if (!script) return c.json({ error: "nothing to say: add a caption line" }, 400);
+  const { plan } = await planLimits(c.env, accountId);
+  const period = currentPeriod(Date.now());
+  if (!withinLimit(await getUsage(c.env.DB, accountId, period), plan.limits.generationsPerMonth))
+    return c.json({ error: "monthly generation limit reached — upgrade your plan", upgrade: true }, 402);
+  let audio: Uint8Array;
+  try {
+    audio = await speak(c.env.AI, script);
+  } catch {
+    return c.json({ error: "voice-over failed — please try again" }, 502);
+  }
+  if (!isMp3(audio) || audio.byteLength > MAX_VOICE_BYTES) return c.json({ error: "voice-over failed — please try again" }, 502);
+  await incrUsage(c.env.DB, accountId, period, 1);
+  return new Response(audio, { headers: { "content-type": "audio/mpeg", "x-content-type-options": "nosniff", "cache-control": "no-store" } });
 });
 // Dates this account's market plans around, for the calendar: a year ahead.
 studioRoutes.get("/occasions", requireRole("viewer"), async (c) => {

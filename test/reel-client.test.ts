@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REEL_JS } from "../src/ui/reel";
@@ -8,7 +8,7 @@ import { AppShell } from "../src/ui/pages";
 
 // The reel maker's pure parts, pulled out of the script the browser runs.
 // Loading it touches no DOM: the dialog wiring returns early without #reelDlg.
-const R = new Function("document", REEL_JS + "; return { reelCaptionLines, reelIsRtl, reelSafeZone, reelWrap, reelTimeline, reelLayout, reelMuxMp4 };")(
+const R = new Function("document", REEL_JS + "; return { reelCaptionLines, reelIsRtl, reelSafeZone, reelWrap, reelTimeline, reelLayout, reelMuxMp4, reelAsc, reelDurFor, reelVoicePcm };")(
   { getElementById: () => null },
 ) as any;
 
@@ -138,11 +138,109 @@ describe("the MP4 writer", () => {
   });
 });
 
+describe("the MP4 writer with a voice-over", () => {
+  const avcC = new Uint8Array([1, 0x42, 0xe0, 0x28, 0xff, 0xe1, 0, 4, 0x67, 0x42, 0xe0, 0x28, 1, 0, 2, 0x68, 0xce]);
+  const video = [
+    { data: new Uint8Array([0, 0, 0, 2, 0x65, 0x88]), key: true, ts: 0 },
+    { data: new Uint8Array([0, 0, 0, 1, 0x41]), key: false, ts: 33333 },
+    { data: new Uint8Array([0, 0, 0, 1, 0x41, 9]), key: false, ts: 66667 },
+  ];
+  const frames = [new Uint8Array([0x21, 1, 2]), new Uint8Array([0x21, 3]), new Uint8Array([0x21, 4, 5, 6])];
+  const audio = { samples: frames, asc: new Uint8Array([0x11, 0x88]), sampleRate: 48000, channels: 1, bitrate: 96000 };
+  const mp4: Uint8Array = R.reelMuxMp4(video, { width: 1080, height: 1920, fps: 30, avcC, audio });
+  const dv = new DataView(mp4.buffer);
+  const all = (name: string) => { const out: number[] = []; for (let i = 4; i < mp4.length - 4; i++) if (String.fromCharCode(...mp4.slice(i, i + 4)) === name) out.push(i - 4); return out; };
+  const u32s = (o: number, n: number) => Array.from({ length: n }, (_, k) => dv.getUint32(o + 4 * k));
+
+  it("AudioSpecificConfig is AAC-LC with the sample rate index and channel count", () => {
+    expect(Array.from(R.reelAsc(48000, 1))).toEqual([0x11, 0x88]);
+    expect(Array.from(R.reelAsc(44100, 2))).toEqual([0x12, 0x10]);
+    expect(() => R.reelAsc(12345, 1)).toThrow();
+  });
+  it("is still ftyp, moov, mdat, now with two tracks, and mdat holds the video then the audio", () => {
+    let o = 0; const seen: string[] = [];
+    while (o < mp4.length) { seen.push(String.fromCharCode(...mp4.slice(o + 4, o + 8))); o += dv.getUint32(o); }
+    expect([seen, o]).toEqual([["ftyp", "moov", "mdat"], mp4.length]);
+    expect(all("trak")).toHaveLength(2);
+    const mvhd = all("mvhd")[0];
+    // Movie length is the longer track (video: 3 frames = 100 ms; audio: 3x1024 at 48 kHz = 64 ms); next track ID 3.
+    expect([dv.getUint32(mvhd + 24), dv.getUint32(mvhd + 104)]).toEqual([100, 3]);
+    expect(Array.from(mp4.slice(mp4.length - 9))).toEqual([0x21, 1, 2, 0x21, 3, 0x21, 4, 5, 6]);
+  });
+  it("writes the esds byte for byte", () => {
+    const e = all("esds")[0];
+    expect(Array.from(mp4.slice(e, e + 39))).toEqual([
+      0, 0, 0, 39, 0x65, 0x73, 0x64, 0x73, 0, 0, 0, 0,
+      3, 25, 0, 0, 0, // ES_Descriptor, ES_ID 0, no flags
+      4, 17, 0x40, 0x15, 0, 0, 0, 0, 1, 0x77, 0, 0, 1, 0x77, 0, // MPEG-4 audio stream, 96 kb/s
+      5, 2, 0x11, 0x88, // AudioSpecificConfig
+      6, 1, 2, // SLConfig
+    ]);
+  });
+  it("describes the sound track: mp4a entry, sound handler, 1024-tick frames at 48 kHz, sizes and where they are", () => {
+    const a = all("mp4a")[0];
+    expect([dv.getUint16(a + 16 + 8), dv.getUint16(a + 16 + 10), dv.getUint32(a + 16 + 16) >>> 16]).toEqual([1, 16, 48000]);
+    expect(all("hdlr").map((h) => String.fromCharCode(...mp4.slice(h + 16, h + 20)))).toEqual(["vide", "soun"]);
+    expect(all("smhd")).toHaveLength(1);
+    const mdhd = all("mdhd")[1];
+    expect([dv.getUint32(mdhd + 20), dv.getUint32(mdhd + 24)]).toEqual([48000, 3072]);
+    expect(u32s(all("stts")[1] + 12, 3)).toEqual([1, 3, 1024]);
+    expect(u32s(all("stsz")[1] + 12, 5)).toEqual([0, 3, 3, 2, 4]);
+    const off = dv.getUint32(all("stco")[1] + 16);
+    expect(Array.from(mp4.slice(off, off + 3))).toEqual([0x21, 1, 2]);
+    // Video still points at its own first frame.
+    expect(Array.from(mp4.slice(dv.getUint32(all("stco")[0] + 16), dv.getUint32(all("stco")[0] + 16) + 6))).toEqual(Array.from(video[0].data));
+    const tk = all("tkhd")[1];
+    expect([dv.getUint32(tk + 20), dv.getUint32(tk + 28), dv.getUint16(tk + 44)]).toEqual([2, 64, 0x100]);
+  });
+  it("muxes real AAC frames into a track ffmpeg decodes cleanly, when ffmpeg is here", () => {
+    try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { return; }
+    const dir = mkdtempSync(join(tmpdir(), "reel-aac-"));
+    // One second of tone as ADTS AAC-LC, mono 48 kHz; the 7-byte ADTS headers come off, as WebCodecs gives raw frames.
+    execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1", "-ac", "1", "-c:a", "aac", "-b:a", "96k", "-f", "adts", join(dir, "a.aac")], { timeout: 20_000 });
+    const adts = readFileSync(join(dir, "a.aac"));
+    const raw: Uint8Array[] = [];
+    for (let i = 0; i + 7 <= adts.length;) {
+      const len = ((adts[i + 3] & 3) << 11) | (adts[i + 4] << 3) | (adts[i + 5] >> 5);
+      const head = adts[i + 1] & 1 ? 7 : 9;
+      raw.push(new Uint8Array(adts.subarray(i + head, i + len)));
+      i += len;
+    }
+    const file = R.reelMuxMp4(video, { width: 1080, height: 1920, fps: 30, avcC, audio: { ...audio, samples: raw } });
+    writeFileSync(join(dir, "r.mp4"), file);
+    const probe = execFileSync("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name,profile,sample_rate,channels,nb_frames", "-of", "csv=p=0", join(dir, "r.mp4")], { encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "ignore"] });
+    expect(probe.trim()).toBe(`aac,LC,48000,1,${raw.length}`);
+    // Decode the sound to PCM. The fake video frames make the H.264 decoder complain; the AAC side must not.
+    const out = spawnSync("ffmpeg", ["-v", "error", "-i", join(dir, "r.mp4"), "-map", "0:a", "-f", "s16le", "-"], { timeout: 20_000, maxBuffer: 1 << 24 });
+    expect(String(out.stderr).split("\n").filter((l) => /aac|mov|mp4a|esds/i.test(l))).toEqual([]);
+    expect(out.stdout.length).toBeGreaterThan(48000 * 2 * 0.95);
+  });
+});
+
+describe("voice-over timing", () => {
+  it("the clip grows to fit the narration, never shrinks below the chosen length", () => {
+    expect(R.reelDurFor(10, 0)).toBe(10);
+    expect(R.reelDurFor(10, 6.2)).toBe(10);
+    expect(R.reelDurFor(10, 18.4)).toBe(20); // 0.3 s in, 18.4 s of voice, 0.7 s after
+    expect(R.reelDurFor(15, 24.9)).toBe(26);
+  });
+  it("the narration starts 0.3 s in, on silence exactly as long as the clip", () => {
+    const voice = new Float32Array(48000).fill(0.5);
+    const pcm: Float32Array = R.reelVoicePcm({ getChannelData: () => voice }, 2);
+    expect(pcm.length).toBe(96000);
+    expect([pcm[14399], pcm[14400], pcm[14400 + 47999], pcm[14400 + 48000]]).toEqual([0, 0.5, 0.5, 0]);
+    // A clip shorter than the voice cuts it rather than overflowing.
+    expect(R.reelVoicePcm({ getChannelData: () => voice }, 1).length).toBe(48000);
+  });
+});
+
 describe("the Studio", () => {
   it("ships the reel dialog and script, and the More menu offers Make reel", async () => {
     const html = String(await AppShell({}));
     expect(html).toContain('id="reelDlg"');
     expect(html).toContain("function reelOpenFor(");
+    expect(html).toContain('id="reelVoice"');
+    expect(html).toContain("Voice-over is English-only for now.");
     const page = (await import("node:fs")).readFileSync(new URL("../src/ui/pages.tsx", import.meta.url), "utf8");
     expect(page).toContain('data-act="reel"');
     expect(page).toContain("(p.status==='published'?'':'<button type=\"button\" data-act=\"reel\"");
