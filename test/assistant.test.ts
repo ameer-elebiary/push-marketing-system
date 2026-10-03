@@ -211,3 +211,27 @@ describe("Ask mrkd", () => {
     expect(draftIntent("أي المنشورات حققت أعلى ربح؟")).toBeNull();
   });
 });
+
+// The sample workspace's answers once quoted the Telegram platform total ($350)
+// where a post's revenue was meant, and said it had no 30-day total while the
+// Studio showed $410. The snapshot must carry the dashboard's own headline
+// figures, each labelled with what it is and the period it covers.
+describe("Ask mrkd on the sample workspace", () => {
+  it("sees the dashboard's headline totals, labelled by window, platform and post", async () => {
+    const w = testWorld();
+    const a = await w.signup("acme");
+    const id = (await a.b.req("POST", "/auth/sample")).json.accountId;
+    const trend = (await a.b.req("GET", "/api/metrics/trend?days=30")).json.series;
+    const sum = (await a.b.req("GET", "/api/metrics/summary")).json;
+    const rev30 = trend.reduce((n, d) => n + d.revenue_cents, 0);
+    expect([rev30, sum.revenue_cents, sum.spend_cents, Math.round(sum.roi_pct)]).toEqual([41_000, 41_000, 15_000, 173]);
+
+    const ctx = await buildContext(w.db, id);
+    expect(ctx).toMatch(/- TOTAL, last 30 days \(\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\), all posts and platforms added up: revenue \$410, spend \$150, profit \$260, ROI 173%, every \$1 of spend brought back \$2\.73,/);
+    expect(ctx).toContain("- TOTAL, all time, all posts and platforms added up: revenue $410, spend $150");
+    expect(ctx).toContain("RESULTS (money in USD;");
+    expect(ctx).toContain("- telegram platform total: revenue $350, spend $70, ROI 400%");
+    expect(ctx).toContain("- post revenue $260, post ROI 550%, telegram");
+    expect(ctx).not.toContain("[snapshot cut here]");
+  });
+});
