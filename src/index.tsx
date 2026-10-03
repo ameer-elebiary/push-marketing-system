@@ -44,6 +44,7 @@ import { resolveConnection } from "./publish/resolve";
 import { runDueGenerations } from "./recurring/run";
 import { runMediaSweep } from "./retention/media-sweep";
 import { accountRoutes, whitelabelRoutes } from "./routes/account";
+import { assistantRoutes } from "./routes/assistant";
 import { auditRoutes } from "./routes/audit";
 import { authRoutes, confirmEmailToken, liveVerification } from "./routes/auth";
 import { getCookie } from "hono/cookie";
@@ -131,6 +132,7 @@ app.route("/api/billing", billingRoutes);
 app.route("/api/audit", auditRoutes);
 app.route("/api/notifications", notificationRoutes);
 app.route("/api/jev", jevRoutes);
+app.route("/api/assistant", assistantRoutes);
 app.route("/api/client-review", clientReviewApi);
 // A client's review page: public, keyed by the secret in the path, never cached.
 app.route("/c", clientReviewPublic);
