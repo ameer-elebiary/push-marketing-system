@@ -124,6 +124,10 @@ html :lang(ar) :is(h1,h2,h3){line-height:1.3}
 .pm-car-slide label{font-weight:600;font-size:13px}
 .pm-car-slide input{margin:2px 0 4px}
 .pm-dlg .pm-car-slide textarea{min-height:56px}
+.pm-car-count{margin:0;font-size:12px}
+.pm-car-count.pm-car-warn{color:var(--warn)}
+.pm-car-tools{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.pm-car-tools .btn-sm{min-height:28px;padding:3px 8px;font-size:12px}
 .pm-car-thumbs{display:flex;gap:8px;overflow-x:auto;margin:8px 0}
 .pm-car-thumbs a{flex:0 0 auto;text-align:center;font-size:12px;color:var(--ink-2,inherit)}
 .pm-dlg .pm-car-thumbs img{width:96px;height:120px;max-height:none;object-fit:cover;margin:0 0 4px}

@@ -90,7 +90,7 @@ A carousel is a set of slides people swipe through: on Instagram, or on LinkedIn
 
 1. Under **More**, press **Make carousel**. mrkd writes 5 to 8 slides: a cover, the main points, and a call to action. This uses one AI generation from your plan.
 2. Pick a style: **Cobalt**, **Light** or **Dark**. If the post has an image, the cover uses it.
-3. Change any slide's words. Clear a slide's heading to leave it out. Arabic slides read right to left.
+3. Change any slide's words. Under each slide, **Move left** and **Move right** change the order, **Add slide after** adds a blank slide, and **Remove** takes one out (a carousel has 2 to 10 slides). Clear a slide's heading to leave it out. Arabic slides read right to left.
 4. Press **Save to post**. Or press **Download PDF** or **Download this slide** to keep the files without saving.
 
 **Post it yourself** then shows every slide to download, in order, and **Download PDF for LinkedIn**. On a phone, **Share to the app** sends all the slides at once.
@@ -99,6 +99,8 @@ Good to know:
 
 - mrkd does not send carousels itself yet. A post with a carousel is always one you post yourself, even on a connected channel.
 - Saving a carousel on an approved or scheduled post sends it back to draft for review.
+- Each slide shows how many characters it has. If a slide says it is too long, its words will be drawn small: cut some, or move them to a new slide.
+- If you change the post's words or image after saving a carousel, the post says so. Open **Edit carousel** and check the slides still match.
 - **Rewrite slides** writes new slides and uses another generation. **Edit carousel** opens the saved slides without using one.
 
 ## Who posts it

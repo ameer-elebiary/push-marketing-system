@@ -1146,6 +1146,7 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
   <dialog id="carDlg" class="pm-dlg pm-car" aria-labelledby="carTitle">
     <h2 id="carTitle">Make a carousel</h2>
     <p class="pm-meta" style="margin:0 0 12px">Slides for Instagram, and a PDF for a LinkedIn document post, drawn on this device. Writing the slides uses one AI generation.</p>
+    <p class="pm-note" id="carStale" role="status" hidden style="margin:0 0 12px">The post changed after these slides were made — review them.</p>
     <div class="pm-car-grid">
       <div>
         <canvas id="carCanvas" width="1080" height="1350" role="img" aria-label="Slide preview" />
@@ -1882,6 +1883,8 @@ export var AppShell = () => <Layout title={`Studio \u2014 ${PRODUCT_NAME}`} chro
           // for this post" tells a screen-reader user nothing about the image.
           +(p.image_key?'<img onerror="this.hidden=true" src="/media/'+encodeURIComponent(p.image_key)+'" alt="'+esc(p.image_alt||'Generated image for this post')+'" style="max-width:100%;border-radius:var(--r-inner);margin:8px 0">':'')
           +(p.video_key?'<video src="/media/'+encodeURIComponent(p.video_key)+'" controls muted playsinline preload="metadata" style="max-width:100%;max-height:520px;border-radius:var(--r-inner);margin:8px 0;display:block"></video>':'')
+          // The words or image changed after the slides were saved (the server compares a fingerprint).
+          +(p.carousel_stale&&p.status!=='published'?'<p class="pm-note" style="color:var(--warn)">The post changed after its carousel was made — review the slides (More, Edit carousel).</p>':'')
           +'<div class="st-acts">'
           // Approve AND Reject are both review decisions the API gates at approver+.
           // Showing either to an editor would only hand them a 403.

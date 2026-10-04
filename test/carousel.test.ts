@@ -14,12 +14,13 @@ import { REEL_JS } from "../src/ui/reel";
 import { CAROUSEL_JS } from "../src/ui/carousel";
 import { AppShell } from "../src/ui/pages";
 import { encryptSecret } from "../src/crypto/secrets";
+import { carouselFingerprint, carouselStale } from "../src/routes/studio";
 import { upsertConnection } from "../src/db/connections";
 
 vi.setConfig({ testTimeout: 30_000 });
 
 // The browser half's pure parts. It runs after the reel script and borrows its helpers.
-const C = new Function("document", REEL_JS + CAROUSEL_JS + "; return { carPdf, carJpegSize, carLayout, carStyleFor, CAR_STYLES, CAR_W, CAR_H, CAR_M };")(
+const C = new Function("document", REEL_JS + CAROUSEL_JS + "; return { carPdf, carJpegSize, carLayout, carStyleFor, carAdd, carRemove, carMove, carTight, carLen, CAR_STYLES, CAR_W, CAR_H, CAR_M };")(
   { getElementById: () => null },
 ) as any;
 
@@ -128,6 +129,69 @@ describe("slide layout", () => {
   });
   it("the script has no regex lookbehind (Safari before 16.4 cannot parse it)", () => {
     expect(CAROUSEL_JS).not.toMatch(/\(\?<[=!]/);
+  });
+});
+
+describe("editing the slide list", () => {
+  const s = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `S${i}`, body: "" }));
+  const t = (l: any[] | null) => l && l.map((x) => x.title);
+  it("adds a blank slide after the given one, up to ten", () => {
+    const four = s(4);
+    expect(t(C.carAdd(four, 1))).toEqual(["S0", "S1", "", "S2", "S3"]);
+    expect(t(C.carAdd(four, 3))).toEqual(["S0", "S1", "S2", "S3", ""]);
+    expect(t(four)).toEqual(["S0", "S1", "S2", "S3"]); // a new list, the old one untouched
+    expect(C.carAdd(s(10), 0)).toBeNull();
+  });
+  it("removes a slide, keeping at least two", () => {
+    expect(t(C.carRemove(s(3), 1))).toEqual(["S0", "S2"]);
+    expect(C.carRemove(s(2), 0)).toBeNull();
+    expect(C.carRemove(s(3), 3)).toBeNull();
+  });
+  it("moves any slide left or right, cover and call to action included, never off the ends", () => {
+    expect(t(C.carMove(s(4), 0, 1))).toEqual(["S1", "S0", "S2", "S3"]);
+    expect(t(C.carMove(s(4), 3, -1))).toEqual(["S0", "S1", "S3", "S2"]);
+    expect(C.carMove(s(4), 0, -1)).toBeNull();
+    expect(C.carMove(s(4), 3, 1)).toBeNull();
+    const four = s(4), moved = C.carMove(four, 1, 1);
+    expect(moved[2]).toBe(four[1]); // the same slide object: the editor keeps the preview on it
+  });
+  it("counts characters, not UTF-16 units", () => {
+    expect(C.carLen("قهوة 😀")).toBe(6);
+    expect(C.carLen(undefined)).toBe(0);
+  });
+  it("warns when the layout shrinks a slide's words below a readable size, not for a short slide", () => {
+    const measure = (text: string, font: string) => text.length * Number(/(\d+)px/.exec(font)![1]) * 0.55;
+    const short = C.carLayout({ slide: { title: "Fresh beans", body: "Roasted this morning." }, i: 1, n: 5 }, measure);
+    expect([short.scale, short.fits, C.carTight(short)]).toEqual([1, true, false]);
+    // An Arabic cover at the full 90 + 240 characters: taller lines, so it shrinks furthest.
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => (i % 6 === 5 ? " " : "ب")).join("");
+    const long = C.carLayout({ slide: { title: mk(90), body: mk(240) }, i: 0, n: 5 }, measure);
+    expect(long.scale).toBeLessThan(0.8);
+    expect(C.carTight(long)).toBe(true);
+    expect(C.carTight({ scale: 1, fits: false })).toBe(true);
+  });
+});
+
+describe("a carousel made from older words", () => {
+  const post = { body: "New coffee is in", image_key: "a/p-b.jpg", image_plain_key: "a/p.jpg", carousel: null as string | null };
+  it("fingerprints the words and the picture the slides draw on", () => {
+    const fp = carouselFingerprint(post);
+    expect(fp).toMatch(/^[0-9a-f]{8}$/);
+    expect(carouselFingerprint({ ...post })).toBe(fp);
+    expect(carouselFingerprint({ ...post, body: "New coffee is in!" })).not.toBe(fp);
+    expect(carouselFingerprint({ ...post, image_plain_key: "a/q.jpg" })).not.toBe(fp);
+    // A branded version of the same plain image is the same picture to the carousel.
+    expect(carouselFingerprint({ ...post, image_key: "a/p-b2.jpg" })).toBe(fp);
+    expect(carouselFingerprint({ body: "x", image_key: "k" })).not.toBe(carouselFingerprint({ body: "x", image_key: null }));
+  });
+  it("is stale only when a stored fingerprint no longer matches; old carousels never are", () => {
+    const made = { ...post, carousel: JSON.stringify({ style: "light", slides: [{ title: "A", key: "k" }], fp: carouselFingerprint(post) }) };
+    expect(carouselStale(made)).toBe(false);
+    expect(carouselStale({ ...made, body: "Changed" })).toBe(true);
+    expect(carouselStale({ ...made, image_plain_key: null, image_key: "a/new.jpg" })).toBe(true);
+    expect(carouselStale({ ...post, body: "Changed", carousel: JSON.stringify({ style: "light", slides: [{ title: "A", key: "k" }] }) })).toBe(false);
+    expect(carouselStale({ ...post, carousel: null })).toBe(false);
+    expect(carouselStale({ ...post, carousel: "not json" })).toBe(false);
   });
 });
 
@@ -335,6 +399,22 @@ describe("POST /api/studio/posts/:id/carousel", () => {
     const editor = await w.member("eddie", a.accountId, "editor");
     expect((await save(editor.b.sid, THREE, J3)).status).toBe(200);
   });
+  it("keeps the slides in the order sent (moved by the user), and stores what they were made from", async () => {
+    const { w, a, post, save, row } = await world();
+    const moved = [THREE[2], THREE[0], { title: "Added", body: "" }, THREE[1]];
+    expect((await save(a.b.sid, moved, [...J3, jpeg()])).status).toBe(200);
+    const stored = JSON.parse(row().carousel);
+    expect(stored.slides.map((s: any) => s.title)).toEqual(["Follow us", "Cover", "Added", "Point"]);
+    expect(stored.slides.map((s: any) => s.key.split("-").pop())).toEqual(["1.jpg", "2.jpg", "3.jpg", "4.jpg"]);
+    expect(stored.fp).toBe(carouselFingerprint(row()));
+    const list = async () => ((await a.b.req("GET", "/api/studio/posts")).json.posts as any[]).find((p) => p.id === post.id);
+    expect((await list()).carousel_stale).toBe(false);
+    w.db.sqlite.prepare("UPDATE posts SET body = 'Words changed after' WHERE id = ?").run(post.id);
+    expect((await list()).carousel_stale).toBe(true);
+    // Saving again from the new words clears it.
+    await save(a.b.sid, THREE, J3);
+    expect((await list()).carousel_stale).toBe(false);
+  });
   it("leaves a duplicate's slides alone when the original is remade", async () => {
     const { w, a, post, save, row } = await world();
     await save(a.b.sid, THREE, J3);
@@ -401,6 +481,8 @@ describe("a post with a carousel", () => {
     expect(page).toContain("carousel:function(id)");
     // Only on hand-post channels; drawn with the post's own brand name.
     expect(page).toContain(`+(p.status==='published'||CH_HAND.indexOf(p.platform)<0?'':'<button type="button" data-act="carousel"`);
+    expect(page).toContain('id="carStale"');
+    expect(page).toContain("p.carousel_stale&&");
     expect(page.match(/b=p&&__brandsById\[p\.brand_id\]; (reel|car)OpenFor\(p,b\?b\.name:/g)).toHaveLength(2);
   });
   it("reel and carousel draw on the plain image, not a branded one with a headline baked in", () => {

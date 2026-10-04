@@ -12,6 +12,9 @@
  */
 export var CAROUSEL_JS = String.raw`
 var CAR_W=1080, CAR_H=1350, CAR_M=96;
+// The save route takes 2 to 10 slides (Instagram's cap). Below CAR_SMALL the layout has shrunk the words
+// too far to read on a phone: body text under 37px of 1080, about 13px on a phone-wide screen.
+var CAR_MIN=2, CAR_MAX=10, CAR_SMALL=0.8;
 var CAR_STYLES={
   cobalt:{bg:'#0071E3', ink:'#FFFFFF', soft:'rgba(255,255,255,0.8)', accent:'#FFFFFF'},
   light:{bg:'#F5F5F2', ink:'#0B0D12', soft:'#4A4F5C', accent:'#0071E3'},
@@ -28,6 +31,25 @@ function carStyleFor(style,kit){
   var dark=0.2126*c[0]+0.7152*c[1]+0.0722*c[2]>0.45;
   return dark?{bg:p, ink:'#0B0D12', soft:'rgba(11,13,18,0.78)', accent:'#0B0D12'}:{bg:p, ink:'#FFFFFF', soft:'rgba(255,255,255,0.8)', accent:'#FFFFFF'};
 }
+// Editing the slide list. Each returns a new list, or null when the move is not allowed.
+// A blank slide after slide at (it stays out of the carousel until it has a heading).
+function carAdd(slides,at){
+  if(slides.length>=CAR_MAX) return null;
+  var out=slides.slice(); out.splice(Math.max(0,Math.min(at+1,out.length)),0,{title:'',body:''}); return out;
+}
+function carRemove(slides,at){
+  if(slides.length<=CAR_MIN||at<0||at>=slides.length) return null;
+  var out=slides.slice(); out.splice(at,1); return out;
+}
+// d: -1 left (earlier), +1 right (later).
+function carMove(slides,at,d){
+  var to=at+d;
+  if(at<0||at>=slides.length||to<0||to>=slides.length) return null;
+  var out=slides.slice(), s=out[at]; out[at]=out[to]; out[to]=s; return out;
+}
+// The layout shrank this slide's words below a readable size, or they still run over.
+function carTight(L){ return !L.fits||L.scale<CAR_SMALL; }
+function carLen(t){ return Array.from(String(t||'')).length; }
 // Width, height and colour channels from a JPEG's start-of-frame marker; null if it is not a JPEG.
 function carJpegSize(b){
   if(!b||b.length<4||b[0]!==0xFF||b[1]!==0xD8) return null;
@@ -98,7 +120,7 @@ function carLayout(o,measure){
   var y0=photo?bottom-h:kind==='point'?top:Math.round(top+(bottom-top-h)/2);
   blocks.forEach(function(b){ b.top+=y0; b.bottom=b.top+b.lines.length*b.lh; });
   var strokeTop=(kind==='point'?y0+176:y0)+4;
-  return {kind:kind, rtl:rtl, photo:photo, x:rtl?CAR_W-CAR_M:CAR_M, align:rtl?'right':'left', blocks:blocks, top:y0, bottom:y0+h,
+  return {kind:kind, rtl:rtl, photo:photo, scale:Math.round(sc*100)/100, fits:h<=bottom-top, x:rtl?CAR_W-CAR_M:CAR_M, align:rtl?'right':'left', blocks:blocks, top:y0, bottom:y0+h,
     stroke:{x:rtl?CAR_W-CAR_M-120:CAR_M, y:strokeTop, w:120, h:14}, arrow:kind!=='cta'&&i<n-1, i:i, n:n};
 }
 
@@ -156,22 +178,59 @@ function carPreview(st){
   st.cur=Math.max(0,Math.min(st.cur,list.length-1));
   carNav(st);
   carEl('carPos').textContent=list.length?(st.cur+1)+' / '+list.length:'';
+  carHints(st,ctx);
   if(!list.length){ ctx.fillStyle='#0B0D12'; ctx.fillRect(0,0,CAR_W,CAR_H); return; }
   carDraw(ctx,carScene(st,list,st.cur,ctx));
 }
 function carFields(st){
   var box=carEl('carSlides'); box.textContent='';
   st.slides.forEach(function(s,j){
-    var row=document.createElement('div'); row.className='pm-car-slide';
-    var lab=document.createElement('label'), t=document.createElement('input'), b=document.createElement('textarea');
+    var row=document.createElement('div'); row.className='pm-car-slide'; row.setAttribute('role','group');
+    var lab=document.createElement('label'), t=document.createElement('input'), b=document.createElement('textarea'), cnt=document.createElement('p'), tools=document.createElement('div');
     lab.textContent='Slide '+(j+1)+(j===0?': cover':j===st.slides.length-1?': call to action':'');
+    lab.id='carL'+j; row.setAttribute('aria-labelledby',lab.id);
     t.id='carT'+j; lab.htmlFor=t.id; t.dir='auto'; t.maxLength=90; t.value=s.title||''; t.setAttribute('aria-label','Slide '+(j+1)+' heading');
+    if(!s.title) t.placeholder='Heading (the slide is left out without one)';
     b.dir='auto'; b.rows=2; b.maxLength=240; b.value=s.body||''; b.setAttribute('aria-label','Slide '+(j+1)+' text');
+    cnt.id='carC'+j; cnt.className='pm-meta pm-car-count'; t.setAttribute('aria-describedby',cnt.id); b.setAttribute('aria-describedby',cnt.id);
     var pick=function(){ var list=carList(st), k=list.indexOf(s); if(k>=0&&k!==st.cur){ st.cur=k; carPreview(st); } };
     t.addEventListener('input',function(){ s.title=t.value; pick(); carPreview(st); });
     b.addEventListener('input',function(){ s.body=b.value; pick(); carPreview(st); });
     t.addEventListener('focus',pick); b.addEventListener('focus',pick);
-    row.appendChild(lab); row.appendChild(t); row.appendChild(b); box.appendChild(row);
+    // Buttons, not drag and drop: they work from the keyboard, and focus follows the slide.
+    tools.className='pm-car-tools';
+    function tool(id,text,fn){ var x=document.createElement('button'); x.type='button'; x.className='btn btn-sm btn-quiet'; x.id=id; x.textContent=text; x.addEventListener('click',fn); tools.appendChild(x); }
+    tool('carMvL'+j,'Move left',function(){ carApply(st,carMove(st.slides,j,-1),s,['carMvL'+(j-1),'carMvR'+(j-1)]); });
+    tool('carMvR'+j,'Move right',function(){ carApply(st,carMove(st.slides,j,1),s,['carMvR'+(j+1),'carMvL'+(j+1)]); });
+    tool('carAdd'+j,'Add slide after',function(){ carApply(st,carAdd(st.slides,j),null,['carT'+(j+1)]); });
+    tool('carDel'+j,'Remove',function(){ carApply(st,carRemove(st.slides,j),null,['carDel'+j,'carDel'+(j-1),'carT'+j,'carT'+(j-1)]); });
+    row.appendChild(lab); row.appendChild(t); row.appendChild(b); row.appendChild(cnt); row.appendChild(tools); box.appendChild(row);
+  });
+  carRowState(st);
+}
+// After an add, remove or move: redraw the list, keep the preview on the slide that moved, put focus back.
+function carApply(st,next,keep,focus){
+  if(!next||st.busy) return;
+  st.slides=next; carFields(st);
+  var k=keep?carList(st).indexOf(keep):-1; if(k>=0) st.cur=k;
+  carPreview(st);
+  for(var i=0;i<focus.length;i++){ var f=carEl(focus[i]); if(f&&!f.disabled){ f.focus(); break; } }
+}
+function carRowState(st){
+  var n=st.slides.length;
+  st.slides.forEach(function(s,j){
+    var off={carMvL:j<=0, carMvR:j>=n-1, carAdd:n>=CAR_MAX, carDel:n<=CAR_MIN};
+    Object.keys(off).forEach(function(p){ var x=carEl(p+j); if(x) x.disabled=st.busy||off[p]; });
+  });
+}
+// The count under each slide, and a warning when the layout would shrink its words too small to read.
+function carHints(st,ctx){
+  var list=carList(st);
+  st.slides.forEach(function(s,j){
+    var el=carEl('carC'+j); if(!el) return;
+    var k=list.indexOf(s), tight=k>=0&&carTight(carScene(st,list,k,ctx));
+    el.textContent='Heading '+carLen(s.title)+'/90, text '+carLen(s.body)+'/240'+(tight?'. Too long for one slide: the words will be drawn small. Cut some, or add a slide.':'');
+    el.classList.toggle('pm-car-warn',tight);
   });
 }
 // Previous is off on the first slide, next on the last.
@@ -181,6 +240,7 @@ function carBusy(st,on,msg){
   ['carGo','carPlan','carPdf','carOne'].forEach(function(id){ carEl(id).disabled=on; });
   carNav(st);
   document.querySelectorAll('#carSlides input, #carSlides textarea, input[name="carStyle"]').forEach(function(x){ x.disabled=on; });
+  carRowState(st);
   carEl('carStatus').textContent=on?(msg||''):'';
   carEl('carCancel').textContent=on&&st.abort?'Cancel':'Close';
 }
@@ -224,6 +284,8 @@ async function carOpenFor(post,brand,onSaved,kit){
   var kitOn=carStyleFor('cobalt',st.kit)!==CAR_STYLES.cobalt;
   carEl('carStyle1').textContent=kitOn?'Brand colour':'Cobalt';
   carEl('carStyle1Note').textContent=kitOn?'your brand kit’s primary colour':'white on brand blue';
+  // Saved slides made from older words or another image: say so, they may not match the post now.
+  carEl('carStale').hidden=!(saved&&post.carousel_stale);
   carEl('carErr').textContent=''; carFields(st); carBusy(st,false);
   carEl('carPlan').textContent=st.slides.length?'Rewrite slides':'Write slides';
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
@@ -244,7 +306,7 @@ async function carPlan(){
     if(!r.ok) throw new Error(j.error||('Could not write the slides ('+r.status+')'));
     if(__car!==st) return;
     st.slides=j.slides.map(function(s){ return {title:s.title||'', body:s.body||''}; }); st.cur=0;
-    carFields(st); carEl('carPlan').textContent='Rewrite slides';
+    carFields(st); carEl('carPlan').textContent='Rewrite slides'; carEl('carStale').hidden=true;
   }catch(e){ if(__car===st) carEl('carErr').textContent=(e&&e.message)||'Could not write the slides'; }
   finally{ if(__car===st&&st.open){ carBusy(st,false); carPreview(st); } }
 }

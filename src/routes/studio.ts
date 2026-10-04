@@ -419,7 +419,7 @@ studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
     conns.set(pl, await resolveConnection(c.env, accountId, pl).catch(() => null));
   }
   const now = Date.now();
-  return c.json({ posts: posts.map((p) => ({ ...p, needs_hand: isHandoff(p.platform) && needsHand(p.platform, conns.get(p.platform) ?? null, now, p), ...(latest.has(p.id) ? { client_feedback: latest.get(p.id) } : {}) })) });
+  return c.json({ posts: posts.map((p) => ({ ...p, needs_hand: isHandoff(p.platform) && needsHand(p.platform, conns.get(p.platform) ?? null, now, p), carousel_stale: carouselStale(p), ...(latest.has(p.id) ? { client_feedback: latest.get(p.id) } : {}) })) });
 });
 studioRoutes.get("/activation", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");
@@ -1389,7 +1389,7 @@ studioRoutes.post("/posts/:id/carousel", requireRole("editor"), rateLimit({ limi
   const stamp = Date.now();
   const keys = files.map((_, i) => `${accountId}/${id}-c${stamp}-${i + 1}.jpg`);
   for (let i = 0; i < files.length; i++) await c.env.MEDIA.put(keys[i], files[i], { httpMetadata: { contentType: "image/jpeg" } });
-  const carousel = { style, slides: slides.map((s, i) => ({ ...s, key: keys[i] })), at: stamp };
+  const carousel = { style, slides: slides.map((s, i) => ({ ...s, key: keys[i] })), at: stamp, fp: carouselFingerprint(post) };
   if (!(await setCarousel(c.env.DB, accountId, id, JSON.stringify(carousel)))) {
     // Published between the read and the write: what went out stays the record.
     await deleteMediaKeys(c.env.MEDIA, accountId, keys).catch(() => {});
@@ -1407,13 +1407,28 @@ studioRoutes.post("/posts/:id/carousel", requireRole("editor"), rateLimit({ limi
   return c.json({ ok: true, carousel, status: unapprove ? "draft" : post.status });
 });
 /** A post's carousel as stored, or null when it has none or the JSON is unusable. */
-export function readCarousel(post): { style: string; slides: { title: string; body: string; key: string }[] } | null {
+export function readCarousel(post): { style: string; slides: { title: string; body: string; key: string }[]; fp?: string } | null {
   try {
     const c = post?.carousel ? JSON.parse(post.carousel) : null;
     return c && Array.isArray(c.slides) && c.slides.length ? c : null;
   } catch {
     return null;
   }
+}
+/**
+ * What a carousel was made from: the post's words and the picture it draws on
+ * (the plain one, as src/ui/carousel.ts does). FNV-1a: a change check, not security.
+ */
+export function carouselFingerprint(post): string {
+  const s = `${post?.body ?? ""}\n${post?.image_plain_key || post?.image_key || ""}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+/** The words or image changed after the slides were saved. Carousels from before the fingerprint never say so. */
+export function carouselStale(post): boolean {
+  const fp = readCarousel(post)?.fp;
+  return !!fp && fp !== carouselFingerprint(post);
 }
 /** An approval is of what was approved, media included -- same rule as an edit to the words. */
 async function unapproveForMedia(env: Env, accountId, userId, post, what: string, reason: string) {
