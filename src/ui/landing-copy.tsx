@@ -97,7 +97,7 @@ const EN = {
       ask: { h: "Ask mrkd about your numbers", p: "Ask which post earned the most last month, or what to post for the next occasion. It answers from your own posts, results and campaigns, in English or your brand's Arabic dialect, and says so when it doesn't have the data. Ideas become drafts in one click. It never publishes." },
       guard: { h: "Arabic that stays Arabic", p: "AI models sometimes slip a word in another script into Arabic text. mrkd checks every Arabic post it writes, has the model fix it, and removes whatever is left. Brand names in Latin letters stay." },
     },
-    small: "Your team posts reels on Instagram, TikTok and Facebook, and every carousel: when one is due, mrkd reminds you with the files ready to download. Facebook and Instagram auto-posting is built and launches after Meta's review.",
+    small: "Your team posts every carousel, and reels on the channels mrkd can't send video to: Instagram, TikTok, Facebook, LinkedIn, Slack and Bluesky. mrkd reminds you when one is due, with the files ready to download. Telegram, Discord and Mastodon get the reel automatically. Facebook and Instagram auto-posting is built and launches after Meta's review.",
   },
   teams: {
     h2: "Built for in-house teams and agencies",
@@ -230,7 +230,7 @@ const AR: Copy = {
       ask: { h: "اسأل mrkd عن أرقامك", p: "اسأل عن المنشور الأعلى إيرادًا في الشهر الماضي، أو عمّا تنشره في المناسبة القادمة. يجيبك من واقع بيانات حسابك: منشوراتك ونتائجك وحملاتك، بالإنجليزية أو بالعربية التي تكتب بها علامتك، ويخبرك بوضوح حين لا تتوفر لديه البيانات. وتتحول الأفكار التي يقترحها إلى مسودات بنقرة واحدة، ولا ينشر شيئًا بنفسه." },
       guard: { h: "النص العربي يبقى عربيًا", p: "قد تُقحم نماذج الذكاء الاصطناعي أحيانًا كلمة بحروف لغة أخرى داخل النص العربي. يفحص mrkd كل منشور عربي يكتبه، ويطلب من النموذج تصحيحه، ثم يحذف ما بقي من تلك الكلمات. أما أسماء العلامات المكتوبة بالحروف اللاتينية فتبقى كما هي." },
     },
-    small: "يتولى فريقك نشر الريلز على إنستغرام وتيك توك وفيسبوك، ونشر كل كاروسيل: يصلك تذكير في الموعد والملفات جاهزة للتنزيل. أما النشر التلقائي على فيسبوك وإنستغرام فجاهز، ويُطلق بعد اكتمال مراجعة ميتا.",
+    small: "ينشر فريقك بنفسه كل كاروسيل، والريلز على المنصات التي لا يستطيع mrkd إرسال الفيديو إليها: إنستغرام وتيك توك وفيسبوك ولينكدإن وسلاك وبلوسكاي. يصلك تذكير في الموعد والملفات جاهزة للتنزيل. أما تيليجرام وديسكورد وماستودون فيُنشر عليها الريل تلقائيًا. والنشر التلقائي على فيسبوك وإنستغرام جاهز، ويُطلق بعد اكتمال مراجعة ميتا.",
   },
   teams: {
     h2: "مصمم لفرق التسويق الداخلية وللوكالات.",
@@ -349,7 +349,7 @@ const EG: Copy = {
       ask: { h: "اسأل mrkd عن أرقامك", p: "اسأله أنهي بوست جاب أكتر فلوس الشهر اللي فات، أو تنزّل إيه في المناسبة الجاية. بيرد من بيانات حسابك: بوستاتك ونتايجك وحملاتك، بالإنجليزي أو بالعربي باللهجة اللي البراند بيكتب بيها، ولو البيانات مش عنده بيقولك بصراحة. والأفكار اللي بيقترحها تبقى مسودات بضغطة واحدة، ومش بينشر أي حاجة لوحده." },
       guard: { h: "العربي يفضل عربي", p: "ساعات نماذج الذكاء الاصطناعي بتدخّل كلمة بحروف لغة تانية وسط الكلام العربي. mrkd بيراجع كل بوست عربي بيكتبه، ويخلّي النموذج يصلّحه، واللي يفضل من الكلام ده بيشيله. وأسامي البراندات المكتوبة بحروف إنجليزي بتفضل زي ما هي." },
     },
-    small: "الريلز على إنستجرام وتيك توك وفيسبوك، والكاروسيل على أي منصة، فريقك بينزّلهم بنفسه: بيوصلك تنبيه في الميعاد والملفات جاهزة تحمّلها. والنشر التلقائي على فيسبوك وإنستجرام جاهز، وهيشتغل بعد ما ميتا تخلّص مراجعتها.",
+    small: "فريقك بينزّل بنفسه الكاروسيل على أي منصة، والريلز على المنصات اللي mrkd مش بيقدر يبعتلها فيديو: إنستجرام وتيك توك وفيسبوك ولينكدإن وسلاك وبلوسكاي. بيوصلك تنبيه في الميعاد والملفات جاهزة تحمّلها. أما تيليجرام وديسكورد وماستودون فالريل بيتنشر عليهم لوحده. والنشر التلقائي على فيسبوك وإنستجرام جاهز، وهيشتغل بعد ما ميتا تخلّص مراجعتها.",
   },
   teams: {
     h2: "لفرق التسويق جوه الشركات، وللوكالات.",

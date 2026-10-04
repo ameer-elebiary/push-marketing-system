@@ -574,7 +574,8 @@ export var Pricing = ({ locale = "en", billing = false }: { locale?: Locale; bil
         .lp-incl li{display:flex;gap:10px;align-items:flex-start;color:var(--ink-2);font-size:14.5px}
         .lp-incl li svg{flex:none;width:17px;height:17px;color:var(--accent-ink);margin-top:3px}
         .lp-incl p{margin:16px 0 0;max-width:72ch;font-size:13.5px;line-height:1.55;color:var(--ink-3)}
-        @media (max-width:860px){ .lp-incl ul{grid-template-columns:1fr} }
+        @media (max-width:860px){ .lp-incl ul{grid-template-columns:repeat(2,minmax(0,1fr))} }
+        @media (max-width:520px){ .lp-incl ul{grid-template-columns:1fr} }
         .lp-trust{text-align:center}
         .lp-trust p{margin:0 auto 10px;color:var(--ink-2);max-width:56ch}
         @media (max-width:1100px){ .lp-grid{grid-template-columns:repeat(2,1fr)} }

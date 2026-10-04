@@ -564,7 +564,7 @@ Plain English for the three [new section] parts, in the tone of the English land
 
 ## 18. One post, every format; what every plan includes [new section, Arabic reviewed 2026-10-04]
 
-Added 2026-10-04 for the brand kit, branded images, reels, carousels, Ask mrkd and the Arabic script guard. Status wording follows `docs/investor-video/claims.md`: reels on Instagram, TikTok and Facebook, and every carousel, are posted by a person; Facebook and Instagram auto-posting is built and launches after Meta's review. Voice-over is English only. Arabic reviewed 2026-10-04 (MSA and EG): checked against EN and claims.md, no claim stronger than the English, no ratios like 9:16 in Arabic text, no Latin in headings except mrkd. Terms: see the glossary rows for reel, carousel, slides and Ask mrkd. English is in `src/ui/landing-copy.tsx` (EN.make, EN.pricing.included).
+Added 2026-10-04 for the brand kit, branded images, reels, carousels, Ask mrkd and the Arabic script guard. Status wording follows `docs/investor-video/claims.md`: every carousel, and reels on the channels mrkd cannot send video to (Instagram, TikTok, Facebook, LinkedIn, Slack, Bluesky), are posted by a person; Telegram, Discord and Mastodon get the reel automatically; Facebook and Instagram auto-posting is built and launches after Meta's review. Voice-over is English only. Arabic reviewed 2026-10-04 (MSA and EG): checked against EN and claims.md, no claim stronger than the English, no ratios like 9:16 in Arabic text, no Latin in headings except mrkd. Terms: see the glossary rows for reel, carousel, slides and Ask mrkd. English is in `src/ui/landing-copy.tsx` (EN.make, EN.pricing.included).
 
 ### EG
 - **H2:** بوست واحد، ومنه الصورة والريل والكاروسيل.
@@ -581,7 +581,7 @@ Added 2026-10-04 for the brand kit, branded images, reels, carousels, Ask mrkd a
   - **Item text:** اسأله أنهي بوست جاب أكتر فلوس الشهر اللي فات، أو تنزّل إيه في المناسبة الجاية. بيرد من بيانات حسابك: بوستاتك ونتايجك وحملاتك، بالإنجليزي أو بالعربي باللهجة اللي البراند بيكتب بيها، ولو البيانات مش عنده بيقولك بصراحة. والأفكار اللي بيقترحها تبقى مسودات بضغطة واحدة، ومش بينشر أي حاجة لوحده.
 - **Item heading (guard):** العربي يفضل عربي
   - **Item text:** ساعات نماذج الذكاء الاصطناعي بتدخّل كلمة بحروف لغة تانية وسط الكلام العربي. mrkd بيراجع كل بوست عربي بيكتبه، ويخلّي النموذج يصلّحه، واللي يفضل من الكلام ده بيشيله. وأسامي البراندات المكتوبة بحروف إنجليزي بتفضل زي ما هي.
-- **Small print:** الريلز على إنستجرام وتيك توك وفيسبوك، والكاروسيل على أي منصة، فريقك بينزّلهم بنفسه: بيوصلك تنبيه في الميعاد والملفات جاهزة تحمّلها. والنشر التلقائي على فيسبوك وإنستجرام جاهز، وهيشتغل بعد ما ميتا تخلّص مراجعتها.
+- **Small print:** فريقك بينزّل بنفسه الكاروسيل على أي منصة، والريلز على المنصات اللي mrkd مش بيقدر يبعتلها فيديو: إنستجرام وتيك توك وفيسبوك ولينكدإن وسلاك وبلوسكاي. بيوصلك تنبيه في الميعاد والملفات جاهزة تحمّلها. أما تيليجرام وديسكورد وماستودون فالريل بيتنشر عليهم لوحده. والنشر التلقائي على فيسبوك وإنستجرام جاهز، وهيشتغل بعد ما ميتا تخلّص مراجعتها.
 - **Pricing: heading:** موجود في كل باقة، حتى المجانية
 - **Pricing: image:** صورة بالذكاء الاصطناعي لكل بوست، ومعاها وصف لقارئات الشاشة
 - **Pricing: brand:** هوية البراند، وصور عليها اللوجو والألوان بتوعك
@@ -606,7 +606,7 @@ Added 2026-10-04 for the brand kit, branded images, reels, carousels, Ask mrkd a
   - **Item text:** اسأل عن المنشور الأعلى إيرادًا في الشهر الماضي، أو عمّا تنشره في المناسبة القادمة. يجيبك من واقع بيانات حسابك: منشوراتك ونتائجك وحملاتك، بالإنجليزية أو بالعربية التي تكتب بها علامتك، ويخبرك بوضوح حين لا تتوفر لديه البيانات. وتتحول الأفكار التي يقترحها إلى مسودات بنقرة واحدة، ولا ينشر شيئًا بنفسه.
 - **Item heading (guard):** النص العربي يبقى عربيًا
   - **Item text:** قد تُقحم نماذج الذكاء الاصطناعي أحيانًا كلمة بحروف لغة أخرى داخل النص العربي. يفحص mrkd كل منشور عربي يكتبه، ويطلب من النموذج تصحيحه، ثم يحذف ما بقي من تلك الكلمات. أما أسماء العلامات المكتوبة بالحروف اللاتينية فتبقى كما هي.
-- **Small print:** يتولى فريقك نشر الريلز على إنستغرام وتيك توك وفيسبوك، ونشر كل كاروسيل: يصلك تذكير في الموعد والملفات جاهزة للتنزيل. أما النشر التلقائي على فيسبوك وإنستغرام فجاهز، ويُطلق بعد اكتمال مراجعة ميتا.
+- **Small print:** ينشر فريقك بنفسه كل كاروسيل، والريلز على المنصات التي لا يستطيع mrkd إرسال الفيديو إليها: إنستغرام وتيك توك وفيسبوك ولينكدإن وسلاك وبلوسكاي. يصلك تذكير في الموعد والملفات جاهزة للتنزيل. أما تيليجرام وديسكورد وماستودون فيُنشر عليها الريل تلقائيًا. والنشر التلقائي على فيسبوك وإنستغرام جاهز، ويُطلق بعد اكتمال مراجعة ميتا.
 - **Pricing: heading:** مشمول في كل باقة، بما فيها المجانية
 - **Pricing: image:** صورة بالذكاء الاصطناعي لكل منشور، مع نص بديل
 - **Pricing: brand:** هوية العلامة، وصور تحمل شعارك وألوانك
