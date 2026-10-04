@@ -58,7 +58,7 @@ The post stays where it was. An approver still decides.
 
 ## Turn a link off
 
-Your links are listed under the form. Press **Revoke** next to a link. The client loses access at once.
+Your links are listed under the form. Press **Revoke** next to a link. The client loses access to the page at once; pictures and videos they already opened stop working within an hour.
 
 A link belongs to the account, not to the person who made it. If that person leaves your team, the link keeps working. Revoke it if you no longer want the client to use it.
 

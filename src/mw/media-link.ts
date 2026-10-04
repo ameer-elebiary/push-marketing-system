@@ -13,8 +13,12 @@ import { serveMedia } from "./media-response";
  */
 export const MEDIA_LINK_TTL_MS = 60 * 60 * 1000;
 
-async function hmacKey(secret: string) {
-  return crypto.subtle.importKey("raw", new TextEncoder().encode("mrkd-media-link:" + secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+// One import per secret per isolate: a review page can sign hundreds of files.
+const hmacKeys = new Map<string, Promise<CryptoKey>>();
+function hmacKey(secret: string) {
+  let k = hmacKeys.get(secret);
+  if (!k) hmacKeys.set(secret, k = crypto.subtle.importKey("raw", new TextEncoder().encode("mrkd-media-link:" + secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]));
+  return k;
 }
 const b64u = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 

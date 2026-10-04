@@ -95,7 +95,8 @@ export async function checkSchedulable(
   // author decides that now, not by discovering it in their feed later.
   const warnings: string[] = [];
   const ready = await preparePost(env, post, { links: "placeholder" });
-  if (post.image_key || post.video_key) {
+  // A person posts a hand-off post with all its media, so no "this channel drops the image" warning.
+  if (!byHand && (post.image_key || post.video_key)) {
     // Metadata only: a check has no business pulling a 40 MB clip into memory.
     const media = await describePostMedia(env, post, post.platform);
     const warn = imageWarning(media, post.platform, {

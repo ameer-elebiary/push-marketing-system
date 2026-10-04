@@ -348,6 +348,7 @@ async function carDownloadAll(){
 }
 async function carDownloadOne(){
   var st=__car; if(!st||st.busy||!carList(st).length) return;
+  st.cancel=false;
   try{ var b=await carJpegs(st,st.cur); carDownload(b[0],'slide-'+(st.cur+1)+'.jpg'); }
   catch(e){ carEl('carErr').textContent=(e&&e.message)||'Could not save the slide'; }
 }
