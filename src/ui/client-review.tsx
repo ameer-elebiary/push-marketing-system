@@ -23,6 +23,9 @@ var CR_CSS = `
 .cr-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;margin:0 0 12px;padding:0 0 8px;border-radius:12px}
 .cr-strip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cr-strip img{flex:0 0 auto;width:min(78%,360px);aspect-ratio:4/5;object-fit:cover;scroll-snap-align:start;border-radius:12px;background:var(--hairline-2)}
+.cr-still{margin:0 0 12px}
+.cr-still img{display:block;max-width:min(60%,240px);max-height:300px;border-radius:12px;background:var(--hairline-2)}
+.cr-still figcaption{font-size:12.5px;color:var(--ink-3);margin-top:6px}
 .cr-count{font-size:12.5px;color:var(--ink-3);margin:-4px 0 12px}
 .cr-prev{font-size:13.5px;color:var(--ink-2);margin:0 0 12px;padding:8px 10px;border-radius:10px;background:var(--hairline-2);overflow-wrap:anywhere}
 .cr-sent{font-size:13.5px;color:var(--ok);font-weight:600;margin:0 0 12px}
@@ -74,7 +77,7 @@ var ByLine = ({ b }: { b?: Branding | null }) => b?.logoUrl || b?.whiteLabeled
   ? <p class="cr-by">{b.logoUrl ? <img src={b.logoUrl} alt={b.whiteLabeled ? b.name : ""} /> : null}{b.whiteLabeled ? <span>{b.name}</span> : null}</p>
   : null;
 
-// What will be posted: the reel (muted until the client turns sound on), the
+// What will be posted: the reel (muted until the client turns sound on) and the still image beside it, the
 // carousel as a strip to swipe or scroll with the keyboard (right to left for
 // Arabic), or else the image. URLs are signed per file and expire (routes/client-review.ts).
 var PostMedia = ({ p, m }: { p: Post; m?: Media }) => {
@@ -83,6 +86,12 @@ var PostMedia = ({ p, m }: { p: Post; m?: Media }) => {
   return (
     <>
       {m.video ? <video class="cr-media" controls muted playsinline preload="metadata" poster={m.image} src={m.video} aria-label={`Reel for this ${platformName(p.platform)} post`} /> : null}
+      {m.video && m.image && !m.slides ? (
+        <figure class="cr-still">
+          <img src={m.image} alt={p.image_alt ?? ""} loading="lazy" />
+          <figcaption>{"The post's image"}</figcaption>
+        </figure>
+      ) : null}
       {m.slides ? (
         <>
           <div class="cr-strip" role="region" tabindex={0} dir={rtl ? "rtl" : "ltr"} aria-label={`Carousel, ${m.slides.length} slides`}>

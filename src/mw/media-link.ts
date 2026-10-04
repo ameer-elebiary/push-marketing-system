@@ -41,11 +41,19 @@ export async function checkMediaLink(secret: string, key: string, exp: string, s
   return diff === 0;
 }
 
+// Someone opened an old link in a tab: a plain page, not JSON. Static, sandboxed, no script.
+const GONE_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Link expired</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 20px;color:#0b0d12;background:#fff}h1{font-size:22px;margin:0 0 8px}p{color:#4a4f5c;margin:0}@media(prefers-color-scheme:dark){body{background:#0b0d12;color:#fff}p{color:#b4b9c4}}</style>
+<h1>This link has expired</h1><p>Reload the review page to get a fresh one.</p></html>`;
+
 export const mediaLinkRoutes = new Hono<AppEnv>();
 mediaLinkRoutes.get("/ml/:exp/:sig/:key{.+}", async (c) => {
   const secret = c.env.CREDENTIALS_KEY;
   const key = c.req.param("key");
   const NO_STORE = { "cache-control": "private, no-store" };
-  if (!secret || !(await checkMediaLink(secret, key, c.req.param("exp"), c.req.param("sig")))) return c.json({ error: "not found" }, 404, NO_STORE);
-  return (await serveMedia(c.env.MEDIA, key, c.req.header("range"), NO_STORE)) ?? c.json({ error: "not found" }, 404, NO_STORE);
+  const gone = () => (c.req.header("accept") ?? "").includes("text/html")
+    ? c.html(GONE_HTML, 404, { ...NO_STORE, "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" })
+    : c.json({ error: "not found" }, 404, NO_STORE);
+  if (!secret || !(await checkMediaLink(secret, key, c.req.param("exp"), c.req.param("sig")))) return gone();
+  return (await serveMedia(c.env.MEDIA, key, c.req.header("range"), NO_STORE)) ?? gone();
 });

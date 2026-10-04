@@ -253,8 +253,9 @@ describe("client review link", () => {
     const { html } = await page(scoped.token);
     const urls = [...html.matchAll(/(?:src|poster)="(\/ml\/[^"]+)"/g)].map((m) => m[1]);
     const keyOf = (u: string) => decodeURIComponent(u.split("/").slice(4).join("/"));
-    // The branded image, the reel with its poster, the three slides. Nothing else.
-    expect(urls.map(keyOf).sort()).toEqual([k("branded.png"), k("poster.png"), k("reel.mp4"), ...slides.map((s) => s.key)].sort());
+    // The branded image, the reel with its poster (also shown as a still), the three slides. Nothing else.
+    expect(urls.map(keyOf).sort()).toEqual([k("branded.png"), k("poster.png"), k("poster.png"), k("reel.mp4"), ...slides.map((s) => s.key)].sort());
+    expect(html).toMatch(/<figure class="cr-still"><img src="\/ml\/[^"]+poster\.png"/);
     for (const not of ["plain.png", "draft.png", "sibling.png", "theirs.png"]) expect(html).not.toContain(not);
     expect(html).not.toContain(`/c/${scoped.token}/media`);
 
@@ -288,6 +289,15 @@ describe("client review link", () => {
     expect((await get(`/ml/${exp}/${sig}/${k("draft.png")}`)).status).toBe(404);
     expect((await get(urls[0].replace(sig, sig.slice(0, -2) + (sig.endsWith("AA") ? "BB" : "AA")))).status).toBe(404);
     expect((await get(urls[0].replace(`/${exp}/`, `/${Number(exp) + 1000}/`))).status).toBe(404);
+    // Opened in a tab: a small page that says what to do, with the same no-store, sandboxed headers.
+    const tab = await w.app.request(`https://app.test${urls[0].replace(sig, sig.slice(0, -2) + (sig.endsWith("AA") ? "BB" : "AA"))}`, { headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8" } }, w.env);
+    expect(tab.status).toBe(404);
+    expect(tab.headers.get("content-type")).toContain("text/html");
+    expect(tab.headers.get("cache-control")).toBe("private, no-store");
+    expect(tab.headers.get("content-security-policy")).toContain("sandbox");
+    expect(tab.headers.get("content-security-policy")).not.toContain("script");
+    expect(await tab.text()).toContain("This link has expired");
+    expect((await get(`/ml/${exp}/${sig}/${k("draft.png")}`)).headers.get("content-type")).toContain("application/json");
     const now = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(now + 61 * 60 * 1000);
     try {
