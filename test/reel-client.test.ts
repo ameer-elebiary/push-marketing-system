@@ -8,7 +8,7 @@ import { AppShell } from "../src/ui/pages";
 
 // The reel maker's pure parts, pulled out of the script the browser runs.
 // Loading it touches no DOM: the dialog wiring returns early without #reelDlg.
-const R = new Function("document", REEL_JS + "; return { reelCaptionLines, reelIsRtl, reelSafeZone, reelWrap, reelTimeline, reelLayout, reelMuxMp4, reelAsc, reelDurFor, reelVoicePcm };")(
+const R = new Function("document", REEL_JS + "; return { reelCaptionLines, reelIsRtl, reelSafeZone, reelWrap, reelBreakScore, reelTimeline, reelLayout, reelMuxMp4, reelAsc, reelDurFor, reelVoicePcm };")(
   { getElementById: () => null },
 ) as any;
 
@@ -34,6 +34,46 @@ describe("caption lines", () => {
   });
   it("stop at the limit", () => {
     expect(R.reelCaptionLines("a.\nb.\nc.\nd.\ne.", 3)).toEqual(["a.", "b.", "c."]);
+  });
+});
+
+describe("Arabic line breaks", () => {
+  // A line of up to n characters, so the cases read without a font.
+  const wrap = (text: string, n: number) => R.reelWrap(text, n, (t: string) => t.length);
+  it("break after Arabic punctuation, not one word past it", () => {
+    // Plain filling would give "... كل يوم، تعالى" / "جربها بنفسك النهارده".
+    expect(wrap("القهوة عندنا طازة كل يوم، تعالى جربها بنفسك النهارده", 34)).toEqual(["القهوة عندنا طازة كل يوم،", "تعالى جربها بنفسك النهارده"]);
+    expect(wrap("خلصت القهوة اللي عندك؟ اطلب تاني دلوقتي", 30)).toEqual(["خلصت القهوة اللي عندك؟", "اطلب تاني دلوقتي"]);
+  });
+  it("break before a conjunction: بس, علشان, عشان, لكن, و", () => {
+    expect(wrap("العرض ده لفترة محدودة بس استغل الفرصة النهارده", 30)).toEqual(["العرض ده لفترة محدودة", "بس استغل الفرصة النهارده"]);
+    expect(wrap("هنقفل بدري النهارده عشان الصيانة السنوية", 28)).toEqual(["هنقفل بدري النهارده", "عشان الصيانة السنوية"]);
+    expect(wrap("السعر زي ما هو لكن الكمية أكبر بكتير", 24)).toEqual(["السعر زي ما هو", "لكن الكمية أكبر بكتير"]);
+  });
+  it("captions take one word more to land on a phrase point", () => {
+    expect(R.reelCaptionLines("احنا بنحمص البن كل يوم الصبح علشان توصلك القهوة طازة وريحتها تملى المكان", 4))
+      .toEqual(["احنا بنحمص البن كل يوم الصبح", "علشان توصلك القهوة طازة", "وريحتها تملى المكان"]);
+  });
+  it("never end on a one-word line", () => {
+    // Plain filling leaves "عندنا" alone.
+    expect(wrap("قهوة طازة كل يوم الصبح من عندنا", 26)).toEqual(["قهوة طازة كل يوم الصبح", "من عندنا"]);
+    for (const n of [12, 16, 20, 24, 28, 32]) {
+      const lines = wrap("احنا بنحمص البن كل يوم الصبح علشان توصلك القهوة طازة وريحتها تملى المكان", n);
+      if (lines.length > 1) expect(lines[lines.length - 1]).toContain(" ");
+      for (const l of lines) expect(l.length).toBeLessThanOrEqual(n);
+    }
+  });
+  it("read في and nouns as words, not conjunctions", () => {
+    expect(R.reelBreakScore("قهوة", "فيها")).toBe(0);
+    expect(R.reelBreakScore("قهوة", "وقت")).toBe(0);
+    expect(R.reelBreakScore("قهوة", "وريحتها")).toBe(1);
+    expect(R.reelBreakScore("قهوة", "و")).toBe(1);
+    expect(R.reelBreakScore("قهوة،", "طازة")).toBe(2);
+    expect(R.reelBreakScore("قهوة,", "طازة")).toBe(2);
+  });
+  it("leave English as it was: plain filling", () => {
+    expect(wrap("Fresh beans roasted this morning daily", 33)).toEqual(["Fresh beans roasted this morning", "daily"]);
+    expect(wrap("Fresh beans, roasted this morning for you", 30)).toEqual(["Fresh beans, roasted this", "morning for you"]);
   });
 });
 

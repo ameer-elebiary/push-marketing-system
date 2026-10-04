@@ -30,13 +30,65 @@ function reelCaptionLines(body,max){
       if(!/[\p{L}\p{N}]/u.test(s)) return;
       // Long sentences become even pieces (~32 characters, ~26 for the wider Arabic face): one line each on screen.
       var per=reelIsRtl(s)?26:32, cur='', target=s.length/Math.ceil(s.length/per);
+      if(reelIsRtl(s)){ out.push.apply(out,reelLinesAr(s.split(' '),function(t){ return t.length<=target+2; },function(t){ return t.length<=target+6; })); return; }
       s.split(' ').forEach(function(w){ if(cur&&(cur+' '+w).length>target+2){ out.push(cur); cur=w; } else cur=cur?cur+' '+w:w; });
       if(cur) out.push(cur);
     });
   });
   return out.slice(0,max);
 }
+// Arabic line breaks at phrase points: after a clause mark (2), before a conjunction (1).
+// ponytail: a و/ف prefix is guessed from the word's shape (وقت is a noun, not "and"); it only
+// nudges a break that would happen anyway within the line's last 40%, so a wrong guess is cheap.
+var REEL_AR_CONJ=/^(و|ف|بس|لكن|ولكن|بل|ثم|علشان|عشان|وعلشان|وعشان|لأن|لان|بعدين|وبعدين|فبعدين|حتى)$/;
+function reelBreakScore(prev,next){
+  if(/[،؛,;:.!?؟…]$/.test(prev)) return 2;
+  if(REEL_AR_CONJ.test(next)||(/^[وف][^\s]{3,}$/.test(next)&&!/^في/.test(next))) return 1;
+  return 0;
+}
+// Words into lines that each pass fits(line). Fills a line, then steps back to the best phrase
+// point that keeps it at least 60% full, or one word on when that reaches a phrase point and the line
+// still passes loose(line) (captions: a few characters over; default: no overflow at all).
+// A one-word last line joins the line above, or the lines get narrower until it has company,
+// or it takes a word from the line above.
+function reelLinesAr(words,fits,loose){
+  loose=loose||fits; words=words.filter(Boolean);
+  var n=words.length;
+  function fill(cap){
+    var ok=function(t){ return t.length<=cap&&fits(t); }, lok=function(t){ return t.length<=cap&&loose(t); };
+    var lines=[], i=0;
+    while(i<n){
+      var j=i+1;
+      while(j<n&&ok(words.slice(i,j+1).join(' '))) j++;
+      if(j<n){
+        var full=words.slice(i,j).join(' ').length, best=j, top=0;
+        var ahead=j+1===n?2:j+1<n?reelBreakScore(words[j],words[j+1]):0;
+        if(ahead&&lok(words.slice(i,j+1).join(' '))){ best=j+1; top=ahead; }
+        for(var k=j;k>=i+2;k--){
+          if(words.slice(i,k).join(' ').length<full*0.6) break;
+          var sc=reelBreakScore(words[k-1],words[k]);
+          if(sc>top){ top=sc; best=k; }
+        }
+        j=best;
+      }
+      lines.push(words.slice(i,j).join(' ')); i=j;
+    }
+    return lines;
+  }
+  function orphan(ls){ return ls.length>1&&ls[ls.length-1].indexOf(' ')<0; }
+  var lines=fill(Infinity), L=lines.length;
+  if(!orphan(lines)) return lines;
+  var both=lines[L-2]+' '+lines[L-1];
+  if(fits(both)) return lines.slice(0,L-2).concat([both]);
+  var cap=Math.max.apply(null,lines.map(function(l){ return l.length; }));
+  while(--cap>0){ var t=fill(cap); if(t.length>L) break; if(!orphan(t)) return t; }
+  // Last resort: take one word down from the line above, when it can spare one.
+  var pw=lines[L-2].split(' '), m=pw[pw.length-1]+' '+lines[L-1];
+  if(pw.length>=3&&fits(m)){ pw.pop(); lines[L-2]=pw.join(' '); lines[L-1]=m; }
+  return lines;
+}
 function reelWrap(text,maxW,measure){
+  if(reelIsRtl(text)) return reelLinesAr(String(text).split(/\s+/),function(t){ return measure(t)<=maxW; });
   var lines=[], cur='';
   String(text).split(/\s+/).filter(Boolean).forEach(function(w){
     var next=cur?cur+' '+w:w;
