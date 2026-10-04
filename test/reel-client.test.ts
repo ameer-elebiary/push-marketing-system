@@ -40,6 +40,10 @@ describe("caption lines", () => {
 describe("Arabic line breaks", () => {
   // A line of up to n characters, so the cases read without a font.
   const wrap = (text: string, n: number) => R.reelWrap(text, n, (t: string) => t.length);
+  it("never ends a line on a one-letter Arabic word (ب ٧٥)", () => {
+    for (let n = 8; n <= 30; n++)
+      for (const l of wrap("بحليب الشوفان ب ٧٥ جنيه؟", n)) expect(l).not.toMatch(/(^|\s)[بلكوف]$/);
+  });
   it("break after Arabic punctuation, not one word past it", () => {
     // Plain filling would give "... كل يوم، تعالى" / "جربها بنفسك النهارده".
     expect(wrap("القهوة عندنا طازة كل يوم، تعالى جربها بنفسك النهارده", 34)).toEqual(["القهوة عندنا طازة كل يوم،", "تعالى جربها بنفسك النهارده"]);

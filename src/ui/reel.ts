@@ -55,6 +55,8 @@ function reelLines(words,fits,loose){
   loose=loose||fits;
   // Stand-alone punctuation ("بس ،") sticks to the word before it, so it is never a line or a "word".
   words=words.filter(Boolean).reduce(function(a,w){ if(a.length&&/^[،؛,;:.!?؟]+$/.test(w)) a[a.length-1]+=w; else a.push(w); return a; },[]);
+  // A one-letter Arabic word ("ب ٧٥", "و ده") belongs to the word after it: never leave it at a line's end.
+  words=words.reduce(function(a,w){ if(a.length&&/^[بلكوف]$/.test(a[a.length-1])) a[a.length-1]+=' '+w; else a.push(w); return a; },[]);
   var n=words.length;
   function fill(cap){
     var ok=function(t){ return t.length<=cap&&fits(t); }, lok=function(t){ return t.length<=cap&&loose(t); };
