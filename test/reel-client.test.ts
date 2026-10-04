@@ -71,9 +71,27 @@ describe("Arabic line breaks", () => {
     expect(R.reelBreakScore("قهوة،", "طازة")).toBe(2);
     expect(R.reelBreakScore("قهوة,", "طازة")).toBe(2);
   });
-  it("leave English as it was: plain filling", () => {
-    expect(wrap("Fresh beans roasted this morning daily", 33)).toEqual(["Fresh beans roasted this morning", "daily"]);
+  it("glue stand-alone punctuation to its word: no one-word \"بس ،\" line (QA batch 2, Bold)", () => {
+    const bold = R.reelLayout({ preset: "bold", dur: 6, lines: ["الويك إند ده بس ،"] }, measure);
+    expect(bold.blocks[0].lines).toEqual(["الويك إند", "ده بس،"]);
+    expect(R.reelCaptionLines("الويك إند ده بس ، عايز تشرب آيس لاتيه بحليب الشوفان ب ٧٥ جنيه؟", 4)[0]).toBe("الويك إند ده بس،");
+    expect(wrap("خلصت القهوة اللي عندك ؟ اطلب تاني دلوقتي", 30)).toEqual(["خلصت القهوة اللي عندك؟", "اطلب تاني دلوقتي"]);
+  });
+  it("بس that ends the phrase means \"only\": no break before it", () => {
+    expect(R.reelBreakScore("ده", "بس")).toBe(0);
+    expect(R.reelBreakScore("ده", "بس،")).toBe(0);
+    expect(R.reelBreakScore("ده", "بس", "استغل")).toBe(1);
+  });
+  it("English: phrase points too, and no one-word last line; plain filling otherwise", () => {
+    expect(wrap("Fresh beans roasted this morning daily", 33)).toEqual(["Fresh beans roasted this", "morning daily"]);
     expect(wrap("Fresh beans, roasted this morning for you", 30)).toEqual(["Fresh beans, roasted this", "morning for you"]);
+    // Plain filling: "Our beans are fresh, roasted" / "this morning in Cairo".
+    expect(wrap("Our beans are fresh, roasted this morning in Cairo", 30)).toEqual(["Our beans are fresh,", "roasted this morning in Cairo"]);
+    // Plain filling: "... today and" / "share it with the whole office" / "team".
+    expect(wrap("Grab a cold brew today and share it with the whole office team", 30)).toEqual(["Grab a cold brew today", "and share it with the whole", "office team"]);
+    expect(R.reelBreakScore("today", "and")).toBe(1);
+    expect(R.reelBreakScore("today", "And")).toBe(1);
+    expect(R.reelBreakScore("today", "android")).toBe(0);
   });
 });
 
