@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import app from "../src/index";
 import { Landing, Pricing } from "../src/ui/pages";
 import { PLANS, PEGS } from "../src/billing/plans";
+import { COPY } from "../src/ui/landing-copy";
 
 // The Arabic marketing pages (/ar MSA, /ar/eg Egyptian) and the English ones share
 // one structure. These pin what the copy doc (docs/landing-ar.md) and SEO need.
@@ -128,5 +129,37 @@ describe("Arabic plan cards read the plan data", () => {
   it("the English cards are unchanged", async () => {
     const t = await text(Pricing({ billing: true }));
     for (const s of ["$29/mo", "or $24/mo billed yearly", "about SAR 109 or AED 107, plus VAT where it applies", "2 brands", "1 team member", "Unlimited channels", "Start free, upgrade in-app"]) expect(t).toContain(s);
+  });
+});
+
+describe("product features in every language", () => {
+  const keys = (o: object) => Object.keys(o).sort();
+  it("the landing and pricing feature lists have the same keys in all three languages", () => {
+    const en = COPY.en;
+    expect(keys(en.make.items)).toEqual(["ask", "brand", "carousel", "guard", "image", "reel"]);
+    for (const l of ["ar", "eg"] as const) {
+      expect(keys(COPY[l].make.items), l).toEqual(keys(en.make.items));
+      expect(keys(COPY[l].pricing.included), l).toEqual(keys(en.pricing.included));
+      for (const f of Object.values(COPY[l].make.items)) { expect(f.h, l).toBeTruthy(); expect(f.p, l).toBeTruthy(); }
+      for (const s of Object.values(COPY[l].pricing.included)) expect(s, l).toMatch(/[\u0600-\u06FF]/);
+    }
+  });
+  it("every landing page shows the features, and never says Facebook or Instagram auto-posting is live", async () => {
+    for (const p of ["/", "/ar", "/ar/eg"]) {
+      const h = await html(p);
+      expect(h, p).toContain('class="lp-feats"');
+      expect((h.match(/<li><h3>/g) ?? []).length, p).toBe(6);
+    }
+    expect(COPY.en.make.small).toContain("launches after Meta's review");
+    expect(COPY.ar.make.small).toContain("بعد اكتمال مراجعة ميتا");
+    expect(COPY.eg.make.small).toContain("بعد ما ميتا تخلّص مراجعتها");
+  });
+  it("the pricing pages list what every plan includes", async () => {
+    for (const [p, l] of [["/pricing", "en"], ["/ar/pricing", "ar"], ["/ar/eg/pricing", "eg"]] as const) {
+      const t = (await html(p)).replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+      expect(t, p).toContain(COPY[l].pricing.includedH);
+      for (const s of [...Object.values(COPY[l].pricing.included), COPY[l].pricing.includedNote]) expect(t, p).toContain(s);
+    }
+    expect(COPY.en.pricing.included.reel).toContain("English voice-over");
   });
 });

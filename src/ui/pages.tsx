@@ -170,6 +170,11 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
         .lp-for{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,64px);margin-top:30px}
         .lp-for-h{margin:0;font-size:18px}
         .lp-small{margin:18px 0 0;max-width:64ch;font-size:14px;line-height:1.55;color:var(--ink-3)}
+        .lp-make .mk-lede{max-width:60ch}
+        .lp-feats{list-style:none;padding:0;margin:36px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,36px) clamp(20px,3vw,40px)}
+        .lp-feats li{border-top:1px solid var(--hairline);padding-top:18px}
+        .lp-feats h3{margin:0;font-size:17px}
+        .lp-feats p{margin:8px 0 0;font-size:14.5px;line-height:1.55;color:var(--ink-2)}
         .lp-duo{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px)}
         .lp-duo .mk-h2{font-size:clamp(24px,2.9vw,32px)}
         .lp-start-band .pm-wrap{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(28px,5vw,64px);align-items:center}
@@ -236,11 +241,12 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
           .lp-deskg{grid-template-columns:1fr}
           .lp-start{margin:0 auto}
           .lp-for{grid-template-columns:1fr}
+          .lp-feats{grid-template-columns:repeat(2,minmax(0,1fr))}
         }
         @media (max-width:520px){
           .mk-how{display:none}
           .lp-mark{height:120px;margin:26px 0 -18px;margin-inline:auto -36px}
-          .lp-pair{grid-template-columns:1fr}
+          .lp-pair,.lp-feats{grid-template-columns:1fr}
           .lp-row{grid-template-columns:1fr 64px}
           .lp-bar{display:none}
         }
@@ -325,6 +331,16 @@ export var Landing = ({ locale = "en" }: { locale?: Locale }) => {
           <p class="lp-post" lang={rtl ? "en" : undefined} dir={rtl ? "ltr" : undefined}><span class="h">{"English \xB7 Telegram"}</span>{"Weekend plans? Start them here. New single-origin just dropped."}</p>
           <p class="lp-post" lang={locale === "ar" ? "ar-SA" : "ar-EG"} dir="rtl"><span class="h">{t.lang.sample.label}</span><span>{t.lang.sample.body}</span></p>
         </div>
+      </div>
+    </section>
+    <section class="mk-band lp-make">
+      <div class="pm-wrap">
+        <h2 class="mk-h2">{t.make.h2}</h2>
+        <p class="mk-lede" style="margin-top:14px">{b(t.make.lede)}</p>
+        <ul class="lp-feats">
+          {Object.values(t.make.items).map((f) => <li><h3>{b(f.h)}</h3><p>{b(f.p)}</p></li>)}
+        </ul>
+        <p class="lp-small">{b(t.make.small)}</p>
       </div>
     </section>
     <section class="mk-band tint">
@@ -552,6 +568,13 @@ export var Pricing = ({ locale = "en", billing = false }: { locale?: Locale; bil
         .lp-plan li{display:flex;gap:10px;align-items:flex-start;color:var(--ink-2);font-size:14.5px}
         .lp-plan li svg{flex:none;width:17px;height:17px;color:var(--accent-ink);margin-top:3px}
         .lp-plan .cta{margin-top:auto;width:100%}
+        .lp-incl{margin-top:40px;padding-top:28px;border-top:1px solid var(--hairline)}
+        .lp-incl h2{margin:0;font-size:20px}
+        .lp-incl ul{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px}
+        .lp-incl li{display:flex;gap:10px;align-items:flex-start;color:var(--ink-2);font-size:14.5px}
+        .lp-incl li svg{flex:none;width:17px;height:17px;color:var(--accent-ink);margin-top:3px}
+        .lp-incl p{margin:16px 0 0;max-width:72ch;font-size:13.5px;line-height:1.55;color:var(--ink-3)}
+        @media (max-width:860px){ .lp-incl ul{grid-template-columns:1fr} }
         .lp-trust{text-align:center}
         .lp-trust p{margin:0 auto 10px;color:var(--ink-2);max-width:56ch}
         @media (max-width:1100px){ .lp-grid{grid-template-columns:repeat(2,1fr)} }
@@ -568,6 +591,12 @@ export var Pricing = ({ locale = "en", billing = false }: { locale?: Locale; bil
       <div class="pm-wrap">
         <div id="planGrid" class="lp-grid">
           {Object.values(PLANS).map((p) => <PlanCard p={p} locale={locale} billing={billing} />)}
+        </div>
+        {/* Every plan has these; only the limits on the cards differ. */}
+        <div class="lp-incl">
+          <h2>{c.includedH}</h2>
+          <ul>{Object.values(c.included).map((f) => <li><Check /><span>{b(f)}</span></li>)}</ul>
+          <p>{b(c.includedNote)}</p>
         </div>
       </div>
     </section>

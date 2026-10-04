@@ -18,8 +18,9 @@ export const HELP_SLUGS = ARTICLES.map((d) => d.slug);
 // A guide not named here still shows, under "More", so a new file never vanishes.
 type Doc = (typeof ARTICLES)[number];
 const GROUPS: Array<[string, string[]]> = [
-  ["Start", ["getting-started", "sample-workspace"]],
+  ["Start", ["getting-started", "sample-workspace", "ask-mrkd"]],
   ["Write and publish", ["channels", "connect-linkedin", "occasions", "arabic-content"]],
+  ["Images, reels and carousels", ["brand-kit", "reels", "carousels"]],
   ["Work with your team", ["approvals-and-team", "client-review-link", "notifications-and-emails"]],
   ["Measure", ["results", "sales-tracking", "link-in-bio"]],
 ];

@@ -62,46 +62,12 @@ If Facebook stops accepting mrkd (for example, the Page admin removed mrkd, or c
 
 The post is now Live, and its results can count. Press **Not yet** to close without marking it.
 
-## Make a reel from a post
+## Reels and carousels
 
-A reel is a short upright video for Instagram Reels, TikTok, Facebook and YouTube Shorts. mrkd makes one from the post's image and words. It is free: your browser makes it, not a paid service.
+- A **reel** is a short upright video made from the post's image and words. See [Make a reel](reels.md).
+- A **carousel** is a set of slides, with a PDF for LinkedIn. See [Carousels and LinkedIn PDFs](carousels.md).
 
-1. The post needs an image first. Press **Make image** under **More** if it has none.
-2. Under **More**, press **Make reel**.
-3. Pick a style:
-   - **Clean**: a slow zoom on the image, with the caption lines rising in one by one.
-   - **Bold**: big words over a darker image, one line at a time.
-   - **Brand**: the whole image, with your brand name and captions in a blue band below it.
-4. Set the length (8 to 15 seconds). Check the caption lines: mrkd starts with the first lines of the post, and you can change them (one per line, up to 4). Arabic captions read right to left.
-5. Press **Make reel**. A 10-second reel takes a few seconds. **Cancel** stops it.
-
-The reel is saved with the post, like any other video. **Post it yourself** then offers **Download video**, and **Share to the app** on a phone. Text is kept away from the top and bottom of the screen, where the apps put their own buttons.
-
-Good to know:
-
-- Tick **Voice-over** to have a voice read the caption lines aloud. It uses one AI generation. If the voice needs longer than the length you set, the reel gets longer to fit it. Voice-over is English-only for now, so it is off for Arabic posts.
-- The reel has no music. Add music in Instagram or TikTok when you post it.
-- In Chrome and Edge the reel is an MP4 file, which every app takes. Some other browsers can only make a WebM file, and Instagram and TikTok may not take that. The window tells you which one you will get.
-- Making a new reel replaces the post's video.
-
-## Make a carousel from a post
-
-A carousel is a set of slides people swipe through: on Instagram, or on LinkedIn as a PDF document post. mrkd writes the slides from the post's words, in your brand's language, and your browser draws them.
-
-1. Under **More**, press **Make carousel**. mrkd writes 5 to 8 slides: a cover, the main points, and a call to action. This uses one AI generation from your plan.
-2. Pick a style: **Brand colour** (your brand kit colour, or mrkd blue without a kit), **Light** or **Dark**. If the post has an image, the cover uses it.
-3. Change any slide's words. Under each slide, **Move left** and **Move right** change the order, **Add slide after** adds a blank slide, and **Remove** takes one out (a carousel has 2 to 10 slides). Clear a slide's heading to leave it out. Arabic slides read right to left.
-4. Press **Save to post**. Or press **Download PDF** or **Download this slide** to keep the files without saving.
-
-**Post it yourself** then shows every slide to download, in order, and **Download PDF for LinkedIn**. On a phone, **Share to the app** sends all the slides at once.
-
-Good to know:
-
-- mrkd does not send carousels itself yet. A post with a carousel is always one you post yourself, even on a connected channel.
-- Saving a carousel on an approved or scheduled post sends it back to draft for review.
-- Each slide shows how many characters it has. If a slide says it is too long, its words will be drawn small: cut some, or move them to a new slide.
-- If you change the post's words or image after saving a carousel, the post says so. Open **Edit carousel** and check the slides still match.
-- **Rewrite slides** writes new slides and uses another generation. **Edit carousel** opens the saved slides without using one.
+A post with a carousel is always one you post yourself. So is a Facebook or Instagram post with a reel. The **Post it yourself** window has the files ready to download.
 
 ## Who posts it
 

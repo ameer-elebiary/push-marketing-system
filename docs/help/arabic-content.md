@@ -41,6 +41,23 @@ For every Arabic choice, mrkd also:
 - keeps a warm tone in Ramadan, and for food and drink talks about iftar and suhoor, not daytime eating,
 - treats Saudi National Day and Founding Day with respect.
 
+## Stray words in other scripts
+
+AI models sometimes slip a word in another script into Arabic text, for example a word in Cyrillic or Chinese letters. mrkd checks every Arabic post it writes: new posts, variations and repurposed posts, so occasion plans and recurring posts too.
+
+1. If it finds a stray word, it asks the model to rewrite the post once.
+2. Anything still in a foreign script is then removed.
+
+Brand and product names in Latin letters, like "iPhone", stay as they are. Drafts you save from Ask mrkd get the removal step only.
+
+## Ask mrkd in Arabic
+
+Type your question to [Ask mrkd](ask-mrkd.md) in Arabic and it answers in Arabic, in your brand's dialect: Egyptian for an Egyptian brand, Saudi for a Saudi brand, and Modern Standard Arabic otherwise. Posts it drafts use your brand's language and voice.
+
+## Images, reels and carousels in Arabic
+
+Branded image headlines, reel captions and carousel slides all read right to left. The **Alexandria** headline font in your [brand kit](brand-kit.md) is made for Arabic first. Reel voice-over is English only for now, so it is off for Arabic posts.
+
 ## Tips for better Arabic
 
 - In **Brand Brain**, add a few real posts of yours as **sample**. mrkd learns your style from them.

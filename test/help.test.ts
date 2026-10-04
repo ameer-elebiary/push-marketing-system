@@ -14,7 +14,7 @@ describe("help content module", () => {
   });
   it("has the index and every article", () => {
     expect(HELP_DOCS[0].slug).toBe("index");
-    expect(HELP_DOCS.length).toBe(13);
+    expect(HELP_DOCS.length).toBe(17);
   });
 });
 
@@ -93,6 +93,27 @@ describe("help routes", () => {
     expect(html).toContain("Back to all help");
     expect((await get("/help/nope")).status).toBe(404);
     expect((await get("/help/index")).status).toBe(404);
+  });
+  it("serve the brand kit, reels, carousels and Ask mrkd articles", async () => {
+    const want: Array<[string, string]> = [
+      ["brand-kit", "Brand kit and branded images"], ["reels", "Make a reel"],
+      ["carousels", "Carousels and LinkedIn PDFs"], ["ask-mrkd", "Ask mrkd"],
+    ];
+    const idx = await (await get("/help")).text();
+    for (const [slug, title] of want) {
+      const r = await get(`/help/${slug}`);
+      expect(r.status, slug).toBe(200);
+      expect(await r.text()).toContain(`<title>${title}`);
+      expect(idx).toContain(`href="/help/${slug}"`);
+    }
+  });
+  it("say the limits plainly", () => {
+    const body = (slug: string) => HELP_DOCS.find((d) => d.slug === slug)!.body;
+    expect(body("reels")).toContain("Voice-over is English only for now");
+    expect(body("carousels")).toContain("channels you post yourself");
+    expect(body("ask-mrkd")).toContain("cannot publish");
+    expect(body("arabic-content")).toMatch(/Ask mrkd/);
+    expect(body("arabic-content")).toMatch(/another script/);
   });
   it("are in the sitemap", async () => {
     const xml = await (await get("/sitemap.xml")).text();
