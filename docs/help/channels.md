@@ -89,7 +89,7 @@ Good to know:
 A carousel is a set of slides people swipe through: on Instagram, or on LinkedIn as a PDF document post. mrkd writes the slides from the post's words, in your brand's language, and your browser draws them.
 
 1. Under **More**, press **Make carousel**. mrkd writes 5 to 8 slides: a cover, the main points, and a call to action. This uses one AI generation from your plan.
-2. Pick a style: **Cobalt**, **Light** or **Dark**. If the post has an image, the cover uses it.
+2. Pick a style: **Brand colour** (your brand kit colour, or mrkd blue without a kit), **Light** or **Dark**. If the post has an image, the cover uses it.
 3. Change any slide's words. Under each slide, **Move left** and **Move right** change the order, **Add slide after** adds a blank slide, and **Remove** takes one out (a carousel has 2 to 10 slides). Clear a slide's heading to leave it out. Arabic slides read right to left.
 4. Press **Save to post**. Or press **Download PDF** or **Download this slide** to keep the files without saving.
 

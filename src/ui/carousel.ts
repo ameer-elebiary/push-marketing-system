@@ -200,8 +200,8 @@ function carFields(st){
     // Buttons, not drag and drop: they work from the keyboard, and focus follows the slide.
     tools.className='pm-car-tools';
     function tool(id,text,fn){ var x=document.createElement('button'); x.type='button'; x.className='btn btn-sm btn-quiet'; x.id=id; x.textContent=text; x.addEventListener('click',fn); tools.appendChild(x); }
-    tool('carMvL'+j,'Move left',function(){ carApply(st,carMove(st.slides,j,-1),s,['carMvL'+(j-1),'carMvR'+(j-1)]); });
-    tool('carMvR'+j,'Move right',function(){ carApply(st,carMove(st.slides,j,1),s,['carMvR'+(j+1),'carMvL'+(j+1)]); });
+    tool('carMvL'+j,'Move earlier',function(){ carApply(st,carMove(st.slides,j,-1),s,['carMvL'+(j-1),'carMvR'+(j-1)]); });
+    tool('carMvR'+j,'Move later',function(){ carApply(st,carMove(st.slides,j,1),s,['carMvR'+(j+1),'carMvL'+(j+1)]); });
     tool('carAdd'+j,'Add slide after',function(){ carApply(st,carAdd(st.slides,j),null,['carT'+(j+1)]); });
     tool('carDel'+j,'Remove',function(){ carApply(st,carRemove(st.slides,j),null,['carDel'+j,'carDel'+(j-1),'carT'+j,'carT'+(j-1)]); });
     row.appendChild(lab); row.appendChild(t); row.appendChild(b); row.appendChild(cnt); row.appendChild(tools); box.appendChild(row);
