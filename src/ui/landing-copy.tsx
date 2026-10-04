@@ -83,6 +83,22 @@ const EN = {
     note: "",
     sample: { label: "مصري · تيليجرام", body: "ناوي على إيه الويك إند؟ ابدأه من عندنا. لسه واصلنا بن سينجل أوريجن جديد." },
   },
+  // What one post can become. Status words follow docs/investor-video/claims.md:
+  // reels and carousels are posted by a person on Instagram, TikTok, Facebook and
+  // LinkedIn; Facebook/Instagram auto-posting is built and waits on Meta's review.
+  make: {
+    h2: "One post. The image, the reel and the carousel.",
+    lede: "Any draft can become a branded image, a reel or a carousel without leaving mrkd. Your browser draws them, at no extra cost. Writing slides, headlines and voice-overs counts toward your plan's AI allowance.",
+    items: {
+      image: { h: "An image for every post", p: "A realistic photo made for the post, with alt text written for you. Included on every plan." },
+      brand: { h: "Your logo and colours on it", p: "Set a brand kit once: logo, two colours and a headline font. mrkd puts a short headline, your logo and your colours on the photo, in one of three layouts, portrait or square. The plain photo is kept." },
+      reel: { h: "A reel from the same post", p: "A 9:16 video with the post's image and up to four caption lines, made in your browser for free. Three styles, your brand colour, and an optional voice-over, in English for now. Add music in the app when you post." },
+      carousel: { h: "Carousels, and a PDF for LinkedIn", p: "mrkd turns a post into 3 to 8 slides in your brand's voice and language, then joins them into one PDF for a LinkedIn document post. Your team posts carousels; mrkd has the files ready with the reminder." },
+      ask: { h: "Ask mrkd about your numbers", p: "Ask which post earned the most last month, or what to post for the next occasion. It answers from your own posts, results and campaigns, in English or your brand's Arabic dialect, and says so when it doesn't have the data. Ideas become drafts in one click. It never publishes." },
+      guard: { h: "Arabic that stays Arabic", p: "AI models sometimes slip a word in another script into Arabic text. mrkd checks every Arabic post it writes, has the model fix it, and removes whatever is left. Brand names in Latin letters stay." },
+    },
+    small: "Your team posts reels on Instagram, TikTok and Facebook, and every carousel: when one is due, mrkd reminds you with the files ready to download. Facebook and Instagram auto-posting is built and launches after Meta's review.",
+  },
   teams: {
     h2: "Built for in-house teams and agencies",
     inhouse: "In-house teams", agencies: "Agencies",
@@ -132,6 +148,17 @@ const EN = {
     gens: { other: "{n} AI-drafted posts a month", unlimited: "Unlimited AI-drafted posts a month" } as Forms,
     members: { one: "{n} team member", other: "{n} team members", unlimited: "Unlimited team members" } as Forms,
     channels: { one: "{n} channel", other: "{n} channels", unlimited: "Unlimited channels" } as Forms,
+    // The same on every plan: only the limits above differ (and click tracking).
+    includedH: "On every plan, Free included",
+    included: {
+      image: "An AI image for each post, with alt text",
+      brand: "Brand kit and branded images",
+      reel: "Reel maker, with an optional English voice-over",
+      carousel: "Carousels, and a PDF for LinkedIn document posts",
+      ask: "Ask mrkd, in English or your brand's Arabic dialect",
+      guard: "Script check on every Arabic post mrkd writes",
+    },
+    includedNote: "Ask mrkd answers, carousel slides, AI headlines and voice-overs count toward the same monthly AI allowance as drafted posts. Images, branded images and reels don't.",
   },
 };
 export type Copy = typeof EN;
@@ -192,6 +219,19 @@ const AR: Copy = {
     note: "واجهة المنصة بالإنجليزية، والمحتوى بالعربية أو الإنجليزية حسب اختيارك.",
     sample: { label: "سعودي · تيليجرام", body: "وش خطتك للويكند؟ ابدأها من عندنا. وصلنا بن مختص جديد من مزرعة واحدة." },
   },
+  make: {
+    h2: "منشور واحد، ومنه الصورة والريل والكاروسيل.",
+    lede: "يمكن لأي مسودة أن تصبح صورة تحمل هوية علامتك، أو ريلًا، أو كاروسيل، دون أن تغادر mrkd. يرسمها متصفحك بنفسه دون تكلفة إضافية، أما كتابة الشرائح والعناوين والتعليق الصوتي فتُحتسب من رصيد الذكاء الاصطناعي في باقتك.",
+    items: {
+      image: { h: "صورة لكل منشور", p: "صورة واقعية تُنشأ خصيصًا للمنشور، ومعها نص بديل جاهز لقارئات الشاشة. مشمولة في جميع الباقات." },
+      brand: { h: "شعارك وألوانك على الصورة", p: "تضبط هوية علامتك مرة واحدة: الشعار، ولونين، وخط العنوان. ثم يضع mrkd عنوانًا قصيرًا وشعارك وألوانك على الصورة، بأحد ثلاثة تصاميم، بمقاس طولي أو مربع. وتبقى الصورة الأصلية محفوظة." },
+      reel: { h: "ريل من المنشور نفسه", p: "فيديو عمودي بمقاس الريلز يجمع صورة المنشور وما يصل إلى أربعة أسطر من النص، يُصنع في متصفحك مجانًا. ثلاثة أنماط بلون علامتك، وتعليق صوتي اختياري بالإنجليزية فقط حاليًا. أما الموسيقى فتضيفها من التطبيق عند النشر." },
+      carousel: { h: "كاروسيل، ومستند جاهز للينكدإن", p: "يحوّل mrkd المنشور إلى ما بين 3 و8 شرائح بأسلوب علامتك ولغتها، ثم يجمعها في ملف PDF واحد لمنشور مستند على لينكدإن. ينشر فريقك الكاروسيل بنفسه، ويجد الملفات جاهزة مع التذكير." },
+      ask: { h: "اسأل mrkd عن أرقامك", p: "اسأل عن المنشور الأعلى إيرادًا في الشهر الماضي، أو عمّا تنشره في المناسبة القادمة. يجيبك من منشوراتك ونتائجك وحملاتك أنت، بالإنجليزية أو بلهجة علامتك العربية، ويخبرك بوضوح حين لا تتوفر لديه البيانات. والأفكار التي يقترحها تصبح مسودات بنقرة واحدة، ولا ينشر شيئًا بنفسه." },
+      guard: { h: "نص عربي خالص في كل منشور", p: "قد تُقحم نماذج الذكاء الاصطناعي أحيانًا كلمة بحروف لغة أخرى داخل النص العربي. يفحص mrkd كل منشور عربي يكتبه، ويطلب من النموذج تصحيحه، ثم يحذف ما تبقى. أما أسماء العلامات المكتوبة بالحروف اللاتينية فتبقى كما هي." },
+    },
+    small: "يتولى فريقك نشر الريلز على إنستغرام وتيك توك وفيسبوك، ونشر الكاروسيل على أي منصة: يصلك تذكير في الموعد والملفات جاهزة للتنزيل. أما النشر التلقائي على فيسبوك وإنستغرام فجاهز، ويُطلق بعد اكتمال مراجعة ميتا.",
+  },
   teams: {
     h2: "مصمم لفرق التسويق الداخلية وللوكالات.",
     inhouse: "فرق التسويق الداخلية", agencies: "الوكالات",
@@ -237,6 +277,16 @@ const AR: Copy = {
     gens: { one: "مسودة منشور واحدة بالذكاء الاصطناعي شهريًا", two: "مسودتا منشور بالذكاء الاصطناعي شهريًا", few: "{n} مسودات منشور بالذكاء الاصطناعي شهريًا", other: "{n} مسودة منشور بالذكاء الاصطناعي شهريًا", unlimited: "عدد غير محدود من مسودات المنشورات بالذكاء الاصطناعي" },
     members: { one: "عضو واحد في الفريق", two: "عضوان في الفريق", few: "{n} أعضاء في الفريق", many: "{n} عضوًا في الفريق", other: "{n} عضو في الفريق", unlimited: "عدد غير محدود من أعضاء الفريق" },
     channels: { one: "قناة واحدة", two: "قناتان", few: "{n} قنوات", other: "{n} قناة", unlimited: "عدد غير محدود من القنوات" },
+    includedH: "مشمول في كل باقة، بما فيها المجانية",
+    included: {
+      image: "صورة بالذكاء الاصطناعي لكل منشور، مع نص بديل",
+      brand: "هوية العلامة، وصور تحمل شعارك وألوانك",
+      reel: "صانع الريلز، مع تعليق صوتي اختياري بالإنجليزية",
+      carousel: "كاروسيل، وملف PDF لمنشورات المستندات على لينكدإن",
+      ask: "«اسأل mrkd» بالإنجليزية أو بلهجة علامتك العربية",
+      guard: "فحص الحروف في كل منشور عربي يكتبه mrkd",
+    },
+    includedNote: "تُحتسب إجابات «اسأل mrkd»، وكتابة الشرائح، والعناوين المكتوبة بالذكاء الاصطناعي، والتعليق الصوتي، من رصيد الذكاء الاصطناعي الشهري نفسه الذي تُحتسب منه مسودات المنشورات. أما الصور، والصور التي تحمل هويتك، والريلز، فلا تُحتسب.",
   },
 };
 
@@ -288,6 +338,19 @@ const EG: Copy = {
     note: "واجهة البرنامج بالإنجليزي، والمحتوى بالعربي أو الإنجليزي حسب اختيارك.",
     sample: { label: "مصري · تيليجرام", body: "ناوي على إيه الويك إند؟ ابدأه من عندنا. لسه واصلنا بن سينجل أوريجن جديد." },
   },
+  make: {
+    h2: "بوست واحد، ومنه الصورة والريل والكاروسيل.",
+    lede: "أي مسودة ممكن تبقى صورة عليها هوية البراند، أو ريل، أو كاروسيل، من غير ما تخرج من mrkd. المتصفح بتاعك هو اللي بيرسمهم، فمفيش تكلفة زيادة. بس كتابة الشرايح والعناوين والتعليق الصوتي بتتحسب من رصيد الذكاء الاصطناعي في باقتك.",
+    items: {
+      image: { h: "صورة لكل بوست", p: "صورة واقعية معمولة مخصوص للبوست، ومعاها وصف جاهز لقارئات الشاشة. موجودة في كل الباقات." },
+      brand: { h: "اللوجو والألوان بتوعك على الصورة", p: "بتظبط هوية البراند مرة واحدة: اللوجو، ولونين، وخط العنوان. وبعدها mrkd بيحط عنوان قصير واللوجو والألوان على الصورة، بواحد من 3 تصميمات، طولي أو مربع. والصورة الأصلية بتفضل محفوظة." },
+      reel: { h: "ريل من نفس البوست", p: "فيديو طولي بمقاس الريلز فيه صورة البوست ولحد 4 سطور كلام، بيتعمل على المتصفح بتاعك ببلاش. 3 ستايلات بلون البراند، وتعليق صوتي لو حبيت، بالإنجليزي بس دلوقتي. المزيكا بتحطها من التطبيق وإنت بتنزّل." },
+      carousel: { h: "كاروسيل، وملف جاهز للينكدإن", p: "mrkd بيقسم البوست على 3 لحد 8 شرايح بأسلوب البراند ولغته، وبعدين يجمعهم في ملف PDF واحد تنزّله كمستند على لينكدإن. الكاروسيل فريقك بينزّله بنفسه، والملفات بتبقى جاهزة مع التنبيه." },
+      ask: { h: "اسأل mrkd عن أرقامك", p: "اسأله أنهي بوست جاب أكتر فلوس الشهر اللي فات، أو تنزّل إيه في المناسبة الجاية. بيرد من بوستاتك ونتايجك وحملاتك إنت، بالإنجليزي أو بلهجة البراند العربي، ولو البيانات مش عنده بيقولك بصراحة. والأفكار اللي بيقترحها تبقى مسودات بضغطة واحدة، ومش بينشر أي حاجة لوحده." },
+      guard: { h: "العربي يفضل عربي", p: "ساعات نماذج الذكاء الاصطناعي بتدخّل كلمة بحروف لغة تانية وسط الكلام العربي. mrkd بيراجع كل بوست عربي بيكتبه، ويخلّي النموذج يصلّحه، وأي حاجة فاضلة بيشيلها. وأسامي البراندات المكتوبة بحروف إنجليزي بتفضل زي ما هي." },
+    },
+    small: "الريلز على إنستجرام وتيك توك وفيسبوك، والكاروسيل على أي منصة، فريقك بينزّلهم بنفسه: بيوصلك تنبيه في الميعاد والملفات جاهزة تنزّلها. والنشر التلقائي على فيسبوك وإنستجرام جاهز، وهيشتغل بعد ما ميتا تخلّص مراجعتها.",
+  },
   teams: {
     h2: "لفرق التسويق جوه الشركات، وللوكالات.",
     inhouse: "فرق التسويق الداخلية", agencies: "الوكالات",
@@ -333,6 +396,16 @@ const EG: Copy = {
     gens: { one: "مسودة بوست واحدة بالذكاء الاصطناعي في الشهر", two: "2 مسودة بوست بالذكاء الاصطناعي في الشهر", few: "{n} مسودات بوست بالذكاء الاصطناعي في الشهر", other: "{n} مسودة بوست بالذكاء الاصطناعي في الشهر", unlimited: "مسودات بوستات بالذكاء الاصطناعي بلا حدود" },
     members: { one: "عضو واحد في الفريق", two: "عضوين في الفريق", few: "{n} أعضاء في الفريق", other: "{n} عضو في الفريق", unlimited: "أعضاء فريق بلا حدود" },
     channels: { one: "قناة واحدة", two: "قناتين", few: "{n} قنوات", other: "{n} قناة", unlimited: "قنوات بلا حدود" },
+    includedH: "موجود في كل باقة، حتى المجانية",
+    included: {
+      image: "صورة بالذكاء الاصطناعي لكل بوست، ومعاها وصف ليها",
+      brand: "هوية البراند، وصور عليها اللوجو والألوان بتوعك",
+      reel: "صانع الريلز، وتعليق صوتي بالإنجليزي لو حبيت",
+      carousel: "كاروسيل، وملف PDF لبوستات المستندات على لينكدإن",
+      ask: "«اسأل mrkd» بالإنجليزي أو بلهجة البراند",
+      guard: "مراجعة الحروف في كل بوست عربي mrkd بيكتبه",
+    },
+    includedNote: "ردود «اسأل mrkd»، وكتابة الشرايح، والعناوين اللي بالذكاء الاصطناعي، والتعليق الصوتي، كلها بتتحسب من نفس رصيد الذكاء الاصطناعي الشهري اللي بتتحسب منه مسودات البوستات. أما الصور، والصور اللي عليها هوية البراند، والريلز، فمش بتتحسب.",
   },
 };
 
