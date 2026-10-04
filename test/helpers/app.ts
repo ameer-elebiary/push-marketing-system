@@ -14,6 +14,7 @@ import { settingsRoutes } from "../../src/routes/settings";
 import { notificationRoutes } from "../../src/routes/notifications";
 import { assistantRoutes } from "../../src/routes/assistant";
 import { requireAuth } from "../../src/auth/middleware";
+import { mediaLinkRoutes } from "../../src/mw/media-link";
 import { testD1, type TestD1 } from "./d1";
 
 // The real auth/team/account routes on a real SQLite schema, with an
@@ -46,6 +47,7 @@ export function testWorld() {
   app.route("/api/brand", brandRoutes);
   app.route("/api/client-review", clientReviewApi);
   app.route("/c", clientReviewPublic);
+  app.route("/", mediaLinkRoutes);
   app.route("/api/billing", billingRoutes);
   app.route("/api/settings", settingsRoutes);
   app.route("/api/notifications", notificationRoutes);

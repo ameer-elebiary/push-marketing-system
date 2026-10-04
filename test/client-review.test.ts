@@ -216,16 +216,32 @@ describe("client review link", () => {
     expect((await page(other.token)).status).toBe(200);
   });
 
-  it("serves only that post's media, with the safe headers", async () => {
-    const { w, a, post, link } = await world();
+  it("shows what will be posted through signed, expiring links to that post's files only", async () => {
+    const { w, a, brand, post, link, page } = await world();
+    const b = await w.signup("rival");
+    const bBrand = await createBrand(w.db, b.accountId, "Rival");
     const withImage = await post("With image");
     const withVideo = await post("With video");
+    const withSlides = await post("القهوة عندنا طازة كل يوم، تعالى جربها");
     const draft = await post("Draft with image", "draft");
-    const imgKey = `${a.accountId}/${withImage}.png`;
-    w.db.sqlite.prepare("UPDATE posts SET image_key = ? WHERE id = ?").run(imgKey, withImage);
-    w.db.sqlite.prepare("UPDATE posts SET image_key = ?, video_key = ? WHERE id = ?").run(`${a.accountId}/v.png`, `${a.accountId}/v.mp4`, withVideo);
-    w.db.sqlite.prepare("UPDATE posts SET image_key = ? WHERE id = ?").run(`${a.accountId}/d.png`, draft);
-    const stored: Record<string, string> = { [imgKey]: "image/svg+xml", [`${a.accountId}/v.mp4`]: "video/mp4", [`${a.accountId}/d.png`]: "image/png", [`${a.accountId}/v.png`]: "image/png" };
+    const otherBrand = await createBrand(w.db, a.accountId, "Acme Two");
+    const sibling = await post("Sibling brand post", "pending_review", otherBrand.id);
+    const theirs = await post("Rival post", "pending_review", bBrand.id, b.accountId);
+    const set = (id: string, col: string, v: string) => w.db.sqlite.prepare(`UPDATE posts SET ${col} = ? WHERE id = ?`).run(v, id);
+    const k = (name: string, acct = a.accountId) => `${acct}/${name}`;
+    set(withImage, "image_key", k("branded.png"));
+    set(withImage, "image_plain_key", k("plain.png"));
+    set(withImage, "image_alt", "A cup on a table");
+    set(withVideo, "image_key", k("poster.png"));
+    set(withVideo, "video_key", k("reel.mp4"));
+    const slides = [1, 2, 3].map((i) => ({ title: `شريحة ${i}`, body: i === 1 ? "قهوة طازة" : "", key: k(`car/${i}.jpg`) }));
+    set(withSlides, "carousel", JSON.stringify({ style: "cobalt", slides, at: 1 }));
+    set(draft, "image_key", k("draft.png"));
+    set(sibling, "image_key", k("sibling.png"));
+    set(theirs, "image_key", k("theirs.png", b.accountId));
+    const stored: Record<string, string> = {};
+    for (const key of [k("branded.png"), k("plain.png"), k("poster.png"), k("reel.mp4"), k("draft.png"), k("sibling.png"), k("theirs.png", b.accountId), ...slides.map((s) => s.key)])
+      stored[key] = key.endsWith(".mp4") ? "video/mp4" : key.endsWith("branded.png") ? "image/svg+xml" : "image/png";
     w.env.MEDIA = {
       ...w.env.MEDIA,
       async get(key: string) {
@@ -233,32 +249,58 @@ describe("client review link", () => {
         return { body: "bytes:" + key, size: 6 + key.length, httpMetadata: { contentType: stored[key] } };
       },
     };
-    const { token } = await link();
-    const get = (path: string) => w.app.request(`https://app.test/c/${token}/media/${path}`, {}, w.env);
+    const scoped = await link(brand.id);
+    const { html } = await page(scoped.token);
+    const urls = [...html.matchAll(/(?:src|poster)="(\/ml\/[^"]+)"/g)].map((m) => m[1]);
+    const keyOf = (u: string) => decodeURIComponent(u.split("/").slice(4).join("/"));
+    // The branded image, the reel with its poster, the three slides. Nothing else.
+    expect(urls.map(keyOf).sort()).toEqual([k("branded.png"), k("poster.png"), k("reel.mp4"), ...slides.map((s) => s.key)].sort());
+    for (const not of ["plain.png", "draft.png", "sibling.png", "theirs.png"]) expect(html).not.toContain(not);
+    expect(html).not.toContain(`/c/${scoped.token}/media`);
 
-    const img = await get(withImage);
-    expect(img.status).toBe(200);
-    // Stored as SVG: served as bytes, never as a document that can run.
+    // The reel plays inline, muted, with controls and a label.
+    const video = /<video[^>]*>/.exec(html)![0];
+    for (const attr of ["controls", "muted", "playsinline", 'aria-label="Reel for this Instagram post"']) expect(video).toContain(attr);
+    // The carousel: a keyboard-scrollable strip, right to left for an Arabic post, every slide described.
+    const strip = /<div class="cr-strip"[^>]*>/.exec(html)![0];
+    expect(strip).toContain('tabindex="0"');
+    expect(strip).toContain('dir="rtl"');
+    expect(strip).toContain('aria-label="Carousel, 3 slides"');
+    expect(html).toContain('alt="Slide 1 of 3: شريحة 1 — قهوة طازة"');
+    expect(html).toContain('alt="Slide 3 of 3: شريحة 3"');
+    expect(html).toContain('alt="A cup on a table"');
+
+    // Each link opens its one file, with the safe headers.
+    for (const u of urls) {
+      const res = await w.app.request(`https://app.test${u}`, {}, w.env);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("bytes:" + keyOf(u));
+    }
+    const img = await w.app.request(`https://app.test${urls.find((u) => keyOf(u) === k("branded.png"))}`, {}, w.env);
     expect(img.headers.get("content-type")).toBe("application/octet-stream");
     expect(img.headers.get("x-content-type-options")).toBe("nosniff");
     expect(img.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
-    expect(img.headers.get("cache-control")).toBe("no-store");
-    expect(await img.text()).toBe("bytes:" + imgKey);
 
-    const vid = await get(`${withVideo}?kind=video`);
-    expect(vid.headers.get("content-type")).toBe("video/mp4");
-    expect(await vid.text()).toBe(`bytes:${a.accountId}/v.mp4`);
+    // Forged: another key under this signature, or a bent signature. Expired: an hour on.
+    const [, , exp, sig] = urls[0].split("/");
+    const get = (path: string) => w.app.request(`https://app.test${path}`, {}, w.env);
+    expect((await get(`/ml/${exp}/${sig}/${k("theirs.png", b.accountId)}`)).status).toBe(404);
+    expect((await get(`/ml/${exp}/${sig}/${k("draft.png")}`)).status).toBe(404);
+    expect((await get(urls[0].replace(sig, sig.slice(0, -2) + (sig.endsWith("AA") ? "BB" : "AA")))).status).toBe(404);
+    expect((await get(urls[0].replace(`/${exp}/`, `/${Number(exp) + 1000}/`))).status).toBe(404);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 61 * 60 * 1000);
+    try {
+      expect((await get(urls[0])).status).toBe(404);
+    } finally {
+      clock.mockRestore();
+    }
 
-    expect((await get(draft)).status).toBe(404);
-    expect((await get("not-a-post")).status).toBe(404);
-    // A key outside the account is never served, even if a row points at it.
-    w.db.sqlite.prepare("UPDATE posts SET image_key = ? WHERE id = ?").run("other-account/x.png", withImage);
-    stored["other-account/x.png"] = "image/png";
-    expect((await get(withImage)).status).toBe(404);
-    // Revoked: nothing.
-    const l2 = await link();
-    await a.b.req("DELETE", `/api/client-review/links/${l2.id}`);
-    expect((await w.app.request(`https://app.test/c/${l2.token}/media/${withVideo}?kind=video`, {}, w.env)).status).toBe(404);
+    // A row pointing outside the account is never signed.
+    set(withImage, "image_key", k("x.png", b.accountId));
+    expect((await page(scoped.token)).html).not.toContain(b.accountId);
+    // The old unexpiring per-token media route is gone.
+    expect((await get(`/c/${scoped.token}/media/${withVideo}?kind=video`)).status).toBe(404);
   });
 
   it("is for approvers and up, and never in the sample workspace", async () => {

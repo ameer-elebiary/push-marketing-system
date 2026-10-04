@@ -31,7 +31,15 @@ A page called **Posts for your review**. It shows up to 50 posts, newest first:
 - posts marked **Waiting for review**, and
 - posts marked **Approved by the team** that are not scheduled yet.
 
-Each post shows its channel, text, and image or video. Under each one the client can:
+Each post shows its channel, its text, and what will go out with it:
+
+- the image, with your brand on it if you added it,
+- the reel, which plays on the page with the sound off until the client turns it on, or
+- the carousel slides in a row. The client swipes, or uses the arrow keys, to see them all. Arabic posts run right to left.
+
+The pictures and videos open from the page for one hour. If the client leaves the page open longer, they reload it.
+
+Under each post the client can:
 
 - press **Looks good**, or
 - write a note and press **Ask for changes**. A note is needed to ask for changes.

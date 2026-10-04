@@ -10,10 +10,11 @@ import { getBranding } from "../db/settings";
 import { addComment } from "../db/comments";
 import { notifyClientFeedback } from "../db/notifications";
 import { platformName } from "../email/templates";
-import { serveMedia } from "../mw/media-response";
+import { signedMediaUrl } from "../mw/media-link";
 import { checkRate, rateLimited } from "../mw/ratelimit";
 import { snippet } from "../notify/workflow";
 import { ClientReviewMissing, ClientReviewPage } from "../ui/client-review";
+import { readCarousel } from "./studio";
 
 // Client review links. The team hands a client /c/<token>; the client reads the
 // posts waiting for sign-off and answers. The answer only NOTIFIES the team: it
@@ -134,7 +135,7 @@ clientReviewPublic.get("/:token", async (c) => {
   if (stop) return stop;
   const brandSql = link.brand_id ? " AND brand_id = ?" : "";
   const { results: posts } = await c.env.DB.prepare(
-    `SELECT id, platform, body, status, image_key, image_alt, video_key, created_at FROM posts
+    `SELECT id, platform, body, status, image_key, image_alt, video_key, carousel, created_at FROM posts
      WHERE account_id = ?${brandSql} AND status IN ('pending_review','approved')
      ORDER BY created_at DESC LIMIT ${MAX_POSTS}`
   ).bind(...[link.account_id, ...(link.brand_id ? [link.brand_id] : [])]).all();
@@ -151,20 +152,32 @@ clientReviewPublic.get("/:token", async (c) => {
     ? await c.env.DB.prepare("SELECT name FROM brands WHERE id = ? AND account_id = ?").bind(link.brand_id, link.account_id).first()
     : await c.env.DB.prepare("SELECT name FROM accounts WHERE id = ?").bind(link.account_id).first();
   const branding = await getBranding(c.env.DB, link.account_id);
-  return c.html(await page(ClientReviewPage({ token, name: String(named?.name ?? ""), posts: posts as any, answers, sent: c.req.query("sent") ?? null, branding })), 200, NO_STORE);
+  const media = await postMedia(c.env.CREDENTIALS_KEY, link.account_id, posts as any[]);
+  return c.html(await page(ClientReviewPage({ token, name: String(named?.name ?? ""), posts: posts as any, media, answers, sent: c.req.query("sent") ?? null, branding })), 200, NO_STORE);
 });
 
-// Only the media of a post this link may show. /media needs a session; this
-// needs the link, and serves the same sandboxed, never-sniffed types.
-// ponytail: no KV limit here -- one page view loads up to 50 files, and a KV
-// write each would spend the free tier. Add a cache-based limit if abused.
-clientReviewPublic.get("/:token/media/:postId", async (c) => {
-  const link = await linkByToken(c.env.DB, c.req.param("token"));
-  const post = link ? await postForLink(c.env.DB, link, c.req.param("postId")) : null;
-  const key = post ? String((c.req.query("kind") === "video" ? post.video_key : post.image_key) ?? "") : "";
-  if (!key || !key.startsWith(link.account_id + "/")) return c.json({ error: "not found" }, 404, NO_STORE);
-  return (await serveMedia(c.env.MEDIA, key, c.req.header("range"), NO_STORE)) ?? c.json({ error: "not found" }, 404, NO_STORE);
-});
+/**
+ * What each post will go out with, as signed /ml/ links (src/mw/media-link.ts):
+ * one hour, one exact R2 key each, no session needed. Only keys inside the
+ * link's account are signed, even if a row points elsewhere. Relative, so a
+ * preview host serves its own files.
+ */
+async function postMedia(secret: string | undefined, accountId: string, posts: any[]) {
+  const out: Record<string, { image?: string; video?: string; slides?: { url: string; alt: string }[] }> = {};
+  if (!secret) return out;
+  const sign = (key: unknown) => typeof key === "string" && key.startsWith(accountId + "/") ? signedMediaUrl(secret, "", key) : null;
+  for (const p of posts) {
+    const m: (typeof out)[string] = {};
+    const image = await sign(p.image_key), video = await sign(p.video_key);
+    if (image) m.image = image;
+    if (video) m.video = video;
+    const slides = readCarousel(p)?.slides ?? [];
+    const signed = await Promise.all(slides.map(async (s, i) => ({ url: await sign(s?.key), alt: `Slide ${i + 1} of ${slides.length}: ${[s?.title, s?.body].filter(Boolean).join(" \u2014 ")}` })));
+    if (signed.length && signed.every((s) => s.url)) m.slides = signed as { url: string; alt: string }[];
+    out[p.id] = m;
+  }
+  return out;
+}
 
 clientReviewPublic.post("/:token/posts/:postId/feedback", async (c) => {
   // No cookie is involved: the secret in the path is the credential. A browser

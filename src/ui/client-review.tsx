@@ -20,6 +20,10 @@ var CR_CSS = `
 .cr-meta .pl{font-weight:640;color:var(--ink)}
 .cr-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.55;margin:0 0 12px}
 .cr-media{display:block;max-width:100%;max-height:520px;border-radius:12px;margin:0 0 12px;background:var(--hairline-2)}
+.cr-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;margin:0 0 12px;padding:0 0 8px;border-radius:12px}
+.cr-strip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cr-strip img{flex:0 0 auto;width:min(78%,360px);aspect-ratio:4/5;object-fit:cover;scroll-snap-align:start;border-radius:12px;background:var(--hairline-2)}
+.cr-count{font-size:12.5px;color:var(--ink-3);margin:-4px 0 12px}
 .cr-prev{font-size:13.5px;color:var(--ink-2);margin:0 0 12px;padding:8px 10px;border-radius:10px;background:var(--hairline-2);overflow-wrap:anywhere}
 .cr-sent{font-size:13.5px;color:var(--ok);font-weight:600;margin:0 0 12px}
 .cr-form label{display:block;font-size:13px;color:var(--ink-3);margin:10px 0 4px}
@@ -52,6 +56,7 @@ var day = (ms: number) => {
 };
 
 type Post = { id: string; platform: string; body: string; status: string; image_key?: string | null; image_alt?: string | null; video_key?: string | null };
+type Media = { image?: string; video?: string; slides?: { url: string; alt: string }[] };
 type Answer = { decision: string; note?: string | null; name?: string | null; created_at: number };
 
 var Made = () => <p class="made"><Mark />{"Made with "}<a href="/">{PRODUCT_NAME}</a></p>;
@@ -69,7 +74,29 @@ var ByLine = ({ b }: { b?: Branding | null }) => b?.logoUrl || b?.whiteLabeled
   ? <p class="cr-by">{b.logoUrl ? <img src={b.logoUrl} alt={b.whiteLabeled ? b.name : ""} /> : null}{b.whiteLabeled ? <span>{b.name}</span> : null}</p>
   : null;
 
-export var ClientReviewPage = ({ token, name, posts, answers, sent, branding }: { token: string; name: string; posts: Post[]; answers: Record<string, Answer>; sent?: string | null; branding?: Branding | null }) => (
+// What will be posted: the reel (muted until the client turns sound on), the
+// carousel as a strip to swipe or scroll with the keyboard (right to left for
+// Arabic), or else the image. URLs are signed per file and expire (routes/client-review.ts).
+var PostMedia = ({ p, m }: { p: Post; m?: Media }) => {
+  if (!m) return null;
+  const rtl = lang(p.body) === "ar";
+  return (
+    <>
+      {m.video ? <video class="cr-media" controls muted playsinline preload="metadata" poster={m.image} src={m.video} aria-label={`Reel for this ${platformName(p.platform)} post`} /> : null}
+      {m.slides ? (
+        <>
+          <div class="cr-strip" role="region" tabindex={0} dir={rtl ? "rtl" : "ltr"} aria-label={`Carousel, ${m.slides.length} slides`}>
+            {m.slides.map((s) => <img src={s.url} alt={s.alt} loading="lazy" />)}
+          </div>
+          <p class="cr-count">{`${m.slides.length} slides. Swipe, or use the arrow keys, to see them all.`}</p>
+        </>
+      ) : null}
+      {!m.video && !m.slides && m.image ? <img class="cr-media" src={m.image} alt={p.image_alt ?? ""} loading="lazy" /> : null}
+    </>
+  );
+};
+
+export var ClientReviewPage = ({ token, name, posts, media, answers, sent, branding }: { token: string; name: string; posts: Post[]; media?: Record<string, Media>; answers: Record<string, Answer>; sent?: string | null; branding?: Branding | null }) => (
   <Layout title={branding?.whiteLabeled ? `Posts for your review \u2014 ${branding.name}` : "Posts for your review"} noindex>
     <style dangerouslySetInnerHTML={{ __html: CR_CSS }} />
     <div class="cr" style={accentStyle(branding)}>
@@ -87,9 +114,7 @@ export var ClientReviewPage = ({ token, name, posts, answers, sent, branding }: 
               <span>{p.status === "approved" ? "Approved by the team" : "Waiting for review"}</span>
             </div>
             <p class="cr-body" dir="auto" lang={lang(p.body)}>{p.body}</p>
-            {p.video_key
-              ? <video class="cr-media" controls preload="metadata" playsinline src={`${base}/media/${p.id}?kind=video`} />
-              : p.image_key ? <img class="cr-media" src={`${base}/media/${p.id}`} alt={p.image_alt ?? ""} loading="lazy" /> : null}
+            <PostMedia p={p} m={media?.[p.id]} />
             {sent === p.id ? <p class="cr-sent" role="status">{"Thanks. The team has your answer."}</p> : null}
             {a ? (
               <p class="cr-prev" dir="auto">
