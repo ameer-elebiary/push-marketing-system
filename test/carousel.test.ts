@@ -123,6 +123,17 @@ describe("slide layout", () => {
       }
     }
   }
+  it("on a photo, the dark shade covers the whole text block, however long the heading", () => {
+    const longAr = { title: "خصم خاص لعشاق القهوة الباردة في القاهرة: آيس لاتيه بحليب الشوفان بخمسة وسبعين جنيه فقط", body: AR.body };
+    for (const slide of [EN, AR, longAr, { title: "Fresh", body: "" }]) {
+      const L = C.carLayout({ slide, i: 0, n: 5, hasImg: true }, measure);
+      const textTop = Math.min(...L.blocks.map((b: any) => b.top)), textBottom = Math.max(...L.blocks.map((b: any) => b.bottom));
+      expect(L.shade.y, slide.title).toBeLessThanOrEqual(Math.min(L.top, textTop) - 48);
+      expect(L.shade.y + L.shade.h).toBeGreaterThanOrEqual(Math.max(L.bottom, textBottom));
+      expect([L.shade.x, L.shade.w]).toEqual([0, C.CAR_W]);
+    }
+    expect(C.carLayout({ slide: EN, i: 0, n: 5 }, measure).shade).toBeNull();
+  });
   it("numbers the points from 01, after the cover", () => {
     expect(C.carLayout({ slide: EN, i: 1, n: 5 }, measure).blocks[0].lines).toEqual(["01"]);
     expect(C.carLayout({ slide: EN, i: 0, n: 5 }, measure).blocks[0].role).toBe("title");

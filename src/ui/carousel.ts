@@ -120,7 +120,9 @@ function carLayout(o,measure){
   var y0=photo?bottom-h:kind==='point'?top:Math.round(top+(bottom-top-h)/2);
   blocks.forEach(function(b){ b.top+=y0; b.bottom=b.top+b.lines.length*b.lh; });
   var strokeTop=(kind==='point'?y0+176:y0)+4;
-  return {kind:kind, rtl:rtl, photo:photo, scale:Math.round(sc*100)/100, fits:h<=bottom-top, x:rtl?CAR_W-CAR_M:CAR_M, align:rtl?'right':'left', blocks:blocks, top:y0, bottom:y0+h,
+  // On a photo, the dark shade starts above the whole text block (Arabic glyphs rise over their box), down to the foot.
+  var shY=Math.max(0,y0-64), shade=photo?{x:0, y:shY, w:CAR_W, h:CAR_H-shY}:null;
+  return {kind:kind, rtl:rtl, photo:photo, shade:shade, scale:Math.round(sc*100)/100, fits:h<=bottom-top, x:rtl?CAR_W-CAR_M:CAR_M, align:rtl?'right':'left', blocks:blocks, top:y0, bottom:y0+h,
     stroke:{x:rtl?CAR_W-CAR_M-120:CAR_M, y:strokeTop, w:120, h:14}, arrow:kind!=='cta'&&i<n-1, i:i, n:n};
 }
 
@@ -131,8 +133,10 @@ function carDraw(ctx,sc){
   ctx.fillStyle=S.bg; ctx.fillRect(0,0,W,H);
   if(sc.photo&&sc.img){
     reelCover(ctx,sc.img,0,0,W,H,1,0);
-    g=ctx.createLinearGradient(0,H*0.3,0,H); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,0.85)');
-    ctx.fillStyle=g; ctx.fillRect(0,H*0.3,W,H*0.7);
+    // Fades in above the shade, then at least 60% black behind every line: white words read on a bright photo.
+    var sh=sc.shade, f0=Math.min(H*0.3,sh.y-200);
+    g=ctx.createLinearGradient(0,f0,0,H); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop((sh.y-f0)/(H-f0),'rgba(0,0,0,0.6)'); g.addColorStop(1,'rgba(0,0,0,0.85)');
+    ctx.fillStyle=g; ctx.fillRect(0,f0,W,H-f0);
     g=ctx.createLinearGradient(0,0,0,220); g.addColorStop(0,'rgba(0,0,0,0.5)'); g.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,220);
   }
@@ -287,6 +291,8 @@ async function carOpenFor(post,brand,onSaved,kit){
   // Saved slides made from older words or another image: say so, they may not match the post now.
   carEl('carStale').hidden=!(saved&&post.carousel_stale);
   carEl('carErr').textContent=''; carFields(st); carBusy(st,false);
+  // Counts now; the shrink warning is measured again once the fonts and image are in (carPreview).
+  carHints(st,carEl('carCanvas').getContext('2d'));
   carEl('carPlan').textContent=st.slides.length?'Rewrite slides':'Write slides';
   if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
   carBusy(st,true,'Loading…');
