@@ -21,3 +21,7 @@ Short guides, in the order most people need them.
 10. [Write posts in Arabic](arabic-content.md): languages and dialects for each brand.
 11. [Notifications and emails](notifications-and-emails.md): what mrkd tells you and how to turn emails off.
 12. [Look around the sample workspace](sample-workspace.md): a finished example brand, read-only.
+13. [Brand kit and branded images](brand-kit.md): AI images, your logo and colours, and a headline on the photo.
+14. [Make a reel](reels.md): a free 9:16 video from a post, with an optional English voice-over.
+15. [Carousels and LinkedIn PDFs](carousels.md): slides from a post, and a PDF for LinkedIn.
+16. [Ask mrkd](ask-mrkd.md): questions about your own numbers, in English or Arabic, and ideas turned into drafts.
