@@ -419,7 +419,7 @@ studioRoutes.get("/posts", requireRole("viewer"), async (c) => {
     conns.set(pl, await resolveConnection(c.env, accountId, pl).catch(() => null));
   }
   const now = Date.now();
-  return c.json({ posts: posts.map((p) => ({ ...p, needs_hand: isHandoff(p.platform) && needsHand(p.platform, conns.get(p.platform) ?? null, now, p), carousel_stale: carouselStale(p), ...(latest.has(p.id) ? { client_feedback: latest.get(p.id) } : {}) })) });
+  return c.json({ posts: posts.map((p) => ({ ...p, needs_hand: needsHand(p.platform, conns.get(p.platform) ?? null, now, p), carousel_stale: carouselStale(p), ...(latest.has(p.id) ? { client_feedback: latest.get(p.id) } : {}) })) });
 });
 studioRoutes.get("/activation", requireRole("viewer"), async (c) => {
   const accountId = c.get("accountId");
@@ -897,6 +897,7 @@ studioRoutes.post("/posts/:id/publish", requireRole("approver"), async (c) => {
   if (resolved.response) return resolved.response;
   // No connector sends a carousel: publishing would put out one image, not what was approved.
   if (post.carousel && needsHand(post.platform, resolved.conn, Date.now(), post)) return c.json({ error: "a carousel is posted by hand \u2014 use Post it yourself" }, 409);
+  if (post.video_key && needsHand(post.platform, resolved.conn, Date.now(), post)) return c.json({ error: `mrkd cannot send a video to ${platformName(post.platform)} \u2014 use Post it yourself` }, 409);
   const media = await loadPostMedia(c.env, post, post.platform);
   const ready = await preparePost(c.env, post);
   const result = await publishToChannel(ready, resolved.conn, fetch, media, { store: c.env.RL });
@@ -931,7 +932,7 @@ async function handoffPost(c) {
   if (!atLeast(c.get("role"), "approver") && post.assignee_id !== c.get("userId")) {
     return { error: c.json({ error: "only an approver, or the person it is assigned to, can post this" }, 403) };
   }
-  if (!isHandoff(post.platform)) return { error: c.json({ error: `mrkd publishes ${platformName(post.platform)} posts itself \u2014 use Publish now` }, 409) };
+  if (!isHandoff(post.platform) && !needsHand(post.platform, null, Date.now(), post)) return { error: c.json({ error: `mrkd publishes ${platformName(post.platform)} posts itself \u2014 use Publish now` }, 409) };
   // LinkedIn with a live sign-in: mrkd posts it at its time. Handing it over
   // too is how the same post goes out twice.
   const conn = await resolveConnection(c.env, accountId, post.platform).catch(() => null);
@@ -955,7 +956,7 @@ studioRoutes.put("/posts/:id/assignee", requireRole("approver"), async (c) => {
   const accountId = c.get("accountId");
   const post = await getPost(c.env.DB, accountId, c.req.param("id"));
   if (!post) return c.json({ error: "not found" }, 404);
-  if (!isHandoff(post.platform)) return c.json({ error: "only posts that are posted by hand take an assignee" }, 400);
+  if (!isHandoff(post.platform) && !needsHand(post.platform, null, Date.now(), post)) return c.json({ error: "only posts that are posted by hand take an assignee" }, 400);
   if (post.status === "published") return c.json({ error: ALREADY_PUBLISHED }, 409);
   const raw = await c.req.json().catch(() => null);
   const userId = raw?.userId == null || raw.userId === "" ? null : String(raw.userId);

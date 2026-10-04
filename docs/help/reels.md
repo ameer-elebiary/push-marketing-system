@@ -34,7 +34,7 @@ Tick **Voice-over** before you press **Make reel**. A voice reads the caption li
 
 ## Post it
 
-mrkd does not post reels to Instagram, TikTok, Facebook or LinkedIn itself. On Instagram, TikTok and Facebook, a post with a reel is always one you post yourself. When it is due, mrkd reminds you. Open the post, press **Post it yourself**, then **Download video**. On a phone, **Share to the app** sends it straight to the app. See [Channels](channels.md).
+mrkd does not post reels to Instagram, TikTok, Facebook, LinkedIn, Slack or Bluesky itself. There, a post with a reel is always one you post yourself, even when the channel is connected. When it is due, mrkd reminds you. Open the post, press **Post it yourself**, then **Download video**. On a phone, **Share to the app** sends it straight to the app. See [Channels](channels.md).
 
 On Telegram, Discord and Mastodon, mrkd sends the reel itself as a video.
 

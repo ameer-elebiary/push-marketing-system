@@ -67,7 +67,7 @@ The post is now Live, and its results can count. Press **Not yet** to close with
 - A **reel** is a short upright video made from the post's image and words. See [Make a reel](reels.md).
 - A **carousel** is a set of slides, with a PDF for LinkedIn. See [Carousels and LinkedIn PDFs](carousels.md).
 
-A post with a carousel is always one you post yourself. So is a Facebook or Instagram post with a reel. The **Post it yourself** window has the files ready to download.
+A post with a carousel is always one you post yourself. So is a post with a reel on Facebook, Instagram, LinkedIn, Slack or Bluesky, even when the channel is connected. The **Post it yourself** window has the files ready to download.
 
 ## Who posts it
 

@@ -4,7 +4,7 @@ import { mastodonPublish } from "./channels/mastodon";
 import { linkedinPublish } from "./channels/linkedin";
 import { facebookPublish, instagramPublish, metaPostNeedsHand } from "./channels/meta";
 import { discordPublish, slackPublish } from "./channels/webhook";
-import { imageWarning, mediaFileName, mediaFitsPlatform } from "./media";
+import { VIDEO_LIMITS, imageWarning, mediaFileName, mediaFitsPlatform } from "./media";
 import { limitFor } from "./limits";
 
 // src/publish/connector.ts
@@ -105,6 +105,8 @@ export function isHandoff(platform) {
  * A reminder beats a post that fails and is abandoned.
  */
 export function needsHand(platform, conn, now = Date.now(), post = null) {
+  // A connector that cannot send video would post the image or text alone, dropping the approved reel.
+  if (post?.video_key && hasConnector(platform) && !VIDEO_LIMITS[platform]) return true;
   if (!isHandoff(platform)) return false;
   if (!hasConnector(platform) || !conn) return true;
   if (metaPostNeedsHand(platform, post)) return true;
